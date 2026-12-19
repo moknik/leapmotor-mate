@@ -250,21 +250,6 @@ def verify(name: str, level, sent_at: float, read_state, sleep=time.sleep, clock
         sleep(VERIFY_STEP_S)
 
 
-def settled(read_state, key, after, sleep=time.sleep, clock=time.time, timeout=VERIFY_TIMEOUT_S) -> dict:
-    """Where something that moves came to rest: the first two readings the car sent after `after`
-    that agree. Used for the shade, whose stop is a second command rather than a target."""
-    deadline, last, seen = clock() + timeout, None, []
-    while clock() < deadline:
-        read_at, status, _ = read_state()
-        if read_at and read_at > after + 1 and read_at != last:
-            last = read_at
-            seen.append(((status or {}).get(key), round(read_at - after, 1)))
-            if len(seen) >= 2 and seen[-1][0] == seen[-2][0]:
-                return {"settled": True, "position": seen[-1][0], "readings": seen}
-        sleep(VERIFY_STEP_S)
-    return {"settled": False, "position": seen[-1][0] if seen else None, "readings": seen}
-
-
 def tool_send_command(args, env):
     db = env["db_reader"]
     args = args or {}
