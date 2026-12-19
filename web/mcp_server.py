@@ -196,11 +196,13 @@ _EXPECT = {
 PERCENT_COMMANDS = ("windows", "sunshade")
 
 
-def snap_percent(name: str, pct: float, window_stops=None) -> int:
+def snap_percent(name: str, pct: float, window_stops=None, shade_timed=False) -> int:
     pct = max(0.0, min(100.0, float(pct)))
     if name == "windows":
         stops = window_stops or list(range(0, 101))
         return min(stops, key=lambda s: (abs(s - pct), s))
+    if shade_timed:                       # sunshade_timing.py: any position, in the car's 5 % steps
+        return int(round(pct / 5.0)) * 5
     return 100 if pct >= 50 else 0
 
 
@@ -286,24 +288,14 @@ def tool_send_command(args, env):
         except (TypeError, ValueError):
             return {"sent": False, "error": "This command needs percent 0–100 (0 = closed)."}
         stops = env["window_stops"]() if "window_stops" in env else None
-        level = snap_percent(name, asked, stops)
+        level = snap_percent(name, asked, stops, shade_timed=bool(env.get("shade_timed")))
     else:
         level = None
     now = time.time()
     for code, (_, exp) in list(_pending.items()):
         if exp < now:
             _pending.pop(code, None)
-    pulse = None
-    if name == "sunshade" and args.get("stop_after_s") not in (None, ""):
-        try:
-            pulse = round(float(args.get("stop_after_s")), 2)
-        except (TypeError, ValueError):
-            return {"sent": False, "error": "stop_after_s must be a number of seconds."}
-        if not 0.5 <= pulse <= 20:
-            return {"sent": False, "error": "stop_after_s must be 0.5–20 s."}
     what = f"{name}:{level}" if level is not None else name
-    if pulse is not None:
-        what += f":stop{pulse}"
     code = str(args.get("confirmation_code") or "")
     if not code:
         code = secrets.token_hex(3).upper()
@@ -314,8 +306,11 @@ def tool_send_command(args, env):
                        "with the same name (and level/percent) and this confirmation_code."}
         if asked is not None:
             out.update(percent_asked=asked, percent_sent=level)
-            if name == "sunshade" and asked not in (0, 100):
+            if name == "sunshade" and not env.get("shade_timed") and asked not in (0, 100):
                 out["note_position"] = "The shade only closes or opens fully (from 50 % it opens)."
+            elif name == "sunshade" and 0 < level < 100:
+                out["note_position"] = ("A middle position is reached by timing (open/close, then "
+                                        "stop): usually within ±5 %; the car's reading shows where it is.")
             elif name == "windows" and asked != level:
                 out["note_position"] = f"The car only does these window positions: {stops}."
         return out
@@ -324,13 +319,6 @@ def tool_send_command(args, env):
         return {"sent": False, "error": "Confirmation code invalid, used, expired or for another "
                                         "command — start again."}
     sent_at = time.time()
-    if pulse is not None:
-        result = env["run_command"](name, level, stop_after_s=pulse)
-        out = {"sent": True, "command": name, "level": level, "stop_after_s": pulse, "result": result}
-        if args.get("wait_for_car", True) is not False and "read_state" in env:
-            out.update(settled(env["read_state"], "sunshade_pct",
-                               after=(result or {}).get("stop_sent_at") or time.time()))
-        return out
     result = env["run_command"](name, level)
     out = {"sent": True, "command": name, "level": level, "result": result}
     if name in PERCENT_COMMANDS:
@@ -339,7 +327,13 @@ def tool_send_command(args, env):
         out["verified"] = False
         return out
     if args.get("wait_for_car", True) is not False and "read_state" in env:
-        out.update(verify(name, level, sent_at, env["read_state"]))
+        if name == "sunshade" and isinstance(result, dict) and result.get("moved"):
+            res = settled(env["read_state"], "sunshade_pct", after=result.get("stop_sent_at") or time.time())
+            pos = res.get("position")
+            res["verified"] = pos is not None and abs(int(pos) - int(level)) <= 10
+            out.update(res)
+        else:
+            out.update(verify(name, level, sent_at, env["read_state"]))
     return out
 
 
@@ -364,7 +358,6 @@ TOOLS = {
                      "percent (windows snap to the stops the car can do; the shade only closes or opens fully). Only with the user's "
                      "explicit consent.", {"name": "command name", "level": "0-3 for seat heat/vent",
                                             "percent": "0-100 for windows / sunshade",
-                                            "stop_after_s": "sunshade: send the opposite command this many seconds later (stops it mid-way)",
                                             "confirmation_code": "from the first call",
                                             "wait_for_car": "false to skip waiting for confirmation"}, False),
 }
@@ -381,7 +374,7 @@ def tools_list() -> list[dict]:
     for name, (_, desc, params, read_only) in TOOLS.items():
         props = {}
         for p, hint in params.items():
-            kind = ("integer" if p in ("limit", "level") else "number" if p in ("percent", "stop_after_s")
+            kind = ("integer" if p in ("limit", "level") else "number" if p == "percent"
                     else "boolean" if p == "wait_for_car" else "string")
             props[p] = {"type": kind, "description": hint}
         schema = {"type": "object", "properties": props}

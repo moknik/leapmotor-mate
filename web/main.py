@@ -6209,7 +6209,7 @@ def _mcp_read_state():
     return read_at, status, comfort
 
 
-def _mcp_run_command(name: str, level, port: int, stop_after_s=None) -> dict:
+def _mcp_run_command(name: str, level, port: int) -> dict:
     """Send through the real command endpoint — its driving block, cooldown, climate logic and
     post-command check included — as a JSON client with a session of its own."""
     import urllib.request
@@ -6225,20 +6225,17 @@ def _mcp_run_command(name: str, level, port: int, stop_after_s=None) -> dict:
     elif name == "windows":
         url, body = "/api/windows", urlencode({"pct": level}).encode()
     elif name == "sunshade":
+        import sunshade_timing
         db_reader.boost_selected_car(90)
-        started = time.time()
-        ok, msg = command_client.set_sunshade(level)
-        sent_at = time.time()
-        out = {"ok": bool(ok), "message": msg, "sent_at": sent_at, "call_s": round(sent_at - started, 2)}
-        if ok and stop_after_s:
-            # The B10 stops a moving shade when it is told the opposite (measured 20/12/2026): a
-            # second command after `stop_after_s` leaves it where it is at that moment.
-            time.sleep(max(0.0, stop_after_s - (time.time() - sent_at)))
-            stop_started = time.time()
-            ok2, msg2 = command_client.set_sunshade(0 if int(level or 0) >= 50 else 100)
-            out.update(stop_ok=bool(ok2), stop_message=msg2, stop_sent_at=time.time(),
-                       stop_call_s=round(time.time() - stop_started, 2),
-                       gap_s=round(stop_started - started, 2))
+        veh, _ = db_reader.get_vehicle()
+        ct = (veh or {}).get("car_type", "")
+        target = int(level or 0)
+        if 0 < target < 100 and sunshade_timing.supported(ct):
+            current = (db_reader.get_latest_status() or {}).get("sunshade_pct") or 0
+            out = sunshade_timing.move(ct, current, target, command_client.set_sunshade)
+        else:
+            ok, msg = command_client.set_sunshade(target)
+            out = {"ok": bool(ok), "message": msg}
         return out
     else:
         url, body = f"/api/command/{name}", b""
@@ -6275,8 +6272,10 @@ async def mcp_endpoint(request: Request):
     port = request.url.port or 4000
     env = {"db_reader": db_reader, "command_client": command_client,
            "available_commands": _mcp_available_commands,
-           "run_command": lambda n, lvl=None, stop_after_s=None: _mcp_run_command(n, lvl, port, stop_after_s),
-           "read_state": _mcp_read_state, "window_stops": _wins_stops}
+           "run_command": lambda n, lvl=None: _mcp_run_command(n, lvl, port),
+           "read_state": _mcp_read_state, "window_stops": _wins_stops,
+           "shade_timed": __import__("sunshade_timing").supported(
+               ((db_reader.get_vehicle()[0] or {}).get("car_type") or ""))}
     batch = body if isinstance(body, list) else [body]
     answers = await run_in_threadpool(lambda: [mcp_server.handle(m, env, MATE_VERSION) for m in batch])
     answers = [a for a in answers if a is not None]
