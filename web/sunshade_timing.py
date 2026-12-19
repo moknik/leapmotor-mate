@@ -2,14 +2,15 @@
 value 0 or 10), but a moving shade STOPS when it is told the opposite. So: send the direction, wait,
 send the opposite, and it rests where it was at that moment.
 
-Measured on a B10, 20/12/2026 — nine runs, both directions, 2.6–6.7 s between the two commands:
-the shade moves about 6.2 % a second either way (a full travel ≈ 16 s), and the time between the
-STARTS of the two cloud calls predicts the distance with a dead time of only ~0.2 s — the cloud
-delays both commands alike, so it cancels out. Error mostly within ±3 %, worst 7 %; the car itself
-reports the position in 5 % steps.
+Measured on a B10, 20/12/2026 — eleven runs, both directions, 2.6–6.7 s between the two commands.
+The time between the STARTS of the two cloud calls predicts the distance with no dead time worth
+keeping (the cloud delays both commands alike, so it cancels out): about 5.6 % a second either way,
+a full travel ≈ 18 s. The cloud's delay still varies from call to call, so one pass lands within
+about ±5 %, sometimes 10 %; `goto` therefore reads where the shade stopped and, when that is more
+than one 5 % step off, corrects with a second, shorter move.
 
-  open   3.12 s → +20    3.76 s → +15    4.67 s → +30    6.12 s → +35    6.66 s → +40
-  close  2.61 s → −15    4.16 s → −25    4.60 s → −30    6.74 s → −40
+  open   3.12 s → +20    3.76 s → +15    4.67 s → +30    6.12 s → +35    6.66 s → +40   6.70 s → +30
+  close  2.61 s → −15    4.16 s → −25    4.60 s → −30    5.89 s → −30    6.74 s → −40
 
 Only models listed in RATES are moved this way; anything else stays open/close.
 """
@@ -18,7 +19,7 @@ from __future__ import annotations
 import time
 
 # car type → (% per second, dead time in s between the two call starts)
-RATES = {"B10": (6.16, 0.21)}
+RATES = {"B10": (5.63, 0.0)}
 MIN_STEP = 5                          # the car reports in 5 % steps; less is not a move
 
 
@@ -55,3 +56,23 @@ def move(car_type: str, current: float, target: float, send, sleep=time.sleep, c
     return {"ok": bool(ok2), "moved": True, "message": msg2, "direction": direction,
             "gap_planned_s": round(gap, 2), "gap_s": round(stop_started - started, 2),
             "stop_sent_at": clock(), "from": current, "target": int(round(target))}
+
+
+def goto(car_type: str, current: float, target: float, send, read_position,
+         sleep=time.sleep, clock=time.time, tolerance: int = MIN_STEP) -> dict:
+    """Timed move, then — if the car's own reading shows it more than `tolerance` off — one
+    correction from where it actually stopped. `read_position(after_ts)` returns the position the
+    car reports once it has come to rest after that moment, or None."""
+    passes = []
+    first = move(car_type, current, target, send, sleep, clock)
+    passes.append(first)
+    if not first.get("moved") or not first.get("ok"):
+        return {**first, "passes": passes}
+    pos = read_position(first["stop_sent_at"])
+    if pos is not None and abs(pos - int(round(target))) > tolerance and plan(car_type, pos, target):
+        second = move(car_type, pos, target, send, sleep, clock)
+        passes.append(second)
+        if second.get("moved"):
+            pos = read_position(second["stop_sent_at"])
+    return {"ok": all(p.get("ok") for p in passes), "moved": True, "position": pos,
+            "target": int(round(target)), "from": current, "passes": passes}

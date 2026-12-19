@@ -328,10 +328,9 @@ def tool_send_command(args, env):
         return out
     if args.get("wait_for_car", True) is not False and "read_state" in env:
         if name == "sunshade" and isinstance(result, dict) and result.get("moved"):
-            res = settled(env["read_state"], "sunshade_pct", after=result.get("stop_sent_at") or time.time())
-            pos = res.get("position")
-            res["verified"] = pos is not None and abs(int(pos) - int(level)) <= 10
-            out.update(res)
+            pos = result.get("position")              # read by sunshade_timing.goto from the car
+            out.update(position=pos, passes=len(result.get("passes") or []),
+                       verified=pos is not None and abs(int(pos) - int(level)) <= 10)
         else:
             out.update(verify(name, level, sent_at, env["read_state"]))
     return out

@@ -1,6 +1,6 @@
 """The B10's shade only opens or closes, but stops when told the opposite (web/sunshade_timing.py).
 
-The model is the measured one — ~6.2 % a second, ~0.2 s dead time between the two call starts — so
+The model is the measured one — ~5.6 % a second between the two call starts — so
 these tests pin the arithmetic and the sequence, not the car: the right direction first, the opposite
 second, the planned gap between them, and nothing timed for an end stop or a step too small to see.
 """
@@ -14,9 +14,9 @@ def test_only_measured_models_are_timed():
 
 def test_the_plan_picks_direction_and_time():
     direction, gap = st.plan("B10", 30, 60)
-    assert direction == 100 and abs(gap - (30 / 6.16 + 0.21)) < 1e-9
+    assert direction == 100 and abs(gap - 30 / 5.63) < 1e-9
     direction, gap = st.plan("B10", 85, 55)
-    assert direction == 0 and 5.0 < gap < 5.2
+    assert direction == 0 and 5.2 < gap < 5.4
 
 
 def test_end_stops_and_tiny_steps_are_not_timed():
@@ -42,3 +42,20 @@ def test_a_refused_first_command_sends_no_stop():
     sent = []
     res = st.move("B10", 30, 60, lambda v: (sent.append(v), (False, "no"))[1], sleep=lambda s: None)
     assert sent == [100] and not res["ok"]
+
+
+def test_goto_corrects_once_from_where_the_car_says_it_stopped():
+    sent, now = [], [0.0]
+    def send(v):
+        sent.append(v); now[0] += 0.6; return True, "ok"
+    positions = iter([60, 70])                      # first pass falls 10 short, the correction lands
+    res = st.goto("B10", 30, 70, send, lambda after: next(positions),
+                  sleep=lambda s: now.__setitem__(0, now[0] + s), clock=lambda: now[0])
+    assert sent == [100, 0, 100, 0] and res["position"] == 70 and len(res["passes"]) == 2
+
+
+def test_goto_leaves_a_close_enough_stop_alone():
+    sent = []
+    res = st.goto("B10", 30, 60, lambda v: (sent.append(v), (True, "ok"))[1], lambda after: 55,
+                  sleep=lambda s: None)
+    assert sent == [100, 0] and res["position"] == 55 and len(res["passes"]) == 1

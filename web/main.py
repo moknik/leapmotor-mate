@@ -6232,7 +6232,10 @@ def _mcp_run_command(name: str, level, port: int) -> dict:
         target = int(level or 0)
         if 0 < target < 100 and sunshade_timing.supported(ct):
             current = (db_reader.get_latest_status() or {}).get("sunshade_pct") or 0
-            out = sunshade_timing.move(ct, current, target, command_client.set_sunshade)
+            import mcp_server
+            out = sunshade_timing.goto(
+                ct, current, target, command_client.set_sunshade,
+                lambda after: mcp_server.settled(_mcp_read_state, "sunshade_pct", after).get("position"))
         else:
             ok, msg = command_client.set_sunshade(target)
             out = {"ok": bool(ok), "message": msg}
