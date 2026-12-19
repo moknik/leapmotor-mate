@@ -59,21 +59,23 @@ def move(car_type: str, current: float, target: float, send, sleep=time.sleep, c
 
 
 def goto(car_type: str, current: float, target: float, send, read_position,
-         sleep=time.sleep, clock=time.time, tolerance: int = MIN_STEP) -> dict:
-    """Timed move, then — if the car's own reading shows it more than `tolerance` off — one
-    correction from where it actually stopped. `read_position(after_ts)` returns the position the
-    car reports once it has come to rest after that moment, or None."""
-    passes = []
-    first = move(car_type, current, target, send, sleep, clock)
-    passes.append(first)
-    if not first.get("moved") or not first.get("ok"):
-        return {**first, "passes": passes}
-    pos = read_position(first["stop_sent_at"])
-    if pos is not None and abs(pos - int(round(target))) > tolerance and plan(car_type, pos, target):
-        second = move(car_type, pos, target, send, sleep, clock)
-        passes.append(second)
-        if second.get("moved"):
-            pos = read_position(second["stop_sent_at"])
+         sleep=time.sleep, clock=time.time, tolerance: int = MIN_STEP, max_passes: int = 3) -> dict:
+    """Timed move, then — while the car's own reading shows it more than `tolerance` off — another,
+    shorter move from where it actually stopped, up to `max_passes` in all. Each pass is shorter, so
+    the cloud's varying delay matters less each time (on a B10 one stop command was once seconds
+    late: 80 → 25 % for a target of 50, then 60 on the correction). `read_position(after_ts)` returns
+    the position the car reports once it has come to rest after that moment, or None."""
+    passes, pos = [], current
+    while len(passes) < max_passes:
+        p = move(car_type, pos, target, send, sleep, clock)
+        passes.append(p)
+        if not p.get("moved") or not p.get("ok"):
+            break
+        pos = read_position(p["stop_sent_at"])
+        if pos is None or abs(pos - int(round(target))) <= tolerance:
+            break
+    if len(passes) == 1 and not passes[0].get("moved"):
+        return {**passes[0], "passes": passes}
     return {"ok": all(p.get("ok") for p in passes), "moved": True, "position": pos,
             "target": int(round(target)), "from": current, "passes": passes}
 

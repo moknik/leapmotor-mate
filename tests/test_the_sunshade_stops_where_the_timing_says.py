@@ -77,3 +77,14 @@ def test_the_commands_page_offers_the_slider_only_where_timed():
     page = (pathlib.Path(__file__).resolve().parent.parent / "web" / "templates"
             / "commands.html").read_text(encoding="utf-8")
     assert "function shadeSet" in page and "api/sunshade" in page
+
+
+def test_goto_keeps_correcting_up_to_three_passes():
+    sent, now = [], [0.0]
+    def send(v):
+        sent.append(v); now[0] += 0.6; return True, "ok"
+    positions = iter([25, 60, 50])                  # overshoot, then over-correct, then right
+    res = st.goto("B10", 80, 50, send, lambda after: next(positions),
+                  sleep=lambda s: now.__setitem__(0, now[0] + s), clock=lambda: now[0])
+    assert res["position"] == 50 and len(res["passes"]) == 3
+    assert sent == [0, 100, 100, 0, 0, 100]         # close…stop, open…stop, close…stop
