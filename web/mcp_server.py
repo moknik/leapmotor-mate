@@ -248,6 +248,21 @@ def verify(name: str, level, sent_at: float, read_state, sleep=time.sleep, clock
         sleep(VERIFY_STEP_S)
 
 
+def settled(read_state, key, after, sleep=time.sleep, clock=time.time, timeout=VERIFY_TIMEOUT_S) -> dict:
+    """Where something that moves came to rest: the first two readings the car sent after `after`
+    that agree. Used for the shade, whose stop is a second command rather than a target."""
+    deadline, last, seen = clock() + timeout, None, []
+    while clock() < deadline:
+        read_at, status, _ = read_state()
+        if read_at and read_at > after + 1 and read_at != last:
+            last = read_at
+            seen.append(((status or {}).get(key), round(read_at - after, 1)))
+            if len(seen) >= 2 and seen[-1][0] == seen[-2][0]:
+                return {"settled": True, "position": seen[-1][0], "readings": seen}
+        sleep(VERIFY_STEP_S)
+    return {"settled": False, "position": seen[-1][0] if seen else None, "readings": seen}
+
+
 def tool_send_command(args, env):
     db = env["db_reader"]
     args = args or {}
@@ -278,7 +293,17 @@ def tool_send_command(args, env):
     for code, (_, exp) in list(_pending.items()):
         if exp < now:
             _pending.pop(code, None)
+    pulse = None
+    if name == "sunshade" and args.get("stop_after_s") not in (None, ""):
+        try:
+            pulse = round(float(args.get("stop_after_s")), 2)
+        except (TypeError, ValueError):
+            return {"sent": False, "error": "stop_after_s must be a number of seconds."}
+        if not 0.5 <= pulse <= 20:
+            return {"sent": False, "error": "stop_after_s must be 0.5–20 s."}
     what = f"{name}:{level}" if level is not None else name
+    if pulse is not None:
+        what += f":stop{pulse}"
     code = str(args.get("confirmation_code") or "")
     if not code:
         code = secrets.token_hex(3).upper()
@@ -299,6 +324,13 @@ def tool_send_command(args, env):
         return {"sent": False, "error": "Confirmation code invalid, used, expired or for another "
                                         "command — start again."}
     sent_at = time.time()
+    if pulse is not None:
+        result = env["run_command"](name, level, stop_after_s=pulse)
+        out = {"sent": True, "command": name, "level": level, "stop_after_s": pulse, "result": result}
+        if args.get("wait_for_car", True) is not False and "read_state" in env:
+            out.update(settled(env["read_state"], "sunshade_pct",
+                               after=(result or {}).get("stop_sent_at") or time.time()))
+        return out
     result = env["run_command"](name, level)
     out = {"sent": True, "command": name, "level": level, "result": result}
     if name in PERCENT_COMMANDS:
@@ -332,6 +364,7 @@ TOOLS = {
                      "percent (windows snap to the stops the car can do; the shade only closes or opens fully). Only with the user's "
                      "explicit consent.", {"name": "command name", "level": "0-3 for seat heat/vent",
                                             "percent": "0-100 for windows / sunshade",
+                                            "stop_after_s": "sunshade: send the opposite command this many seconds later (stops it mid-way)",
                                             "confirmation_code": "from the first call",
                                             "wait_for_car": "false to skip waiting for confirmation"}, False),
 }
@@ -348,7 +381,7 @@ def tools_list() -> list[dict]:
     for name, (_, desc, params, read_only) in TOOLS.items():
         props = {}
         for p, hint in params.items():
-            kind = ("integer" if p in ("limit", "level") else "number" if p == "percent"
+            kind = ("integer" if p in ("limit", "level") else "number" if p in ("percent", "stop_after_s")
                     else "boolean" if p == "wait_for_car" else "string")
             props[p] = {"type": kind, "description": hint}
         schema = {"type": "object", "properties": props}
