@@ -34,7 +34,8 @@ MAX_TOOL_ROUNDS = 8
 END_WORDS = ("konec", "díky to je vše", "děkuji to je vše", "nic dalšího", "stop", "hotovo")
 
 SYSTEM = (
-    "Jsi hlasový asistent elektromobilu Leapmotor B10 v aplikaci LeapMotor Mate. Mluvíš česky.\n"
+    "Jsi hlasový asistent elektromobilu Leapmotor B10 v aplikaci LeapMotor Mate. Mluvíš česky "
+    "a uživateli vykáš.\n"
     "Tvé odpovědi telefon čte nahlas: odpovídej krátce, jednou až třemi větami, bez markdownu, "
     "seznamů a emoji. Čísla piš tak, aby se dala přečíst (64 procent, 233 kilometrů, 3,56 koruny).\n"
     "Údaje o autě, jízdách, nabíjení a nákladech zjišťuj nástroji, nikdy si je nevymýšlej. "
