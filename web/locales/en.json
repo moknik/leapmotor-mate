@@ -1725,7 +1725,16 @@
     "ice_csu_now": "Sync now",
     "ice_csu_never": "Not synced yet.",
     "ice_csu_last_ok": "Last sync",
-    "ice_csu_last_failed": "Last sync failed"
+    "ice_csu_last_failed": "Last sync failed",
+    "mcp_section": "MCP server (AI assistant)",
+    "mcp_hint": "Lets an AI assistant that speaks the Model Context Protocol (Claude Code, Claude Desktop, …) read your trips, charges, battery health and the car's state, and answer questions about them. Off by default; every request needs the token below.",
+    "mcp_enabled": "Enable the MCP server",
+    "mcp_commands": "Allow commands to the car",
+    "mcp_commands_hint": "Locks, climate and the rest. Each command takes two calls: the first only returns a one-time code, the second sends it — the assistant must ask you in between.",
+    "mcp_no_token": "Turn the server on and save to create a token.",
+    "mcp_claude_code": "Add to Claude Code",
+    "mcp_new_token": "New token",
+    "mcp_new_token_confirm": "Create a new token? Assistants using the old one stop working until you give them the new one."
   },
   "months": {
     "full": [

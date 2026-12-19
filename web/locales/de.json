@@ -1725,7 +1725,16 @@
     "ice_csu_now": "Jetzt abgleichen",
     "ice_csu_never": "Noch nicht abgeglichen.",
     "ice_csu_last_ok": "Letzter Abgleich",
-    "ice_csu_last_failed": "Letzter Abgleich fehlgeschlagen"
+    "ice_csu_last_failed": "Letzter Abgleich fehlgeschlagen",
+    "mcp_section": "MCP-Server (KI-Assistent)",
+    "mcp_hint": "Lässt einen KI-Assistenten mit Model Context Protocol (Claude Code, Claude Desktop, …) Fahrten, Ladungen, Batteriezustand und Fahrzeugstatus lesen und Fragen dazu beantworten. Standardmäßig aus; jede Anfrage braucht das Token unten.",
+    "mcp_enabled": "MCP-Server aktivieren",
+    "mcp_commands": "Befehle an das Auto erlauben",
+    "mcp_commands_hint": "Schlösser, Klima und der Rest. Jeder Befehl braucht zwei Aufrufe: der erste liefert nur einen Einmalcode, der zweite sendet — dazwischen muss der Assistent Sie fragen.",
+    "mcp_no_token": "Server aktivieren und speichern, um ein Token zu erzeugen.",
+    "mcp_claude_code": "Zu Claude Code hinzufügen",
+    "mcp_new_token": "Neues Token",
+    "mcp_new_token_confirm": "Neues Token erzeugen? Assistenten mit dem alten funktionieren erst wieder mit dem neuen."
   },
   "months": {
     "full": [

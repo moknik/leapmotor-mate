@@ -1725,7 +1725,16 @@
     "ice_csu_now": "Sincronizza ora",
     "ice_csu_never": "Non ancora sincronizzato.",
     "ice_csu_last_ok": "Ultima sincronizzazione",
-    "ice_csu_last_failed": "Ultima sincronizzazione non riuscita"
+    "ice_csu_last_failed": "Ultima sincronizzazione non riuscita",
+    "mcp_section": "Server MCP (assistente IA)",
+    "mcp_hint": "Permette a un assistente IA che parla il Model Context Protocol (Claude Code, Claude Desktop, …) di leggere viaggi, ricariche, salute della batteria e stato dell'auto e di rispondere a domande su di essi. Spento di default; ogni richiesta richiede il token qui sotto.",
+    "mcp_enabled": "Attiva il server MCP",
+    "mcp_commands": "Consenti comandi all'auto",
+    "mcp_commands_hint": "Serrature, clima e il resto. Ogni comando richiede due chiamate: la prima restituisce solo un codice monouso, la seconda lo invia — in mezzo l'assistente deve chiedertelo.",
+    "mcp_no_token": "Attiva il server e salva per creare un token.",
+    "mcp_claude_code": "Aggiungi a Claude Code",
+    "mcp_new_token": "Nuovo token",
+    "mcp_new_token_confirm": "Creare un nuovo token? Gli assistenti con quello vecchio smettono di funzionare finché non ricevono il nuovo."
   },
   "months": {
     "full": [
