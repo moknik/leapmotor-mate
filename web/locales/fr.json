@@ -1734,7 +1734,15 @@
     "mcp_no_token": "Activez le serveur et enregistrez pour créer un jeton.",
     "mcp_claude_code": "Ajouter à Claude Code",
     "mcp_new_token": "Nouveau jeton",
-    "mcp_new_token_confirm": "Créer un nouveau jeton ? Les assistants qui utilisent l'ancien cessent de fonctionner jusqu'à ce que vous leur donniez le nouveau."
+    "mcp_new_token_confirm": "Créer un nouveau jeton ? Les assistants qui utilisent l'ancien cessent de fonctionner jusqu'à ce que vous leur donniez le nouveau.",
+    "voice_section": "Assistant vocal",
+    "voice_hint": "Parlez à la voiture avec vos propres mots depuis un raccourci du téléphone : Mate interroge Claude, qui utilise les outils du serveur MCP (lecture libre, commandes seulement après votre oui) et répond par une phrase que le téléphone lit à voix haute. Nécessite une clé API Claude, facturée sur cette clé. Désactivé par défaut.",
+    "voice_enabled": "Activer l'assistant vocal",
+    "voice_api_key": "Clé API Claude",
+    "voice_api_key_hint": "Stockée chiffrée et jamais réaffichée ; laissez vide pour garder celle enregistrée. Créez-la dans la Claude Console (platform.claude.com).",
+    "voice_model": "Modèle",
+    "voice_need_key": "Saisissez d'abord une clé API Claude.",
+    "voice_shortcut_hint": "Dans le raccourci : dicter le texte, envoyer en POST {\"text\": …, \"session\": …} en JSON à cette URL avec l'en-tête Authorization: Bearer <jeton>, lire \"reply\" à voix haute et répéter avec sa \"session\" jusqu'à ce que \"end\" soit true."
   },
   "months": {
     "full": [

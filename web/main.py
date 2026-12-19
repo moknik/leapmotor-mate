@@ -509,7 +509,7 @@ async def setup_check(request: Request, call_next):
         return Response("cross-site request refused", status_code=403)
     # The MCP endpoint authenticates itself with its own bearer token (web/mcp_server.py) — an AI
     # client has no browser session. It is past the origin guard above, and off unless switched on.
-    if path == "/mcp":
+    if path in ("/mcp", "/api/voice"):
         return await call_next(request)
     # Always-public: static assets, the liveness probe, and the login page/handler.
     if path.startswith("/static/") or path == "/healthz" or path.startswith("/login"):
@@ -5464,13 +5464,13 @@ async def test_mqtt(request: Request):
 # open/collapsed map and as the allowlist for the ui-state save endpoint.
 _UI_CARD_KEYS = {"cloud_import", "locale", "vehicle", "battery", "polling", "charge_detect", "trips", "advanced",
                  "abrp", "ntfy", "geocoder", "charger_locator", "wallbox", "mqtt",
-                 "database", "export", "auto_backup", "ice_compare", "mcp", "diagnostics"}
+                 "database", "export", "auto_backup", "ice_compare", "mcp", "voice", "diagnostics"}
 
 # Settings sections flagged "new in a recent release": the section shows a NEW badge on its header
 # until the user OPENS it (card_seen_<key>=1, badge never returns — so a new feature isn't missed if
 # buried in the changelog). Maintenance: add a section's key here when you SHIP that new section,
 # then drop it a release or two later. Empty = no section is "new" right now (the mechanism is idle).
-_NEW_SETTINGS_SECTIONS: set[str] = {"trips", "ntfy", "auto_backup", "ice_compare", "mcp"}   # #119: trip drive-mode / One-Pedal defaults; D#515 ntfy
+_NEW_SETTINGS_SECTIONS: set[str] = {"trips", "ntfy", "auto_backup", "ice_compare", "mcp", "voice"}   # #119: trip drive-mode / One-Pedal defaults; D#515 ntfy
 
 
 def _card_open(key: str, default: bool) -> bool:
@@ -6287,6 +6287,104 @@ async def mcp_endpoint(request: Request):
     if not answers:
         return Response(status_code=202)
     return JSONResponse(answers if isinstance(body, list) else answers[0])
+
+
+def _mcp_env(port: int) -> dict:
+    return {"db_reader": db_reader, "command_client": command_client,
+            "available_commands": _mcp_available_commands,
+            "run_command": lambda n, lvl=None: _mcp_run_command(n, lvl, port),
+            "read_state": _mcp_read_state, "window_stops": _wins_stops,
+            "shade_timed": __import__("sunshade_timing").supported(
+                ((db_reader.get_vehicle()[0] or {}).get("car_type") or ""))}
+
+
+# ── Voice assistant (Settings → Voice assistant, web/voice_agent.py) ──────────────────────────────
+
+@app.post("/api/voice")
+async def voice_endpoint(request: Request):
+    """A phone shortcut's dictated sentence → Claude with Mate's MCP tools → a short spoken reply.
+    Authenticated by its own bearer token (no browser session on a phone shortcut)."""
+    import hmac
+    import crypto
+    import mcp_server
+    import voice_agent
+    if not voice_agent.enabled(db_reader.get_setting):
+        return Response(status_code=404)
+    header = request.headers.get("authorization", "")
+    token = db_reader.get_setting("voice_token", "")
+    if not (token and header.startswith("Bearer ")
+            and hmac.compare_digest(header[7:].strip().encode(), token.encode())):
+        return JSONResponse({"error": "unauthorized"}, status_code=401, headers={"WWW-Authenticate": "Bearer"})
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001
+        return JSONResponse({"error": "JSON body with 'text' expected"}, status_code=400)
+    env = _mcp_env(request.url.port or 4000)
+
+    def run_tool(name, args):
+        if name not in mcp_server.TOOLS:
+            return {"error": f"unknown tool {name}"}, True
+        try:
+            data = mcp_server.TOOLS[name][0](args, env)
+            return data, isinstance(data, dict) and bool(data.get("error"))
+        except Exception as e:  # noqa: BLE001
+            return {"error": f"{type(e).__name__}: {e}"}, True
+
+    try:
+        out = await run_in_threadpool(lambda: voice_agent.ask(
+            str((body or {}).get("text") or ""), (body or {}).get("session"),
+            get_setting=db_reader.get_setting, decrypt=crypto.decrypt,
+            tools_list=mcp_server.tools_list(), run_tool=run_tool))
+    except Exception as e:  # noqa: BLE001
+        log.warning("voice assistant failed: %s", e)
+        out = {"reply": "Spojení s asistentem selhalo, zkuste to za chvíli.", "end": True,
+               "error": str(e)[:300]}
+    return JSONResponse(out)
+
+
+def _voice_card_html(t, request: Request) -> str:
+    from html import escape as _esc
+    token = db_reader.get_setting("voice_token", "")
+    if not token:
+        return f"<div class='text-[11px] text-slate-500'>{t('mcp_no_token')}</div>"
+    url = f"{request.url.scheme}://{request.url.netloc}/api/voice"
+    return (f"<div class='text-[11px] text-slate-400 space-y-1'>"
+            f"<div>URL: <span class='font-mono text-slate-200 select-all'>{_esc(url)}</span></div>"
+            f"<div>Token: <span class='font-mono text-slate-200 select-all break-all'>{_esc(token)}</span></div>"
+            f"<div>{t('voice_shortcut_hint')}</div></div>")
+
+
+@app.get("/api/voice/card", response_class=HTMLResponse)
+async def voice_card(request: Request):
+    return HTMLResponse(_voice_card_html(i18n.get_t(db_reader.get_language()), request))
+
+
+@app.post("/api/settings/voice", response_class=HTMLResponse)
+async def save_voice(request: Request):
+    import crypto
+    import voice_agent
+    form = await request.form()
+    t = i18n.get_t(db_reader.get_language())
+    on = form.get("voice_enabled") in ("1", "on", "true")
+    key = (form.get("voice_api_key") or "").strip()
+    if key:
+        db_reader.set_setting("voice_api_key", crypto.encrypt(key))
+    if on and not db_reader.get_setting("voice_api_key", ""):
+        return HTMLResponse(f"<span class='text-red-400 text-xs'>⚠️ {t('voice_need_key')}</span>")
+    model = form.get("voice_model") if form.get("voice_model") in voice_agent.MODELS else voice_agent.DEFAULT_MODEL
+    db_reader.set_setting("voice_model", model)
+    db_reader.set_setting("voice_enabled", "1" if on else "0")
+    if on and not db_reader.get_setting("voice_token", ""):
+        db_reader.set_setting("voice_token", voice_agent.new_token())
+    return HTMLResponse(f"<span style='color:#22c55e;font-size:13px'>{t('retention_saved')}</span>"
+                        + "<script>htmx.trigger('#voice-card','refresh')</script>")
+
+
+@app.post("/api/voice/token", response_class=HTMLResponse)
+async def voice_new_token(request: Request):
+    import voice_agent
+    db_reader.set_setting("voice_token", voice_agent.new_token())
+    return HTMLResponse(_voice_card_html(i18n.get_t(db_reader.get_language()), request))
 
 
 @app.get("/mcp")

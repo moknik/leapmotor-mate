@@ -1734,7 +1734,15 @@
     "mcp_no_token": "Server aktivieren und speichern, um ein Token zu erzeugen.",
     "mcp_claude_code": "Zu Claude Code hinzufügen",
     "mcp_new_token": "Neues Token",
-    "mcp_new_token_confirm": "Neues Token erzeugen? Assistenten mit dem alten funktionieren erst wieder mit dem neuen."
+    "mcp_new_token_confirm": "Neues Token erzeugen? Assistenten mit dem alten funktionieren erst wieder mit dem neuen.",
+    "voice_section": "Sprachassistent",
+    "voice_hint": "Sprich mit dem Auto in eigenen Worten über einen Kurzbefehl am Telefon: Mate fragt Claude, das die Werkzeuge des MCP-Servers nutzt (liest frei, Befehle nur nach deinem Ja), und antwortet mit einem Satz, den das Telefon vorliest. Braucht einen Claude-API-Schlüssel; die Nutzung wird darüber abgerechnet. Standardmäßig aus.",
+    "voice_enabled": "Sprachassistent aktivieren",
+    "voice_api_key": "Claude-API-Schlüssel",
+    "voice_api_key_hint": "Verschlüsselt gespeichert und nie wieder angezeigt; leer lassen, um den gespeicherten zu behalten. Erstellen in der Claude Console (platform.claude.com).",
+    "voice_model": "Modell",
+    "voice_need_key": "Bitte zuerst einen Claude-API-Schlüssel eingeben.",
+    "voice_shortcut_hint": "Im Kurzbefehl: Text diktieren, {\"text\": …, \"session\": …} als JSON per POST an diese URL mit dem Header Authorization: Bearer <Token> senden, \"reply\" vorlesen und mit ihrer \"session\" wiederholen, bis \"end\" true ist."
   },
   "months": {
     "full": [

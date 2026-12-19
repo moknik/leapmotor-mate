@@ -1734,7 +1734,15 @@
     "mcp_no_token": "Turn the server on and save to create a token.",
     "mcp_claude_code": "Add to Claude Code",
     "mcp_new_token": "New token",
-    "mcp_new_token_confirm": "Create a new token? Assistants using the old one stop working until you give them the new one."
+    "mcp_new_token_confirm": "Create a new token? Assistants using the old one stop working until you give them the new one.",
+    "voice_section": "Voice assistant",
+    "voice_hint": "Talk to the car in your own words from a phone shortcut: Mate asks Claude, which uses the MCP server's tools (reads freely, commands only after you say yes) and answers in a sentence the phone reads aloud. Needs a Claude API key; usage is billed to that key. Off by default.",
+    "voice_enabled": "Enable the voice assistant",
+    "voice_api_key": "Claude API key",
+    "voice_api_key_hint": "Stored encrypted and never shown again; leave empty to keep the saved one. Create it in the Claude Console (platform.claude.com).",
+    "voice_model": "Model",
+    "voice_need_key": "Enter a Claude API key first.",
+    "voice_shortcut_hint": "In the phone shortcut: dictate text, POST {\"text\": …, \"session\": …} as JSON to this URL with the header Authorization: Bearer <token>, speak the answer's \"reply\", repeat with its \"session\" until \"end\" is true."
   },
   "months": {
     "full": [

@@ -1238,6 +1238,51 @@
       </div>
     {% endcall %}
 
+    <!-- Voice assistant (opt-in): web/voice_agent.py — a phone shortcut talks to the car through Claude -->
+    {% call scard('voice', '🎙 ' + t('voice_section'), card_open.get('voice'), new_badge=(t('badge_new') if 'voice' in new_sections else '')) %}
+      <p class="text-xs text-slate-400 mb-3">{{ t('voice_hint') }}</p>
+      <form hx-post="api/settings/voice" hx-target="#voice-feedback" hx-swap="innerHTML" class="space-y-3">
+        <label class="flex items-center gap-2 text-sm text-slate-200 cursor-pointer">
+          <input type="checkbox" name="voice_enabled" value="1" class="accent-brand"
+                 {% if settings.get('voice_enabled') == '1' %}checked{% endif %}>
+          {{ t('voice_enabled') }}
+        </label>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">{{ t('voice_api_key') }}</label>
+          <input type="password" name="voice_api_key" autocomplete="off"
+                 placeholder="{{ '••••••••' if settings.get('voice_api_key') else 'sk-ant-…' }}"
+                 class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white text-sm font-mono focus:outline-none focus:border-brand">
+          <div class="text-[11px] text-slate-500 mt-1">{{ t('voice_api_key_hint') }}</div>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">{{ t('voice_model') }}</label>
+          {% set vm = settings.get('voice_model', 'claude-opus-5-5') %}
+          <select name="voice_model"
+                  class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white text-sm focus:outline-none focus:border-brand cursor-pointer">
+            <option value="claude-opus-5-5" {% if vm == 'claude-opus-5-5' %}selected{% endif %}>Claude Opus 5.5</option>
+            <option value="claude-sonnet-5-5" {% if vm == 'claude-sonnet-5-5' %}selected{% endif %}>Claude Sonnet 5.5</option>
+            <option value="claude-haiku-5-5" {% if vm == 'claude-haiku-5-5' %}selected{% endif %}>Claude Haiku 5.5</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between gap-3">
+          <div id="voice-feedback" class="text-xs"></div>
+          <button type="submit" class="bg-brand text-white text-sm font-semibold rounded-lg px-4 py-2 flex-shrink-0">
+            {{ t('retention_save') }}
+          </button>
+        </div>
+      </form>
+      <div class="mt-4 pt-3 border-t border-slate-700/60 space-y-2">
+        <div id="voice-card" hx-get="api/voice/card" hx-trigger="toggle once from:closest details, revealed once, refresh" hx-swap="innerHTML">
+          <div class="text-xs text-slate-500">…</div>
+        </div>
+        <button type="button" hx-post="api/voice/token" hx-target="#voice-card" hx-swap="innerHTML"
+                hx-confirm="{{ t('mcp_new_token_confirm') }}"
+                class="border border-slate-600 text-slate-200 text-xs font-medium rounded-lg px-3 py-1.5 hover:border-brand">
+          {{ t('mcp_new_token') }}
+        </button>
+      </div>
+    {% endcall %}
+
     <!-- Diagnostics / debug -->
     {% call scard('cloud_link', '📡 ' + t('cloud_link_section'), card_open.get('cloud_link')) %}
       <p class="text-xs text-slate-400 mb-3">{{ t('cloud_link_intro') }}</p>

@@ -1734,7 +1734,15 @@
     "mcp_no_token": "Ative o servidor e guarde para criar um token.",
     "mcp_claude_code": "Adicionar ao Claude Code",
     "mcp_new_token": "Novo token",
-    "mcp_new_token_confirm": "Criar um novo token? Os assistentes com o antigo deixam de funcionar até receberem o novo."
+    "mcp_new_token_confirm": "Criar um novo token? Os assistentes com o antigo deixam de funcionar até receberem o novo.",
+    "voice_section": "Assistente de voz",
+    "voice_hint": "Fale com o carro por palavras suas a partir de um atalho do telemóvel: o Mate pergunta ao Claude, que usa as ferramentas do servidor MCP (lê livremente, comandos só depois do seu sim) e responde com uma frase que o telemóvel lê em voz alta. Precisa de uma chave API do Claude; o uso é faturado nessa chave. Desligado por omissão.",
+    "voice_enabled": "Ativar o assistente de voz",
+    "voice_api_key": "Chave API do Claude",
+    "voice_api_key_hint": "Guardada cifrada e nunca mais mostrada; deixe vazio para manter a guardada. Crie-a na Claude Console (platform.claude.com).",
+    "voice_model": "Modelo",
+    "voice_need_key": "Introduza primeiro uma chave API do Claude.",
+    "voice_shortcut_hint": "No atalho: ditar o texto, enviar por POST {\"text\": …, \"session\": …} em JSON para este URL com o cabeçalho Authorization: Bearer <token>, ler \"reply\" em voz alta e repetir com a sua \"session\" até \"end\" ser true."
   },
   "months": {
     "full": [

@@ -1734,7 +1734,15 @@
     "mcp_no_token": "Zet de server aan en sla op om een token te maken.",
     "mcp_claude_code": "Toevoegen aan Claude Code",
     "mcp_new_token": "Nieuw token",
-    "mcp_new_token_confirm": "Nieuw token maken? Assistenten met het oude werken niet meer tot ze het nieuwe krijgen."
+    "mcp_new_token_confirm": "Nieuw token maken? Assistenten met het oude werken niet meer tot ze het nieuwe krijgen.",
+    "voice_section": "Spraakassistent",
+    "voice_hint": "Praat met de auto in je eigen woorden via een snelkoppeling op de telefoon: Mate vraagt Claude, dat de tools van de MCP-server gebruikt (leest vrij, opdrachten pas na je ja) en antwoordt met een zin die de telefoon voorleest. Vereist een Claude API-sleutel; gebruik wordt op die sleutel gefactureerd. Standaard uit.",
+    "voice_enabled": "Spraakassistent inschakelen",
+    "voice_api_key": "Claude API-sleutel",
+    "voice_api_key_hint": "Versleuteld opgeslagen en nooit meer getoond; laat leeg om de opgeslagen te houden. Maak hem in de Claude Console (platform.claude.com).",
+    "voice_model": "Model",
+    "voice_need_key": "Vul eerst een Claude API-sleutel in.",
+    "voice_shortcut_hint": "In de snelkoppeling: tekst dicteren, {\"text\": …, \"session\": …} als JSON met POST naar deze URL sturen met de header Authorization: Bearer <token>, \"reply\" voorlezen en herhalen met de \"session\" tot \"end\" true is."
   },
   "months": {
     "full": [

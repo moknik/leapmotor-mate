@@ -1734,7 +1734,15 @@
     "mcp_no_token": "Zapněte server a uložte, vytvoří se token.",
     "mcp_claude_code": "Přidání do Claude Code",
     "mcp_new_token": "Nový token",
-    "mcp_new_token_confirm": "Vytvořit nový token? Asistenti se starým přestanou fungovat, dokud jim nedáte nový."
+    "mcp_new_token_confirm": "Vytvořit nový token? Asistenti se starým přestanou fungovat, dokud jim nedáte nový.",
+    "voice_section": "Hlasový asistent",
+    "voice_hint": "Mluvte s autem vlastními slovy ze zkratky v telefonu: Mate se zeptá Clauda, který používá nástroje MCP serveru (číst může volně, příkazy jen po vašem „ano“), a odpoví větou, kterou telefon přečte nahlas. Potřebuje klíč pro Claude API, použití se účtuje na něj. Ve výchozím stavu vypnuto.",
+    "voice_enabled": "Zapnout hlasového asistenta",
+    "voice_api_key": "Klíč pro Claude API",
+    "voice_api_key_hint": "Uloží se šifrovaně a už se nikdy nezobrazí; prázdné pole ponechá uložený klíč. Vytvoříte ho v Claude Console (platform.claude.com).",
+    "voice_model": "Model",
+    "voice_need_key": "Nejdřív zadejte klíč pro Claude API.",
+    "voice_shortcut_hint": "Ve zkratce v telefonu: nadiktovat text, poslat POST {\"text\": …, \"session\": …} jako JSON na tuto adresu s hlavičkou Authorization: Bearer <token>, přečíst nahlas „reply“ z odpovědi a opakovat s její „session“, dokud „end“ není true."
   },
   "months": {
     "full": [

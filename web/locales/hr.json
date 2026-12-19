@@ -1734,7 +1734,15 @@
     "mcp_no_token": "Uključite poslužitelj i spremite za izradu tokena.",
     "mcp_claude_code": "Dodaj u Claude Code",
     "mcp_new_token": "Novi token",
-    "mcp_new_token_confirm": "Izraditi novi token? Asistenti sa starim prestaju raditi dok im ne date novi."
+    "mcp_new_token_confirm": "Izraditi novi token? Asistenti sa starim prestaju raditi dok im ne date novi.",
+    "voice_section": "Glasovni asistent",
+    "voice_hint": "Razgovarajte s autom vlastitim riječima iz prečaca na telefonu: Mate pita Claudea, koji koristi alate MCP poslužitelja (slobodno čita, naredbe tek nakon vašeg da) i odgovara rečenicom koju telefon čita naglas. Treba Claude API ključ; korištenje se naplaćuje na taj ključ. Zadano isključeno.",
+    "voice_enabled": "Uključi glasovnog asistenta",
+    "voice_api_key": "Claude API ključ",
+    "voice_api_key_hint": "Sprema se šifrirano i više se ne prikazuje; ostavite prazno za zadržavanje spremljenog. Izradite ga u Claude Consoleu (platform.claude.com).",
+    "voice_model": "Model",
+    "voice_need_key": "Najprije unesite Claude API ključ.",
+    "voice_shortcut_hint": "U prečacu: izdiktirajte tekst, pošaljite POST {\"text\": …, \"session\": …} kao JSON na ovaj URL sa zaglavljem Authorization: Bearer <token>, pročitajte naglas \"reply\" i ponavljajte s njezinim \"session\" dok \"end\" ne bude true."
   },
   "months": {
     "full": [
