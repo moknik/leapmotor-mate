@@ -1264,6 +1264,13 @@
             <option value="claude-haiku-5-5" {% if vm == 'claude-haiku-5-5' %}selected{% endif %}>Claude Haiku 5.5</option>
           </select>
         </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">{{ t('voice_instructions') }}</label>
+          <textarea name="voice_instructions" rows="4" maxlength="2000"
+                    placeholder="{{ t('voice_instructions_placeholder') }}"
+                    class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white text-sm focus:outline-none focus:border-brand">{{ settings.get('voice_instructions', '') }}</textarea>
+          <div class="text-[11px] text-slate-500 mt-1">{{ t('voice_instructions_hint') }}</div>
+        </div>
         <div class="flex items-center justify-between gap-3">
           <div id="voice-feedback" class="text-xs"></div>
           <button type="submit" class="bg-brand text-white text-sm font-semibold rounded-lg px-4 py-2 flex-shrink-0">

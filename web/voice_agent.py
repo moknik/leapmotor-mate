@@ -10,7 +10,8 @@ Anthropic SDK is not available to it; the request shapes follow the Messages API
 
 Off by default. Settings:
   voice_enabled "1" · voice_token (the shortcut's bearer token) · voice_api_key (encrypted) ·
-  voice_model (default claude-opus-5-5) · voice_effort (default low — spoken answers, short turns)
+  voice_model (default claude-opus-5-5) · voice_effort (default low — spoken answers, short turns) ·
+  voice_instructions (the user's own standing instructions: how to address them, tone, style)
 
 Commands to the car: the model gets a confirmation code from the first send_command call and must
 ask the user; a code is honoured only in a LATER user turn than the one it was issued in, so the
@@ -30,12 +31,13 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")
 DEFAULT_MODEL = "claude-opus-5-5"
 SESSION_TTL_S = 300
+MAX_INSTRUCTIONS = 2000
 MAX_TOOL_ROUNDS = 8
 END_WORDS = ("konec", "díky to je vše", "děkuji to je vše", "nic dalšího", "stop", "hotovo")
 
 SYSTEM = (
     "Jsi hlasový asistent elektromobilu Leapmotor B10 v aplikaci LeapMotor Mate. Mluvíš česky "
-    "a uživateli vykáš.\n"
+    "a uživateli vykáš, pokud jeho vlastní pokyny níže neříkají jinak.\n"
     "Tvé odpovědi telefon čte nahlas: odpovídej krátce, jednou až třemi větami, bez markdownu, "
     "seznamů a emoji. Čísla piš tak, aby se dala přečíst (64 procent, 233 kilometrů, 3,56 koruny).\n"
     "Údaje o autě, jízdách, nabíjení a nákladech zjišťuj nástroji, nikdy si je nevymýšlej. "
@@ -77,6 +79,19 @@ def api_tools(tools_list: list) -> list:
     if out:
         out[-1] = {**out[-1], "cache_control": {"type": "ephemeral"}}
     return out
+
+
+def system_blocks(instructions: str) -> list:
+    """The fixed prompt, then the user's own instructions (how to address them, style) as a second
+    block. They can shape tone and wording but not the rule that commands wait for a yes — that rule
+    is enforced in code, not only asked for. The cache breakpoint sits on the last block."""
+    blocks = [{"type": "text", "text": SYSTEM}]
+    own = (instructions or "").strip()[:MAX_INSTRUCTIONS]
+    if own:
+        blocks.append({"type": "text", "text": "Vlastní pokyny uživatele (mají přednost ve způsobu "
+                       "oslovení, tónu a stylu, ne v pravidlech pro příkazy do auta):\n" + own})
+    blocks[-1] = {**blocks[-1], "cache_control": {"type": "ephemeral"}}
+    return blocks
 
 
 def _session(sid: str | None) -> tuple[str, Session]:
@@ -132,7 +147,7 @@ def ask(text: str, sid: str | None, *, get_setting, decrypt, tools_list, run_too
     tools = api_tools(tools_list)
     for _ in range(MAX_TOOL_ROUNDS):
         body = {"model": model, "max_tokens": 16000,
-                "system": [{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
+                "system": system_blocks(get_setting("voice_instructions", "")),
                 "tools": tools, "messages": s.messages,
                 "output_config": {"effort": effort}, "fallbacks": "default"}
         resp = _call(api_key, body, post)

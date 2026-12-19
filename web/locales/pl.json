@@ -1742,7 +1742,10 @@
     "voice_api_key_hint": "Zapisany zaszyfrowany i nigdy więcej niepokazywany; zostaw puste, aby zachować zapisany. Utwórz go w Claude Console (platform.claude.com).",
     "voice_model": "Model",
     "voice_need_key": "Najpierw podaj klucz API Claude.",
-    "voice_shortcut_hint": "W skrócie: podyktuj tekst, wyślij POST {\"text\": …, \"session\": …} jako JSON na ten URL z nagłówkiem Authorization: Bearer <token>, przeczytaj na głos \"reply\" i powtarzaj z jej \"session\", aż \"end\" będzie true."
+    "voice_shortcut_hint": "W skrócie: podyktuj tekst, wyślij POST {\"text\": …, \"session\": …} jako JSON na ten URL z nagłówkiem Authorization: Bearer <token>, przeczytaj na głos \"reply\" i powtarzaj z jej \"session\", aż \"end\" będzie true.",
+    "voice_instructions": "Twoje instrukcje dla asystenta",
+    "voice_instructions_placeholder": "np. Mów do mnie Tom i na ty. Bądź zwięzły i trochę zabawny. Odległości w km, nigdy w milach.",
+    "voice_instructions_hint": "Jak się do ciebie zwracać, na ty czy na pan, ton, długość, co zawsze mówić. Zmieniają sposób mówienia, nie zasadę, że polecenia do auta czekają na twoje tak. Do 2000 znaków."
   },
   "months": {
     "full": [

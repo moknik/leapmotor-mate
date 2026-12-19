@@ -1742,7 +1742,10 @@
     "voice_api_key_hint": "Salvata cifrata e mai più mostrata; lascia vuoto per mantenere quella salvata. Creala nella Claude Console (platform.claude.com).",
     "voice_model": "Modello",
     "voice_need_key": "Inserisci prima una chiave API di Claude.",
-    "voice_shortcut_hint": "Nella scorciatoia: detta il testo, invia con POST {\"text\": …, \"session\": …} in JSON a questo URL con l'intestazione Authorization: Bearer <token>, leggi ad alta voce \"reply\" e ripeti con la sua \"session\" finché \"end\" è true."
+    "voice_shortcut_hint": "Nella scorciatoia: detta il testo, invia con POST {\"text\": …, \"session\": …} in JSON a questo URL con l'intestazione Authorization: Bearer <token>, leggi ad alta voce \"reply\" e ripeti con la sua \"session\" finché \"end\" è true.",
+    "voice_instructions": "Le tue istruzioni per l'assistente",
+    "voice_instructions_placeholder": "es. Chiamami Tom e dammi del tu. Sii breve e un po' spiritoso. Distanze in km, mai in miglia.",
+    "voice_instructions_hint": "Come rivolgersi a te, tu o lei, tono, lunghezza, cosa dire sempre. Cambiano il modo di parlare, non la regola che i comandi all'auto aspettano il tuo sì. Fino a 2000 caratteri."
   },
   "months": {
     "full": [

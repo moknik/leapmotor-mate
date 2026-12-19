@@ -1742,7 +1742,10 @@
     "voice_api_key_hint": "Versleuteld opgeslagen en nooit meer getoond; laat leeg om de opgeslagen te houden. Maak hem in de Claude Console (platform.claude.com).",
     "voice_model": "Model",
     "voice_need_key": "Vul eerst een Claude API-sleutel in.",
-    "voice_shortcut_hint": "In de snelkoppeling: tekst dicteren, {\"text\": …, \"session\": …} als JSON met POST naar deze URL sturen met de header Authorization: Bearer <token>, \"reply\" voorlezen en herhalen met de \"session\" tot \"end\" true is."
+    "voice_shortcut_hint": "In de snelkoppeling: tekst dicteren, {\"text\": …, \"session\": …} als JSON met POST naar deze URL sturen met de header Authorization: Bearer <token>, \"reply\" voorlezen en herhalen met de \"session\" tot \"end\" true is.",
+    "voice_instructions": "Je instructies voor de assistent",
+    "voice_instructions_placeholder": "bijv. Noem me Tom en tutoyeer me. Wees kort en een beetje grappig. Afstanden in km, nooit in mijlen.",
+    "voice_instructions_hint": "Hoe hij je aanspreekt, je of u, toon, lengte, wat hij altijd moet noemen. Ze veranderen de manier van praten, niet de regel dat opdrachten aan de auto op je ja wachten. Tot 2000 tekens."
   },
   "months": {
     "full": [

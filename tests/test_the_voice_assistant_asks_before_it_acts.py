@@ -136,3 +136,19 @@ def test_the_endpoint_is_404_while_off_and_401_without_the_token(tmp_path, monke
     assert c.post("/api/voice", json={"text": "ahoj"}, headers={"Authorization": "Bearer bad"}).status_code == 401
     r = c.post("/api/voice", json={"text": "konec"}, headers={"Authorization": "Bearer tok"})
     assert r.status_code == 200 and r.json()["end"] is True
+
+
+def test_the_users_own_instructions_follow_the_fixed_prompt_and_are_cached():
+    blocks = va.system_blocks("Říkej mi Tomáši a tykej mi.")
+    assert blocks[0]["text"] == va.SYSTEM and "cache_control" not in blocks[0]
+    assert "Tomáši" in blocks[1]["text"] and blocks[1]["cache_control"] == {"type": "ephemeral"}
+    assert va.system_blocks("")[-1]["cache_control"] == {"type": "ephemeral"} and len(va.system_blocks("")) == 1
+    assert len(va.system_blocks("x" * 5000)[1]["text"]) < 2200        # capped
+
+
+def test_the_instructions_reach_the_request():
+    va._sessions.clear()
+    api = FakeAPI([_say("Ahoj Tomáši.")])
+    va.ask("Ahoj", None, get_setting=_settings(voice_instructions="Tykej mi."), decrypt=lambda v: "k",
+           tools_list=TOOLS, run_tool=lambda n, a: ({}, False), post=api)
+    assert any("Tykej mi." in b["text"] for b in api.bodies[0]["system"])

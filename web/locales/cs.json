@@ -1742,7 +1742,10 @@
     "voice_api_key_hint": "Uloží se šifrovaně a už se nikdy nezobrazí; prázdné pole ponechá uložený klíč. Vytvoříte ho v Claude Console (platform.claude.com).",
     "voice_model": "Model",
     "voice_need_key": "Nejdřív zadejte klíč pro Claude API.",
-    "voice_shortcut_hint": "Ve zkratce v telefonu: nadiktovat text, poslat POST {\"text\": …, \"session\": …} jako JSON na tuto adresu s hlavičkou Authorization: Bearer <token>, přečíst nahlas „reply“ z odpovědi a opakovat s její „session“, dokud „end“ není true."
+    "voice_shortcut_hint": "Ve zkratce v telefonu: nadiktovat text, poslat POST {\"text\": …, \"session\": …} jako JSON na tuto adresu s hlavičkou Authorization: Bearer <token>, přečíst nahlas „reply“ z odpovědi a opakovat s její „session“, dokud „end“ není true.",
+    "voice_instructions": "Vaše pokyny pro asistenta",
+    "voice_instructions_placeholder": "např. Říkej mi Tomáši a tykej mi. Mluv stručně a s trochou humoru. Vzdálenosti v kilometrech.",
+    "voice_instructions_hint": "Jak vás oslovovat, tykat či vykat, tón, délka odpovědí, co vždy zmínit. Mění způsob řeči, ne pravidlo, že příkazy do auta čekají na vaše „ano“. Nejvýš 2000 znaků."
   },
   "months": {
     "full": [

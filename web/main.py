@@ -6373,6 +6373,9 @@ async def save_voice(request: Request):
         return HTMLResponse(f"<span class='text-red-400 text-xs'>⚠️ {t('voice_need_key')}</span>")
     model = form.get("voice_model") if form.get("voice_model") in voice_agent.MODELS else voice_agent.DEFAULT_MODEL
     db_reader.set_setting("voice_model", model)
+    if "voice_instructions" in form:
+        db_reader.set_setting("voice_instructions",
+                              (form.get("voice_instructions") or "").strip()[:voice_agent.MAX_INSTRUCTIONS])
     db_reader.set_setting("voice_enabled", "1" if on else "0")
     if on and not db_reader.get_setting("voice_token", ""):
         db_reader.set_setting("voice_token", voice_agent.new_token())

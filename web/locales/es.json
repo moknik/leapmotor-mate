@@ -1742,7 +1742,10 @@
     "voice_api_key_hint": "Se guarda cifrada y no se vuelve a mostrar; deja vacío para mantener la guardada. Créala en la Claude Console (platform.claude.com).",
     "voice_model": "Modelo",
     "voice_need_key": "Introduce primero una clave API de Claude.",
-    "voice_shortcut_hint": "En el atajo: dicta el texto, envía por POST {\"text\": …, \"session\": …} en JSON a esta URL con la cabecera Authorization: Bearer <token>, lee en voz alta \"reply\" y repite con su \"session\" hasta que \"end\" sea true."
+    "voice_shortcut_hint": "En el atajo: dicta el texto, envía por POST {\"text\": …, \"session\": …} en JSON a esta URL con la cabecera Authorization: Bearer <token>, lee en voz alta \"reply\" y repite con su \"session\" hasta que \"end\" sea true.",
+    "voice_instructions": "Tus instrucciones para el asistente",
+    "voice_instructions_placeholder": "p. ej. Llámame Tom y tutéame. Sé breve y un poco gracioso. Distancias en km, nunca en millas.",
+    "voice_instructions_hint": "Cómo dirigirse a ti, tú o usted, tono, longitud, qué decir siempre. Cambian la forma de hablar, no la regla de que las órdenes al coche esperan tu sí. Hasta 2000 caracteres."
   },
   "months": {
     "full": [
