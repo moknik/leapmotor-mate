@@ -76,3 +76,19 @@ def goto(car_type: str, current: float, target: float, send, read_position,
             pos = read_position(second["stop_sent_at"])
     return {"ok": all(p.get("ok") for p in passes), "moved": True, "position": pos,
             "target": int(round(target)), "from": current, "passes": passes}
+
+
+def settled_position(read, after: float, sleep=time.sleep, clock=time.time, timeout: float = 75,
+                     step: float = 5) -> int | None:
+    """The shade's position once it has come to rest: the first two readings the car sent after
+    `after` that agree. `read()` returns (when the car sent the reading, its percent)."""
+    deadline, last, seen = clock() + timeout, None, []
+    while clock() < deadline:
+        read_at, pct = read()
+        if read_at and read_at > after + 1 and read_at != last:
+            last = read_at
+            seen.append(pct)
+            if len(seen) >= 2 and seen[-1] == seen[-2]:
+                return seen[-1]
+        sleep(step)
+    return seen[-1] if seen else None

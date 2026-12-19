@@ -59,3 +59,21 @@ def test_goto_leaves_a_close_enough_stop_alone():
     res = st.goto("B10", 30, 60, lambda v: (sent.append(v), (True, "ok"))[1], lambda after: 55,
                   sleep=lambda s: None)
     assert sent == [100, 0] and res["position"] == 55 and len(res["passes"]) == 1
+
+
+def test_the_resting_position_is_two_agreeing_readings_after_the_stop():
+    readings = iter([(90, 100), (101, 80), (105, 60), (110, 60)])   # (car time, %): old, moving, rest
+    now = [100.0]
+    pos = st.settled_position(lambda: next(readings), after=99.0,
+                              sleep=lambda s: now.__setitem__(0, now[0] + s), clock=lambda: now[0])
+    assert pos == 60
+
+
+def test_the_commands_page_offers_the_slider_only_where_timed():
+    import pathlib
+    grid = (pathlib.Path(__file__).resolve().parent.parent / "web" / "templates" / "partials"
+            / "cmd_grid.html").read_text(encoding="utf-8")
+    assert "shade_timed" in grid and "shadeSet(" in grid
+    page = (pathlib.Path(__file__).resolve().parent.parent / "web" / "templates"
+            / "commands.html").read_text(encoding="utf-8")
+    assert "function shadeSet" in page and "api/sunshade" in page
