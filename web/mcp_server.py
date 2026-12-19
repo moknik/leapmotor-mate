@@ -136,6 +136,13 @@ def tool_petrol_comparison(args, env):
     res = ice_compare.compare(db._localized_trips(db.get_trips(limit=1_000_000)), db.get_setting)
     for m in res["months"]:
         m.pop("_dt", None)
+    # Which fuel the prices are for: the comparison itself is fuel-neutral (a price per litre), and an
+    # assistant left to guess called a diesel comparison "petrol".
+    if db.get_setting("ice_csu_enabled", "0") == "1":
+        res["fuel"] = {"0722101": "diesel (ČSÚ weekly prices)"}.get(
+            db.get_setting("ice_csu_fuel", "0722201"), "Natural 95 petrol (ČSÚ weekly prices)")
+    else:
+        res["fuel"] = "as entered by the user in Settings (type not recorded)"
     return res
 
 
