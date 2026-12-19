@@ -139,6 +139,18 @@ def tool_petrol_comparison(args, env):
     return res
 
 
+def tool_cloud_history(args, env):
+    """What the Leapmotor cloud's own trip/charge history sync staged and imported (counts and ranges,
+    no rows) — the same view the diagnostics bundle carries."""
+    state = env["db_reader"].cloud_history_state()
+    if isinstance(state.get("last_sync"), str):
+        try:
+            state["last_sync"] = json.loads(state["last_sync"])
+        except ValueError:
+            pass
+    return state
+
+
 def tool_app_messages(args, env):
     msgs = env["command_client"].get_messages(page_size=_limit(args, 20, 100))
     if msgs is None:
@@ -334,6 +346,8 @@ TOOLS = {
                           "car, per month (when switched on in Settings).", {}, True),
     "app_messages": (tool_app_messages, "Messages from the official Leapmotor app's inbox "
                      "(read from the Leapmotor cloud).", {"limit": "1-100"}, True),
+    "cloud_history": (tool_cloud_history, "How Mate's sync of the Leapmotor cloud's trip and charge "
+                      "history stands: records staged per kind, date ranges, last sync summary.", {}, True),
     "list_commands": (tool_list_commands, "Commands this car accepts and whether sending is allowed.", {}, True),
     "send_command": (tool_send_command, "Send a remote command to the car (two steps: the first call "
                      "returns a confirmation code, the second sends it and then waits up to 75 s for the "
