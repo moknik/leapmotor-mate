@@ -245,7 +245,7 @@ def test_a_bad_params_value_is_a_jsonrpc_error_not_a_crash():
 
 def test_a_shade_near_but_not_at_the_target_is_still_moved():
     env = _env({"mcp_commands_enabled": "1"}, [])
-    env["read_state"] = lambda: (1000.0, {"sunshade_pct": 65, "windows_open": 1}, {})
+    env.update(shade_timed=True, read_state=lambda: (1000.0, {"sunshade_pct": 65, "windows_open": 1}, {}))
     out, _ = _call(env, "send_command", {"name": "sunshade", "percent": 50})
     assert out.get("confirmation_code") and not out.get("already")
     env["risky_allowed"] = True
