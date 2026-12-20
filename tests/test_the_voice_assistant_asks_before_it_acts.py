@@ -245,3 +245,16 @@ def test_the_signed_shortcut_is_served_as_is(tmp_path, monkeypatch):
     on_disk = (pathlib.Path(main.__file__).parent / "voice_shortcut" / "Auto.shortcut").read_bytes()
     assert r.status_code == 200 and r.content == on_disk and r.content[:4] == b"AEA1"   # Apple-signed
     assert 'filename="Leapmotor.shortcut"' in r.headers["content-disposition"]
+
+
+def test_spoken_english_gets_mates_own_sentences_in_english():
+    """A shortcut run inside Siri dictates English and Siri reads English aloud, not Czech."""
+    va._sessions.clear()
+    sent, run_tool = _commands()
+    api = FakeAPI([_tool_use("send_command", {"name": "open_trunk"}), _say("…")])
+    out = _ask("Open the trunk please", None, api, run_tool)
+    assert out["reply"] == "Shall I open the boot? Say yes or no."
+    out2 = _ask("Yes.", out["session"], FakeAPI([]), run_tool)
+    assert out2["reply"] == "Done, the car confirmed: open the boot." and sent
+    assert va.detect_lang("Kolik mám baterie?") == "cs" and va.detect_lang("ok") is None
+    assert va.detect_lang("zapni topeni") == "cs" and va.detect_lang("how much battery") == "en"

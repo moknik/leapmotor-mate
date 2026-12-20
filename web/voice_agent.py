@@ -42,7 +42,8 @@ MAX_TOOL_ROUNDS = 8
 MAX_SESSIONS = 20
 MAX_MESSAGES = 80          # a longer conversation starts afresh: each turn re-sends the whole history
 NO_FALLBACK = ("claude-haiku-5-5",)       # no server-side refusal fallback for Haiku
-END_WORDS = ("konec", "díky to je vše", "děkuji to je vše", "nic dalšího", "stop", "hotovo")
+END_WORDS = ("konec", "díky to je vše", "děkuji to je vše", "nic dalšího", "stop", "hotovo",
+             "bye", "goodbye", "that s all", "thats all", "that is all", "end", "done", "nothing else")
 YES_WORDS = {"ano", "jo", "jo jo", "ano prosím", "ano pošli", "jo pošli", "ano udělej to", "pošli",
              "pošli to", "udělej to", "potvrzuji", "potvrzuju", "souhlasím", "jasně", "ano potvrzuji",
              "ano potvrzuju", "ok", "okej", "dobře", "ano díky", "ano děkuji",
@@ -66,10 +67,75 @@ _SAY = {
     "seat_heat_driver_on": "zapnout vyhřívání sedadla řidiče", "seat_heat_driver_off": "vypnout vyhřívání sedadla řidiče",
     "seat_vent_driver_on": "zapnout větrání sedadla řidiče", "seat_vent_driver_off": "vypnout větrání sedadla řidiče",
 }
+_SEATS_EN = {"seat_heat_driver": "the driver's seat heating", "seat_heat_passenger": "the passenger's seat heating",
+             "seat_vent_driver": "the driver's seat ventilation", "seat_vent_passenger": "the passenger's seat ventilation"}
+_SAY_EN = {
+    "lock": "lock the car", "unlock": "unlock the car", "find_car": "flash the lights and honk",
+    "ac_on": "turn the air conditioning on", "ac_off": "turn the air conditioning off", "quick_cool": "cool the car down",
+    "quick_heat": "heat the car up", "quick_vent": "air the car out", "windshield_defrost": "defrost the windscreen",
+    "recirc_toggle": "switch air recirculation", "battery_preheat": "preheat the battery",
+    "open_trunk": "open the boot", "close_trunk": "close the boot", "open_windows": "open the windows",
+    "close_windows": "close the windows", "open_sunshade": "open the sunshade", "close_sunshade": "close the sunshade",
+    "mirror_heat_on": "turn the mirror heating on", "mirror_heat_off": "turn the mirror heating off",
+    "steering_heat_on": "turn the steering wheel heating on", "steering_heat_off": "turn the steering wheel heating off",
+    "unlock_charger": "release the charging cable",
+    "seat_heat_driver_on": "turn the driver's seat heating on", "seat_heat_driver_off": "turn the driver's seat heating off",
+    "seat_vent_driver_on": "turn the driver's seat ventilation on", "seat_vent_driver_off": "turn the driver's seat ventilation off",
+}
+# Mate's own sentences, in the language the user spoke (a shortcut run inside Siri dictates English,
+# and Siri reads English aloud but not Czech).
+_MSG = {
+    "cs": {"busy": "Ještě vyřizuji předchozí dotaz.", "empty": "Nerozuměl jsem, zkuste to prosím znovu.",
+           "bye": "Dobře, na shledanou.", "no": "Dobře, nic neposílám.",
+           "expired": "Potvrzení vypršelo, řekněte příkaz prosím znovu.",
+           "no_key": "V nastavení Mate chybí klíč pro Claude API.", "refusal": "Na tohle vám odpovědět nemohu.",
+           "failed": "Tohle se mi nepodařilo dokončit, zkuste to jinak.", "done": "Hotovo.",
+           "ask": "Mám {say}? Řekněte ano, nebo ne.", "not_sent": "Příkaz {say} se nepodařilo odeslat.",
+           "already": "Auto už to tak má, nic jsem neposílal.", "driving": "Za jízdy to nejde.",
+           "refused": "Auto příkaz {say} odmítlo.",
+           "moving": "Odesláno: {say}. Clona se posouvá, za minutu je na místě.",
+           "verified": "Hotovo, auto potvrdilo: {say}.",
+           "unverified": "Příkaz {say} jsem odeslal, ale auto změnu zatím nepotvrdilo.", "sent": "Odesláno: {say}."},
+    "en": {"busy": "I'm still on the previous request.", "empty": "I didn't catch that, please try again.",
+           "bye": "Okay, goodbye.", "no": "Okay, nothing sent.",
+           "expired": "The confirmation expired, please say the command again.",
+           "no_key": "The Claude API key is missing in Mate's settings.", "refusal": "I can't answer that.",
+           "failed": "I couldn't finish that, please try it another way.", "done": "Done.",
+           "ask": "Shall I {say}? Say yes or no.", "not_sent": "The command to {say} could not be sent.",
+           "already": "The car is already like that, nothing sent.", "driving": "That's not possible while driving.",
+           "refused": "The car refused to {say}.",
+           "moving": "Sent: {say}. The shade is moving and will be in place in about a minute.",
+           "verified": "Done, the car confirmed: {say}.",
+           "unverified": "I sent the command to {say}, but the car hasn't confirmed it yet.", "sent": "Sent: {say}."},
+}
+_EN_HINTS = {"the", "a", "is", "what", "how", "open", "close", "turn", "on", "off", "my", "car", "yes",
+             "please", "heat", "heating", "seat", "trunk", "boot", "lock", "unlock", "battery", "charge",
+             "much", "where", "set", "to", "and", "it", "sunshade", "shade", "window", "windows", "steering",
+             "wheel", "range", "cancel", "okay", "sure", "yeah", "yep", "do", "bye", "thanks", "thank", "you",
+             "i", "me", "can", "percent", "of", "up", "down", "level", "start", "stop", "air", "conditioning"}
+_CS_HINTS = {"ano", "ne", "jo", "kolik", "zapni", "vypni", "otevri", "zavri", "je", "mam", "auto", "kufr",
+             "baterie", "dobre", "konec", "nic", "jak", "kde", "na", "procent", "prosim", "zamkni", "odemkni",
+             "clonu", "okna", "volant", "sedadlo", "topeni", "klimatizaci", "stupen", "me", "mi", "se"}
+
+
+def detect_lang(text: str) -> str | None:
+    """"cs" or "en" from the words, None when a short answer gives no clue ("ok")."""
+    t = (text or "").lower()
+    if re.search(r"[ěščřžýáíéůúňťď]", t):
+        return "cs"
+    words = _norm(t).split()
+    en = sum(w in _EN_HINTS for w in words)
+    cs = sum(w in _CS_HINTS for w in words)
+    if en > cs:
+        return "en"
+    if cs > en:
+        return "cs"
+    return None
 
 SYSTEM = (
-    "Jsi hlasový asistent elektromobilu Leapmotor B10 v aplikaci LeapMotor Mate. Mluvíš česky "
-    "a uživateli vykáš, pokud jeho vlastní pokyny níže neříkají jinak.\n"
+    "Jsi hlasový asistent elektromobilu Leapmotor B10 v aplikaci LeapMotor Mate. Odpovídej jazykem, "
+    "kterým uživatel právě mluví: česky, nebo anglicky, když mluví anglicky (telefon pak čte anglicky). "
+    "Česky uživateli vykáš, pokud jeho vlastní pokyny níže neříkají jinak.\n"
     "Tvé odpovědi telefon čte nahlas: odpovídej krátce, jednou až třemi větami, bez markdownu, "
     "seznamů a emoji. Čísla piš tak, aby se dala přečíst (64 procent, 233 kilometrů, 3,56 koruny).\n"
     "Údaje o autě, jízdách, nabíjení a nákladech zjišťuj nástroji, nikdy si je nevymýšlej. "
@@ -82,7 +148,7 @@ SYSTEM = (
 
 
 class Session:
-    __slots__ = ("messages", "pending", "used_at", "lock")
+    __slots__ = ("messages", "pending", "used_at", "lock", "lang")
 
     def __init__(self):
         self.messages: list = []
@@ -90,6 +156,7 @@ class Session:
         self.pending: dict | None = None
         self.used_at = time.time()
         self.lock = threading.Lock()
+        self.lang = "cs"
 
 
 _sessions: dict[str, Session] = {}
@@ -103,9 +170,20 @@ def enabled(get_setting, set_setting=None) -> bool:
             and bool(get_setting("voice_api_key", "")))
 
 
-def describe(args: dict, level=None) -> str:
+def describe(args: dict, level=None, lang: str = "cs") -> str:
     """The command in Mate's own words — what the user hears and agrees to."""
     name = str(args.get("name") or "")
+    if lang == "en":
+        if name in _SEATS_EN:
+            lvl = int(level if level is not None else args.get("level") or 0)
+            return f"turn off {_SEATS_EN[name]}" if lvl == 0 else f"set {_SEATS_EN[name]} to level {lvl}"
+        if name in ("windows", "sunshade"):
+            what = "the windows" if name == "windows" else "the sunshade"
+            pct = int(level if level is not None else float(args.get("percent") or 0))
+            if pct == 0:
+                return f"close {what}"
+            return f"open {what} fully" if pct >= 100 else f"open {what} to {pct} percent"
+        return _SAY_EN.get(name, name.replace("_", " "))
     if name in _SEATS:
         lvl = int(level if level is not None else args.get("level") or 0)
         return f"vypnout {_SEATS[name]}" if lvl == 0 else f"{_SEATS[name]} na stupeň {lvl}"
@@ -122,23 +200,24 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", text.lower())).strip()
 
 
-def _outcome(data: dict, say: str) -> str:
+def _outcome(data: dict, say: str, lang: str = "cs") -> str:
+    m = _MSG.get(lang, _MSG["cs"])
     if not isinstance(data, dict):
-        return f"Příkaz {say} se nepodařilo odeslat."
+        return m["not_sent"].format(say=say)
     if data.get("already"):
-        return "Auto už to tak má, nic jsem neposílal."
+        return m["already"]
     if not data.get("sent"):
-        return f"Příkaz {say} se nepodařilo odeslat."
+        return m["not_sent"].format(say=say)
     res = data.get("result") if isinstance(data.get("result"), dict) else {}
     if res.get("ok") is False:
-        return "Za jízdy to nejde." if res.get("blocked") else f"Auto příkaz {say} odmítlo."
+        return m["driving"] if res.get("blocked") else m["refused"].format(say=say)
     if data.get("moving"):
-        return f"Odesláno: {say}. Clona se posouvá, za minutu je na místě."
+        return m["moving"].format(say=say)
     if data.get("verified") is True:
-        return f"Hotovo, auto potvrdilo: {say}."
+        return m["verified"].format(say=say)
     if data.get("verified") is False:
-        return f"Příkaz {say} jsem odeslal, ale auto změnu zatím nepotvrdilo."
-    return f"Odesláno: {say}."
+        return m["unverified"].format(say=say)
+    return m["sent"].format(say=say)
 
 
 def new_token() -> str:
@@ -205,13 +284,17 @@ def _text(content: list) -> str:
     return " ".join(b.get("text", "") for b in content if b.get("type") == "text").strip()
 
 
-def ask(text: str, sid: str | None, *, get_setting, decrypt, tools_list, run_tool, post=None) -> dict:
+def ask(text: str, sid: str | None, *, get_setting, decrypt, tools_list, run_tool, post=None,
+        lang: str | None = None) -> dict:
     """One spoken turn: the user's sentence in, the answer out. One turn at a time per session."""
     text = (text or "").strip()[:1000]
     sid, s = _session(sid)
+    found = lang if lang in _MSG else detect_lang(text)
     if not s.lock.acquire(blocking=False):
-        return {"reply": "Ještě vyřizuji předchozí dotaz.", "session": sid, "end": False}
+        return {"reply": _MSG[found or s.lang]["busy"], "session": sid, "end": False}
     try:
+        if found:
+            s.lang = found
         return _ask(text, sid, s, get_setting=get_setting, decrypt=decrypt, tools_list=tools_list,
                     run_tool=run_tool, post=post)
     except Exception:
@@ -223,26 +306,28 @@ def ask(text: str, sid: str | None, *, get_setting, decrypt, tools_list, run_too
 
 
 def _ask(text, sid, s, *, get_setting, decrypt, tools_list, run_tool, post=None) -> dict:
+    m = _MSG[s.lang]
     if not text:
-        return {"reply": "Nerozuměl jsem, zkuste to prosím znovu.", "session": sid, "end": False}
+        return {"reply": m["empty"], "session": sid, "end": False}
     said = _norm(text)
     if said in END_WORDS:
         with _sessions_lock:
             _sessions.pop(sid, None)
-        return {"reply": "Dobře, na shledanou.", "session": sid, "end": True}
+        return {"reply": m["bye"], "session": sid, "end": True}
 
     # A proposed command waits for this sentence: a plain yes sends it, here, without the model.
     pending, s.pending = s.pending, None
     if pending:
         if said in YES_WORDS or said in NO_WORDS:
+            say = describe(pending["args"], pending["level"], s.lang)
             if said in NO_WORDS:
-                reply = "Dobře, nic neposílám."
+                reply = m["no"]
             elif time.time() > pending["expires"]:
-                reply = "Potvrzení vypršelo, řekněte příkaz prosím znovu."
+                reply = m["expired"]
             else:
                 data, _ = run_tool("send_command", {**pending["args"],
                                                     "confirmation_code": pending["code"]})
-                reply = _outcome(data, pending["say"])
+                reply = _outcome(data, say, s.lang)
             s.messages += [{"role": "user", "content": text},
                            {"role": "assistant", "content": [{"type": "text", "text": reply}]}]
             return {"reply": reply, "session": sid, "end": False, "awaiting": False}
@@ -255,7 +340,7 @@ def _ask(text, sid, s, *, get_setting, decrypt, tools_list, run_tool, post=None)
     effort = get_setting("voice_effort", "low") or "low"
     api_key = decrypt(get_setting("voice_api_key", ""))
     if not api_key:
-        return {"reply": "V nastavení Mate chybí klíč pro Claude API.", "session": sid, "end": True}
+        return {"reply": m["no_key"], "session": sid, "end": True}
 
     s.messages.append({"role": "user", "content": text})
     tools = api_tools(tools_list)
@@ -274,20 +359,21 @@ def _ask(text, sid, s, *, get_setting, decrypt, tools_list, run_tool, post=None)
         stop = resp.get("stop_reason")
         if stop == "refusal":
             s.pending = None
-            return {"reply": "Na tohle vám odpovědět nemohu.", "session": sid, "end": False}
+            return {"reply": m["refusal"], "session": sid, "end": False}
         if stop != "tool_use":
             if any(b.get("type") == "tool_use" for b in content):
                 # Cut off mid tool call (max_tokens): a call without its result would break every
                 # later turn, so this conversation ends here.
                 with _sessions_lock:
                     _sessions.pop(sid, None)
-                return {"reply": "Tohle se mi nepodařilo dokončit, zkuste to jinak.", "session": sid,
+                return {"reply": m["failed"], "session": sid,
                         "end": True}
             if s.pending:
                 # Mate's own words, not the model's: what is read out is what a yes will send.
-                return {"reply": f"Mám {s.pending['say']}? Řekněte ano, nebo ne.", "session": sid,
+                say = describe(s.pending["args"], s.pending["level"], s.lang)
+                return {"reply": m["ask"].format(say=say), "session": sid,
                         "end": False, "awaiting": True}
-            return {"reply": _text(content) or "Hotovo.", "session": sid, "end": False,
+            return {"reply": _text(content) or m["done"], "session": sid, "end": False,
                     "awaiting": False}
         results = []
         for block in content:
@@ -303,7 +389,7 @@ def _ask(text, sid, s, *, get_setting, decrypt, tools_list, run_tool, post=None)
                             **({"is_error": True} if is_error else {})})
         s.messages.append({"role": "user", "content": results})
     s.pending = None
-    return {"reply": "Tohle se mi nepodařilo dokončit, zkuste to jinak.", "session": sid, "end": False}
+    return {"reply": m["failed"], "session": sid, "end": False}
 
 
 def _propose(s: Session, args: dict, run_tool) -> tuple[dict, bool]:
@@ -314,8 +400,8 @@ def _propose(s: Session, args: dict, run_tool) -> tuple[dict, bool]:
     if is_error or not isinstance(data, dict) or not data.get("confirmation_code"):
         return data, is_error                    # refused, unknown, already so: the model says why
     level = data.get("level")
-    s.pending = {"args": args, "code": str(data["confirmation_code"]), "say": describe(args, level),
-                 "expires": time.time() + int(data.get("expires_in_s") or 120)}
+    s.pending = {"args": args, "code": str(data["confirmation_code"]), "level": level,
+                 "say": describe(args, level), "expires": time.time() + int(data.get("expires_in_s") or 120)}
     out = {"sent": False, "proposed": s.pending["say"],
            "note": "Nothing was sent. Mate itself now reads this command out to the user and takes "
                    "their yes or no; do not ask yourself and do not repeat it. One command at a time: "

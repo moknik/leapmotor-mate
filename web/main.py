@@ -6400,7 +6400,8 @@ async def voice_endpoint(request: Request):
         out = await run_in_threadpool(lambda: voice_agent.ask(
             str((body or {}).get("text") or ""), (body or {}).get("session"),
             get_setting=db_reader.get_setting, decrypt=crypto.decrypt,
-            tools_list=mcp_server.tools_list(), run_tool=run_tool))
+            tools_list=mcp_server.tools_list(), run_tool=run_tool,
+            lang=str((body or {}).get("lang") or "") or None))
     except Exception as e:  # noqa: BLE001 — the detail goes to the log, not to the phone
         log.warning("voice assistant failed: %s", e)
         out = {"reply": "Spojení s asistentem selhalo, zkuste to za chvíli.", "end": True}
