@@ -298,6 +298,8 @@ def expectation(name: str, level=None):
         pct = int(level or 0)
         return [("status", "sunshade_pct",
                  lambda v, p=pct: int(v or 0) == 0 if p == 0 else abs(int(v or 0) - p) <= 15)]
+    if name == "charge_limit":
+        return [("comfort", "charge_limit", lambda v, p=int(level or 0): v is not None and int(v) == p)]
     if name in LEVEL_COMMANDS:
         key, lvl = LEVEL_COMMANDS[name][2], int(level or 0)
         return [("comfort", key, lambda v, lvl=lvl: int(v or 0) == lvl)]
@@ -347,6 +349,13 @@ def tool_send_command(args, env):
             return {"sent": False, "error": "This command needs level 0–3 (0 = off)."}
         if not 0 <= level <= 3:
             return {"sent": False, "error": "level must be 0–3 (0 = off)."}
+    elif name == "charge_limit":
+        try:
+            level = int(round(float(args.get("percent"))))
+        except (TypeError, ValueError):
+            return {"sent": False, "error": "charge_limit needs percent 50–100."}
+        if not 50 <= level <= 100:
+            return {"sent": False, "error": "The charge limit can be 50–100 %."}
     elif name in PERCENT_COMMANDS:
         try:
             asked = float(args.get("percent"))
@@ -438,9 +447,10 @@ TOOLS = {
                      "car's next reading to confirm it was carried out). Seat heat/vent commands "
                      "(seat_heat_driver, seat_vent_passenger, …) take a level 0–3; windows and sunshade take a "
                      "percent (windows snap to the stops the car can do; on a B10 the shade goes to any percent in 5 % "
-                     "steps by timing, within about ±5 %; on other models it only closes or opens fully). Only with the user's "
+                     "steps by timing, within about ±5 %; on other models it only closes or opens fully); charge_limit takes "
+                     "a percent 50–100 (the SoC charging stops at). Only with the user's "
                      "explicit consent.", {"name": "command name", "level": "0-3 for seat heat/vent",
-                                            "percent": "0-100 for windows / sunshade",
+                                            "percent": "0-100 for windows / sunshade, 50-100 for charge_limit",
                                             "confirmation_code": "from the first call",
                                             "wait_for_car": "false to skip waiting for confirmation"}, False),
 }

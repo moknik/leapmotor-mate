@@ -173,6 +173,9 @@ def enabled(get_setting, set_setting=None) -> bool:
 def describe(args: dict, level=None, lang: str = "cs") -> str:
     """The command in Mate's own words — what the user hears and agrees to."""
     name = str(args.get("name") or "")
+    if name == "charge_limit":
+        pct = int(level if level is not None else float(args.get("percent") or 0))
+        return f"set the charge limit to {pct} percent" if lang == "en" else f"nastavit limit nabití na {pct} procent"
     if lang == "en":
         if name in _SEATS_EN:
             lvl = int(level if level is not None else args.get("level") or 0)

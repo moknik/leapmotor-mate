@@ -263,3 +263,21 @@ def test_a_timed_shade_answers_at_once_and_moves_in_the_background():
     code = _call(env, "send_command", {"name": "sunshade", "percent": 40})[0]["confirmation_code"]
     out, err = _call(env, "send_command", {"name": "sunshade", "percent": 40, "confirmation_code": code})
     assert not err and out["sent"] and out["moving"] and out["verified"] is None
+
+
+def test_the_charge_limit_is_a_percent_from_50_to_100_checked_on_the_car():
+    sent = []
+    env = _env({"mcp_commands_enabled": "1"}, sent)
+    env["available_commands"] = lambda: ["charge_limit"]
+    env["read_state"] = lambda: (1000.0, {}, {"charge_limit": 90})
+    for bad in (40, 101, None):
+        out, err = _call(env, "send_command", {"name": "charge_limit", "percent": bad})
+        assert err, bad
+    out, _ = _call(env, "send_command", {"name": "charge_limit", "percent": 90})
+    assert out.get("already")                               # the car already stops at 90
+    code = _call(env, "send_command", {"name": "charge_limit", "percent": 80})[0]["confirmation_code"]
+    out, err = _call(env, "send_command", {"name": "charge_limit", "percent": 80, "confirmation_code": code,
+                                           "wait_for_car": False})
+    assert not err and sent == [("charge_limit", 80)]
+    checks = mcp_server.expectation("charge_limit", 80)
+    assert checks[0][2](80) and not checks[0][2](90) and not checks[0][2](None)

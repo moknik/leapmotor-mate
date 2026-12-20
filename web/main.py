@@ -6199,6 +6199,7 @@ def _mcp_available_commands() -> list:
     for func in ("heat", "vent"):
         if capability_profile.is_shown(vin, f"seat_{func}_cmd", car_type=ct):
             names += [f"seat_{func}_driver", f"seat_{func}_passenger"]
+    names.append("charge_limit")                    # the Charges page's Set-limit, 50–100 %
     return names
 
 
@@ -6214,6 +6215,8 @@ def _mcp_read_state():
         comfort = json.loads(db_reader.get_setting(f"comfort_state_{((veh or {}).get('vin') or '').lower()}", "") or "{}")
     except ValueError:
         comfort = {}
+    # The limit as the CAR reports it (the poll loop writes it on every change), never Mate's typed one.
+    comfort["charge_limit"] = db_reader.configured_charge_limit((veh or {}).get("vin") or "")
     return read_at, status, comfort
 
 
@@ -6240,6 +6243,8 @@ def _mcp_run_command(name: str, level, port: int) -> dict:
         url, body = f"/api/seat/{func}/{position}", urlencode({"level": level}).encode()
     elif name == "windows":
         url, body = "/api/windows", urlencode({"pct": level}).encode()
+    elif name == "charge_limit":
+        url, body = "/api/charge-limit", urlencode({"percent": int(level)}).encode()
     elif name == "sunshade":
         import sunshade_timing
         veh, _ = db_reader.get_vehicle()

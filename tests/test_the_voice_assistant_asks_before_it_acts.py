@@ -258,3 +258,8 @@ def test_spoken_english_gets_mates_own_sentences_in_english():
     assert out2["reply"] == "Done, the car confirmed: open the boot." and sent
     assert va.detect_lang("Kolik mám baterie?") == "cs" and va.detect_lang("ok") is None
     assert va.detect_lang("zapni topeni") == "cs" and va.detect_lang("how much battery") == "en"
+
+
+def test_the_charge_limit_is_read_out_in_both_languages():
+    assert va.describe({"name": "charge_limit", "percent": 80}, 80) == "nastavit limit nabití na 80 procent"
+    assert va.describe({"name": "charge_limit"}, 80, "en") == "set the charge limit to 80 percent"
