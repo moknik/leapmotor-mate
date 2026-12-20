@@ -6252,15 +6252,27 @@ def _mcp_run_command(name: str, level, port: int) -> dict:
         # One shade move at a time, whoever asks: the slider, MCP or the voice assistant.
         if not _shade_moving.acquire(blocking=False):
             return {"ok": False, "error": "the sunshade is already moving"}
+        if timed:
+            # A timed move with its corrections and the wait for the car's reading can take over a
+            # minute — longer than an assistant's client waits for a tool. It runs on here; the
+            # answer goes back at once and the car's next reading shows where the shade stopped.
+            def run():
+                try:
+                    db_reader.boost_selected_car(90)
+                    res = sunshade_timing.goto(
+                        ct, status.get("sunshade_pct") or 0, target, command_client.set_sunshade,
+                        lambda after: sunshade_timing.settled_position(_shade_reading, after))
+                    log.info("MCP sunshade to %s %%: ended at %s", target, res.get("position"))
+                except Exception as e:  # noqa: BLE001
+                    log.warning("MCP sunshade move failed: %s", e)
+                finally:
+                    _shade_moving.release()
+            threading.Thread(target=run, daemon=True, name="mcp-sunshade").start()
+            return {"ok": True, "moved": True, "background": True, "target": target}
         try:
             db_reader.boost_selected_car(90)
-            if timed:
-                out = sunshade_timing.goto(
-                    ct, status.get("sunshade_pct") or 0, target, command_client.set_sunshade,
-                    lambda after: sunshade_timing.settled_position(_shade_reading, after))
-            else:
-                ok, msg = command_client.set_sunshade(target)
-                out = {"ok": bool(ok), "message": msg}
+            ok, msg = command_client.set_sunshade(target)
+            out = {"ok": bool(ok), "message": msg}
         finally:
             _shade_moving.release()
         return out

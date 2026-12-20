@@ -130,6 +130,8 @@ def _outcome(data: dict, say: str) -> str:
     res = data.get("result") if isinstance(data.get("result"), dict) else {}
     if res.get("ok") is False:
         return "Za jízdy to nejde." if res.get("blocked") else f"Auto příkaz {say} odmítlo."
+    if data.get("moving"):
+        return f"Odesláno: {say}. Clona se posouvá, za minutu je na místě."
     if data.get("verified") is True:
         return f"Hotovo, auto potvrdilo: {say}."
     if data.get("verified") is False:

@@ -254,3 +254,12 @@ def test_a_shade_near_but_not_at_the_target_is_still_moved():
     env["read_state"] = lambda: (1000.0, {"sunshade_pct": 50}, {})
     out, _ = _call(env, "send_command", {"name": "sunshade", "percent": 50})
     assert out.get("already")
+
+
+def test_a_timed_shade_answers_at_once_and_moves_in_the_background():
+    env = _env({"mcp_commands_enabled": "1"}, [])
+    env.update(shade_timed=True, read_state=lambda: (1000.0, {"sunshade_pct": 0}, {}),
+               run_command=lambda n, lvl=None: {"ok": True, "moved": True, "background": True, "target": lvl})
+    code = _call(env, "send_command", {"name": "sunshade", "percent": 40})[0]["confirmation_code"]
+    out, err = _call(env, "send_command", {"name": "sunshade", "percent": 40, "confirmation_code": code})
+    assert not err and out["sent"] and out["moving"] and out["verified"] is None
