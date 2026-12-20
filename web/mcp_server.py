@@ -10,13 +10,22 @@ login — and the cross-site write guard in setup_check still runs before this r
 
 Reading is always allowed once the server is on. Commands to the car need their own switch AND two
 calls: the first returns what would be sent and a one-time code, only a second call with that code
-sends it. An assistant cannot press a button by itself in one step, and the code is single-use and
-expires after two minutes.
+sends it. On /mcp both calls come from the assistant, so the two steps alone do NOT stop a model that
+decides (or is tricked) to send: the human check there is the client's own tool-permission prompt.
+That is why the commands that open the car — unlock, trunk, windows, charger lock — need a second switch of their
+own and are off by default. The voice assistant does better: there Mate itself reads the exact command
+out and recognises the user's "yes" in code (voice_agent.py).
 
-Settings:  mcp_enabled "1" · mcp_token · mcp_commands_enabled "1"
+A command whose effect the car already reports (A/C already on, already locked) is not sent: the
+command endpoint behind it toggles, so sending "on" to something on would switch it off.
+
+Tokens are stored only as SHA-256 hashes, so a database backup or export does not carry them.
+
+Settings:  mcp_enabled "1" · mcp_token_hash · mcp_commands_enabled "1" · mcp_risky_commands "1"
 """
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import secrets
@@ -25,12 +34,36 @@ from datetime import date
 
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 CONFIRM_TTL_S = 120
+MAX_PENDING = 20
+# Commands that open the car to someone standing next to it.
+RISKY = {"unlock", "open_trunk", "open_windows", "unlock_charger"}
 
 _pending: dict[str, tuple[str, float]] = {}      # code → (command, expires_at)
 
 
-def enabled(get_setting) -> bool:
-    return get_setting("mcp_enabled", "0") == "1" and bool(get_setting("mcp_token", ""))
+def token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def stored_hash(get_setting, set_setting, prefix: str) -> str:
+    """The token's hash; a token stored in plain text by an earlier version is hashed and dropped."""
+    plain = get_setting(f"{prefix}_token", "")
+    if plain:
+        if set_setting:
+            set_setting(f"{prefix}_token_hash", token_hash(plain))
+            set_setting(f"{prefix}_token", "")
+        return token_hash(plain)
+    return get_setting(f"{prefix}_token_hash", "")
+
+
+def check_token(header: str, expected_hash: str) -> bool:
+    if not expected_hash or not header.startswith("Bearer "):
+        return False
+    return hmac.compare_digest(token_hash(header[7:].strip()), expected_hash)
+
+
+def enabled(get_setting, set_setting=None) -> bool:
+    return get_setting("mcp_enabled", "0") == "1" and bool(stored_hash(get_setting, set_setting, "mcp"))
 
 
 def commands_enabled(get_setting) -> bool:
@@ -41,11 +74,29 @@ def new_token() -> str:
     return secrets.token_urlsafe(32)
 
 
-def authorized(header: str, get_setting) -> bool:
-    token = get_setting("mcp_token", "")
-    if not token or not header.startswith("Bearer "):
-        return False
-    return hmac.compare_digest(header[7:].strip().encode(), token.encode())
+def authorized(header: str, get_setting, set_setting=None) -> bool:
+    return check_token(header, stored_hash(get_setting, set_setting, "mcp"))
+
+
+def is_risky(name: str, level) -> bool:
+    return name in RISKY or (name == "windows" and int(level or 0) > 0)
+
+
+def already_done(name, level, read_state) -> dict | None:
+    """The car's latest reading already shows the command's effect → what it shows, else None."""
+    checks = expectation(name, level)
+    if not checks or read_state is None:
+        return None
+    try:
+        _, status, comfort = read_state()
+    except Exception:  # noqa: BLE001
+        return None
+    src = {"status": status or {}, "comfort": comfort or {}}
+    if any(src[w].get(k) is None for w, k, _ in checks):
+        return None
+    if all(test(src[w].get(k)) for w, k, test in checks):
+        return {k: src[w].get(k) for w, k, _ in checks}
+    return None
 
 
 # ── Tools ─────────────────────────────────────────────────────────────────────────────────────────
@@ -274,8 +325,8 @@ def tool_send_command(args, env):
     args = args or {}
     name = str(args.get("name") or "")
     level = args.get("level")
-    if not commands_enabled(db.get_setting):
-        return {"sent": False, "error": "Commands are switched off in Settings → MCP server."}
+    if not env.get("commands_enabled", commands_enabled(db.get_setting)):
+        return {"sent": False, "error": "Commands are switched off in Settings."}
     if name not in env["available_commands"]():
         return {"sent": False, "error": f"Unknown or unavailable command: {name!r}."}
     asked = None
@@ -295,6 +346,9 @@ def tool_send_command(args, env):
         level = snap_percent(name, asked, stops, shade_timed=bool(env.get("shade_timed")))
     else:
         level = None
+    if is_risky(name, level) and not env.get("risky_allowed", False):
+        return {"sent": False, "error": "Unlocking and opening the car are switched off for this client "
+                                        "(Settings → MCP server → allow unlocking and opening)."}
     now = time.time()
     for code, (_, exp) in list(_pending.items()):
         if exp < now:
@@ -302,6 +356,12 @@ def tool_send_command(args, env):
     what = f"{name}:{level}" if level is not None else name
     code = str(args.get("confirmation_code") or "")
     if not code:
+        done = already_done(name, level, env.get("read_state"))
+        if done is not None:
+            return {"sent": False, "already": True, "command": name, "level": level, "observed": done,
+                    "note": "The car already reports this; nothing to send."}
+        while len(_pending) >= MAX_PENDING:
+            _pending.pop(next(iter(_pending)))
         code = secrets.token_hex(3).upper()
         _pending[code] = (what, now + CONFIRM_TTL_S)
         out = {"sent": False, "needs_confirmation": True, "command": name, "level": level,
@@ -322,6 +382,9 @@ def tool_send_command(args, env):
     if not entry or entry[0] != what or entry[1] < now:
         return {"sent": False, "error": "Confirmation code invalid, used, expired or for another "
                                         "command — start again."}
+    if already_done(name, level, env.get("read_state")) is not None:
+        return {"sent": False, "already": True, "command": name, "level": level,
+                "note": "The car already reports this; nothing sent."}
     sent_at = time.time()
     result = env["run_command"](name, level)
     out = {"sent": True, "command": name, "level": level, "result": result}
@@ -402,6 +465,8 @@ def handle(message: dict, env: dict, version: str):
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
         return _err(None, -32600, "Invalid Request")
     mid, method, params = message.get("id"), message.get("method"), message.get("params") or {}
+    if not isinstance(params, dict):
+        return _err(mid, -32602, "params must be an object") if mid is not None else None
     if mid is None:
         return None                                   # notifications/initialized and the like
     if method == "initialize":
@@ -426,7 +491,9 @@ def handle(message: dict, env: dict, version: str):
         except ValueError as e:
             data, is_error = {"error": f"Bad argument: {e}"}, True
         except Exception as e:  # noqa: BLE001 — a tool failure is a result, not a dropped request
-            data, is_error = {"error": f"{type(e).__name__}: {e}"}, True
+            # The kind of failure only: messages can carry paths and internals, and they travel on
+            # to the assistant (and from the voice assistant to the Anthropic API).
+            data, is_error = {"error": f"internal error ({type(e).__name__})"}, True
         return {"jsonrpc": "2.0", "id": mid, "result": {
             "content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False, default=str)}],
             "isError": is_error}}

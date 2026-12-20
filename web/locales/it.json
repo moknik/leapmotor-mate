@@ -1746,7 +1746,13 @@
     "voice_instructions": "Le tue istruzioni per l'assistente",
     "voice_instructions_placeholder": "es. Chiamami Tom e dammi del tu. Sii breve e un po' spiritoso. Distanze in km, mai in miglia.",
     "voice_instructions_hint": "Come rivolgersi a te, tu o lei, tono, lunghezza, cosa dire sempre. Cambiano il modo di parlare, non la regola che i comandi all'auto aspettano il tuo sì. Fino a 2000 caratteri.",
-    "voice_shortcut_download": "Scarica la scorciatoia per iPhone"
+    "voice_shortcut_download": "Scarica la scorciatoia per iPhone",
+    "mcp_risky": "Consenti anche sblocco e apertura (serrature, bagagliaio, finestrini, cavo di ricarica)",
+    "mcp_risky_hint": "Su MCP l'assistente legge da solo il codice di conferma: il vero controllo è la richiesta di permesso del tuo client (Claude). Lascia disattivato se non serve.",
+    "token_shown_once": "Il token è mostrato solo ora. Mate ne conserva solo l'impronta: copialo subito.",
+    "token_is_set": "Un token è impostato (Mate ne conosce solo l'impronta). Se non l'hai salvato, creane uno nuovo.",
+    "voice_commands": "Consenti comandi vocali all'auto",
+    "voice_commands_hint": "Mate legge da solo il comando e lo invia solo dopo il tuo “sì”."
   },
   "months": {
     "full": [

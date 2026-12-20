@@ -1746,7 +1746,13 @@
     "voice_instructions": "Vaše upute za asistenta",
     "voice_instructions_placeholder": "npr. Zovi me Tome i obraćaj mi se s ti. Budi kratak i malo duhovit. Udaljenosti u km.",
     "voice_instructions_hint": "Kako vam se obraćati, ti ili vi, ton, duljina, što uvijek spomenuti. Mijenjaju način govora, ne pravilo da naredbe autu čekaju vaše da. Do 2000 znakova.",
-    "voice_shortcut_download": "Preuzmi prečac za iPhone"
+    "voice_shortcut_download": "Preuzmi prečac za iPhone",
+    "mcp_risky": "Dopusti i otključavanje i otvaranje (brave, prtljažnik, prozori, kabel za punjenje)",
+    "mcp_risky_hint": "Preko MCP-a asistent sam čita potvrdni kod, pa je stvarna provjera samo upit vašeg klijenta (Claude) za dopuštenje alata. Ostavite isključeno ako ne treba.",
+    "token_shown_once": "Token se prikazuje samo sada. Mate čuva samo njegov otisak, pa ga odmah kopirajte.",
+    "token_is_set": "Token je postavljen (Mate zna samo njegov otisak). Ako ga nemate spremljenog, napravite novi.",
+    "voice_commands": "Dopusti glasovne naredbe autu",
+    "voice_commands_hint": "Mate sam pročita naredbu i pošalje je tek nakon vašeg „da“."
   },
   "months": {
     "full": [

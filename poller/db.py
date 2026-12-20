@@ -308,7 +308,8 @@ def trip_distance_km(gps_km: float, has_gps: bool, start_odo: float, end_odo: fl
 # Settings keys holding real secrets — encrypted at rest (see crypto.py). Everything
 # else (flags, prefixes, prices, ids, identifiers) stays plaintext.
 SECRET_KEYS = {"leapmotor_pass", "leapmotor_pin", "abrp_token",
-               "mqtt_pass", "geocoder_key", "ha_token", "ocm_key", "tomtom_key", "ntfy_token"}
+               "mqtt_pass", "geocoder_key", "ha_token", "ocm_key", "tomtom_key", "ntfy_token",
+               "voice_api_key"}
 
 
 def log_login(path: str, outcome: str, process: str = "poller", reason=None) -> None:

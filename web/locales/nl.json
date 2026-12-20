@@ -1746,7 +1746,13 @@
     "voice_instructions": "Je instructies voor de assistent",
     "voice_instructions_placeholder": "bijv. Noem me Tom en tutoyeer me. Wees kort en een beetje grappig. Afstanden in km, nooit in mijlen.",
     "voice_instructions_hint": "Hoe hij je aanspreekt, je of u, toon, lengte, wat hij altijd moet noemen. Ze veranderen de manier van praten, niet de regel dat opdrachten aan de auto op je ja wachten. Tot 2000 tekens.",
-    "voice_shortcut_download": "iPhone-snelkoppeling downloaden"
+    "voice_shortcut_download": "iPhone-snelkoppeling downloaden",
+    "mcp_risky": "Ook ontgrendelen en openen toestaan (sloten, kofferbak, ramen, laadkabel)",
+    "mcp_risky_hint": "Via MCP leest de assistent de bevestigingscode zelf; de echte controle is de toestemmingsvraag van je client (Claude). Laat uit tenzij nodig.",
+    "token_shown_once": "Het token wordt alleen nu getoond. Mate bewaart alleen de vingerafdruk, kopieer het nu.",
+    "token_is_set": "Er is een token ingesteld (Mate kent alleen de vingerafdruk). Niet bewaard? Maak een nieuw.",
+    "voice_commands": "Opdrachten aan de auto via spraak toestaan",
+    "voice_commands_hint": "Mate leest de opdracht zelf voor en stuurt hem pas na je “ja”."
   },
   "months": {
     "full": [

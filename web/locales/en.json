@@ -1746,7 +1746,13 @@
     "voice_instructions": "Your instructions for the assistant",
     "voice_instructions_placeholder": "e.g. Call me Tom and use informal address. Be brief and a little humorous. Say distances in km, never miles.",
     "voice_instructions_hint": "How to address you, informal or formal, tone, length, what to always mention. They shape how it talks, not the rule that commands to the car wait for your yes. Up to 2000 characters.",
-    "voice_shortcut_download": "Download the iPhone shortcut"
+    "voice_shortcut_download": "Download the iPhone shortcut",
+    "mcp_risky": "Also allow unlocking and opening (locks, trunk, windows, charging cable)",
+    "mcp_risky_hint": "On MCP the assistant reads the confirmation code itself, so the real check is your client's (Claude's) tool-permission prompt. Leave this off unless you need it.",
+    "token_shown_once": "The token is shown only now. Mate keeps only its fingerprint, so copy it now.",
+    "token_is_set": "A token is set (Mate keeps only its fingerprint). If you don't have it saved, make a new one.",
+    "voice_commands": "Allow commands to the car by voice",
+    "voice_commands_hint": "Mate reads the command out itself and sends it only after your “yes”."
   },
   "months": {
     "full": [

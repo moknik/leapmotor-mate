@@ -1746,7 +1746,13 @@
     "voice_instructions": "Tus instrucciones para el asistente",
     "voice_instructions_placeholder": "p. ej. Llámame Tom y tutéame. Sé breve y un poco gracioso. Distancias en km, nunca en millas.",
     "voice_instructions_hint": "Cómo dirigirse a ti, tú o usted, tono, longitud, qué decir siempre. Cambian la forma de hablar, no la regla de que las órdenes al coche esperan tu sí. Hasta 2000 caracteres.",
-    "voice_shortcut_download": "Descargar el atajo para iPhone"
+    "voice_shortcut_download": "Descargar el atajo para iPhone",
+    "mcp_risky": "Permitir también desbloquear y abrir (cerraduras, maletero, ventanillas, cable de carga)",
+    "mcp_risky_hint": "En MCP el asistente lee el código de confirmación por sí mismo; el control real es el permiso de herramientas de tu cliente (Claude). Déjalo desactivado si no lo necesitas.",
+    "token_shown_once": "El token solo se muestra ahora. Mate guarda solo su huella: cópialo ya.",
+    "token_is_set": "Hay un token (Mate solo conoce su huella). Si no lo tienes guardado, crea uno nuevo.",
+    "voice_commands": "Permitir órdenes al coche por voz",
+    "voice_commands_hint": "Mate lee la orden y solo la envía tras tu «sí»."
   },
   "months": {
     "full": [

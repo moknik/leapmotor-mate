@@ -1746,7 +1746,13 @@
     "voice_instructions": "As suas instruções para o assistente",
     "voice_instructions_placeholder": "ex. Chama-me Tom e trata-me por tu. Sê breve e um pouco divertido. Distâncias em km, nunca em milhas.",
     "voice_instructions_hint": "Como se dirigir a si, tu ou você, tom, extensão, o que dizer sempre. Mudam a forma de falar, não a regra de que os comandos ao carro esperam pelo seu sim. Até 2000 caracteres.",
-    "voice_shortcut_download": "Descarregar o atalho para iPhone"
+    "voice_shortcut_download": "Descarregar o atalho para iPhone",
+    "mcp_risky": "Permitir também desbloquear e abrir (fechaduras, bagageira, vidros, cabo de carga)",
+    "mcp_risky_hint": "Via MCP o assistente lê sozinho o código de confirmação; o verdadeiro controlo é o pedido de permissão do seu cliente (Claude). Deixe desligado se não precisar.",
+    "token_shown_once": "O token só é mostrado agora. O Mate guarda apenas a impressão dele: copie-o já.",
+    "token_is_set": "Há um token definido (o Mate só conhece a impressão). Se não o guardou, crie um novo.",
+    "voice_commands": "Permitir comandos ao carro por voz",
+    "voice_commands_hint": "O Mate lê o comando e só o envia depois do seu «sim»."
   },
   "months": {
     "full": [

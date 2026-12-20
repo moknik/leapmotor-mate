@@ -1746,7 +1746,13 @@
     "voice_instructions": "Twoje instrukcje dla asystenta",
     "voice_instructions_placeholder": "np. Mów do mnie Tom i na ty. Bądź zwięzły i trochę zabawny. Odległości w km, nigdy w milach.",
     "voice_instructions_hint": "Jak się do ciebie zwracać, na ty czy na pan, ton, długość, co zawsze mówić. Zmieniają sposób mówienia, nie zasadę, że polecenia do auta czekają na twoje tak. Do 2000 znaków.",
-    "voice_shortcut_download": "Pobierz skrót na iPhone'a"
+    "voice_shortcut_download": "Pobierz skrót na iPhone'a",
+    "mcp_risky": "Zezwól też na odblokowanie i otwieranie (zamki, bagażnik, okna, kabel ładowania)",
+    "mcp_risky_hint": "Przez MCP asystent sam odczytuje kod potwierdzenia, więc prawdziwą kontrolą jest pytanie o zgodę w Twoim kliencie (Claude). Zostaw wyłączone, jeśli niepotrzebne.",
+    "token_shown_once": "Token jest pokazany tylko teraz. Mate przechowuje tylko jego odcisk – skopiuj go od razu.",
+    "token_is_set": "Token jest ustawiony (Mate zna tylko jego odcisk). Jeśli go nie masz, utwórz nowy.",
+    "voice_commands": "Zezwól na polecenia głosowe do auta",
+    "voice_commands_hint": "Mate sam odczyta polecenie i wyśle je dopiero po Twoim „tak”."
   },
   "months": {
     "full": [

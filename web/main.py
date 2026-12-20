@@ -1952,14 +1952,18 @@ async def ice_month():
     """The Overview's one line: this month against a petrol car. Empty when the comparison is off,
     and fetched after the page so pricing the month's trips never slows the Overview down."""
     import ice_compare
-    from datetime import datetime as _dt
+    from datetime import datetime as _dt, timedelta
     if not ice_compare.enabled(db_reader.get_setting):
         return HTMLResponse("")
     t = i18n.get_t(db_reader.get_language())
-    first = _dt.now().strftime("%Y-%m-01")
+    # This month in Mate's own zone (the desktop app's process clock is UTC): read from a day
+    # before its first, then keep the trips whose local start falls in it.
+    month_key = ice_compare.datetime_now_iso(db_reader.get_setting)[:7]
+    first = (_dt.fromisoformat(month_key + "-01") - timedelta(days=1)).strftime("%Y-%m-%d")
 
     def month():
         trips = db_reader._localized_trips(db_reader.get_trips(limit=100_000, since=first))
+        trips = [t for t in trips if t.get("_dt") is not None and t["_dt"].strftime("%Y-%m") == month_key]
         return ice_compare.compare(trips, db_reader.get_setting)
 
     res = await run_in_threadpool(month)
@@ -2034,7 +2038,8 @@ async def save_ice_compare(request: Request):
         return HTMLResponse(f"<span class='text-red-400 text-xs'>⚠️ {t('ice_need_prices')}</span>")
     db_reader.set_setting("ice_compare_enabled", "1" if enabled else "0")
     db_reader.set_setting("ice_l_100km", f"{l100:g}")
-    db_reader.set_setting("ice_fuel_prices", json.dumps(rows))
+    with ice_compare._prices_lock:
+        db_reader.set_setting("ice_fuel_prices", json.dumps(rows))
     msg = f"<span style='color:#22c55e;font-size:13px'>{t('retention_saved')}</span>"
     if bad:
         msg += (f"<div class='text-amber-400 text-xs mt-1'>{t('ice_bad_lines')}: "
@@ -6222,6 +6227,14 @@ def _mcp_run_command(name: str, level, port: int) -> dict:
         headers["Cookie"] = f"{auth.COOKIE}={auth.make_token()}"
     import mcp_server
     from urllib.parse import urlencode
+    status = db_reader.get_latest_status() or {}
+    # The positions the car locks while moving, sent by percent: the command endpoint blocks the
+    # buttons while driving, and these two take another way in, so they are blocked here too.
+    if name in ("windows", "sunshade"):
+        warn = _blocked_while_driving("open_windows" if name == "windows" else "open_sunshade", status,
+                                      i18n.get_t(db_reader.get_language()))
+        if warn:
+            return {"ok": False, "blocked": True, "error": warn}
     if name in mcp_server.LEVEL_COMMANDS:
         func, position, _ = mcp_server.LEVEL_COMMANDS[name]
         url, body = f"/api/seat/{func}/{position}", urlencode({"level": level}).encode()
@@ -6229,18 +6242,26 @@ def _mcp_run_command(name: str, level, port: int) -> dict:
         url, body = "/api/windows", urlencode({"pct": level}).encode()
     elif name == "sunshade":
         import sunshade_timing
-        db_reader.boost_selected_car(90)
         veh, _ = db_reader.get_vehicle()
         ct = (veh or {}).get("car_type", "")
         target = int(level or 0)
-        if 0 < target < 100 and sunshade_timing.supported(ct):
-            current = (db_reader.get_latest_status() or {}).get("sunshade_pct") or 0
-            out = sunshade_timing.goto(
-                ct, current, target, command_client.set_sunshade,
-                lambda after: sunshade_timing.settled_position(_shade_reading, after))
-        else:
-            ok, msg = command_client.set_sunshade(target)
-            out = {"ok": bool(ok), "message": msg}
+        timed = 0 < target < 100 and sunshade_timing.supported(ct)
+        if timed and (status.get("data_age_s") or 0) > 300:
+            return {"ok": False, "error": "the car's last shade reading is too old to time a move from"}
+        # One shade move at a time, whoever asks: the slider, MCP or the voice assistant.
+        if not _shade_moving.acquire(blocking=False):
+            return {"ok": False, "error": "the sunshade is already moving"}
+        try:
+            db_reader.boost_selected_car(90)
+            if timed:
+                out = sunshade_timing.goto(
+                    ct, status.get("sunshade_pct") or 0, target, command_client.set_sunshade,
+                    lambda after: sunshade_timing.settled_position(_shade_reading, after))
+            else:
+                ok, msg = command_client.set_sunshade(target)
+                out = {"ok": bool(ok), "message": msg}
+        finally:
+            _shade_moving.release()
         return out
     else:
         url, body = f"/api/command/{name}", b""
@@ -6261,26 +6282,33 @@ def _mcp_run_command(name: str, level, port: int) -> dict:
             return json.loads(e.read().decode("utf-8") or "{}")
         except ValueError:
             return {"ok": False, "error": f"HTTP {e.code}"}
+    except (urllib.error.URLError, OSError) as e:      # refused, timed out, reset
+        log.warning("MCP command %s did not reach the command endpoint: %s", name, e)
+        return {"ok": False, "error": "the command could not be passed on inside Mate"}
+
+
+def _own_port(request: Request) -> int:
+    """The port this server listens on, from the ASGI scope — never from the client's Host header,
+    which would let a caller aim the internal command call (and its session cookie) elsewhere."""
+    server = request.scope.get("server")
+    if server and len(server) > 1 and server[1]:
+        return int(server[1])
+    return int(os.environ.get("WEB_PORT", "4000") or 4000)
 
 
 @app.post("/mcp")
 async def mcp_endpoint(request: Request):
     import mcp_server
-    if not mcp_server.enabled(db_reader.get_setting):
+    if not mcp_server.enabled(db_reader.get_setting, db_reader.set_setting):
         return Response(status_code=404)
-    if not mcp_server.authorized(request.headers.get("authorization", ""), db_reader.get_setting):
+    if not mcp_server.authorized(request.headers.get("authorization", ""), db_reader.get_setting,
+                                 db_reader.set_setting):
         return JSONResponse({"error": "unauthorized"}, status_code=401, headers={"WWW-Authenticate": "Bearer"})
     try:
         body = await request.json()
     except Exception:  # noqa: BLE001
         return JSONResponse(mcp_server._err(None, -32700, "Parse error"), status_code=400)
-    port = request.url.port or 4000
-    env = {"db_reader": db_reader, "command_client": command_client,
-           "available_commands": _mcp_available_commands,
-           "run_command": lambda n, lvl=None: _mcp_run_command(n, lvl, port),
-           "read_state": _mcp_read_state, "window_stops": _wins_stops,
-           "shade_timed": __import__("sunshade_timing").supported(
-               ((db_reader.get_vehicle()[0] or {}).get("car_type") or ""))}
+    env = _mcp_env(_own_port(request))
     batch = body if isinstance(body, list) else [body]
     answers = await run_in_threadpool(lambda: [mcp_server.handle(m, env, MATE_VERSION) for m in batch])
     answers = [a for a in answers if a is not None]
@@ -6289,8 +6317,18 @@ async def mcp_endpoint(request: Request):
     return JSONResponse(answers if isinstance(body, list) else answers[0])
 
 
-def _mcp_env(port: int) -> dict:
+def _mcp_env(port: int, voice: bool = False) -> dict:
+    """What a tool needs. The command switches differ by client: the voice assistant has its own
+    (and may send the commands that open the car, because there Mate reads the command out and takes
+    the "yes" itself); MCP needs a second switch for those."""
+    get = db_reader.get_setting
+    if voice:
+        commands = get("voice_commands_enabled", get("mcp_commands_enabled", "0")) == "1"
+        risky = True
+    else:
+        commands, risky = get("mcp_commands_enabled", "0") == "1", get("mcp_risky_commands", "0") == "1"
     return {"db_reader": db_reader, "command_client": command_client,
+            "commands_enabled": commands, "risky_allowed": risky,
             "available_commands": _mcp_available_commands,
             "run_command": lambda n, lvl=None: _mcp_run_command(n, lvl, port),
             "read_state": _mcp_read_state, "window_stops": _wins_stops,
@@ -6300,26 +6338,40 @@ def _mcp_env(port: int) -> dict:
 
 # ── Voice assistant (Settings → Voice assistant, web/voice_agent.py) ──────────────────────────────
 
+_voice_calls: list = []
+
+
+def _voice_rate_ok(limit: int = 20, window_s: float = 60.0) -> bool:
+    """At most `limit` voice requests a minute in all: each one can spend on the Claude API."""
+    now = time.time()
+    while _voice_calls and now - _voice_calls[0] > window_s:
+        _voice_calls.pop(0)
+    if len(_voice_calls) >= limit:
+        return False
+    _voice_calls.append(now)
+    return True
+
+
 @app.post("/api/voice")
 async def voice_endpoint(request: Request):
     """A phone shortcut's dictated sentence → Claude with Mate's MCP tools → a short spoken reply.
     Authenticated by its own bearer token (no browser session on a phone shortcut)."""
-    import hmac
     import crypto
     import mcp_server
     import voice_agent
-    if not voice_agent.enabled(db_reader.get_setting):
+    if not voice_agent.enabled(db_reader.get_setting, db_reader.set_setting):
         return Response(status_code=404)
-    header = request.headers.get("authorization", "")
-    token = db_reader.get_setting("voice_token", "")
-    if not (token and header.startswith("Bearer ")
-            and hmac.compare_digest(header[7:].strip().encode(), token.encode())):
+    if not mcp_server.check_token(request.headers.get("authorization", ""),
+                                  mcp_server.stored_hash(db_reader.get_setting, db_reader.set_setting, "voice")):
         return JSONResponse({"error": "unauthorized"}, status_code=401, headers={"WWW-Authenticate": "Bearer"})
+    if not _voice_rate_ok():
+        return JSONResponse({"reply": "Příliš mnoho dotazů najednou, zkuste to za chvíli.", "end": False},
+                            status_code=429)
     try:
         body = await request.json()
     except Exception:  # noqa: BLE001
         return JSONResponse({"error": "JSON body with 'text' expected"}, status_code=400)
-    env = _mcp_env(request.url.port or 4000)
+    env = _mcp_env(_own_port(request), voice=True)
 
     def run_tool(name, args):
         if name not in mcp_server.TOOLS:
@@ -6327,18 +6379,18 @@ async def voice_endpoint(request: Request):
         try:
             data = mcp_server.TOOLS[name][0](args, env)
             return data, isinstance(data, dict) and bool(data.get("error"))
-        except Exception as e:  # noqa: BLE001
-            return {"error": f"{type(e).__name__}: {e}"}, True
+        except Exception as e:  # noqa: BLE001 — logged here; only the kind travels on to the API
+            log.warning("voice tool %s failed: %s", name, e)
+            return {"error": f"internal error ({type(e).__name__})"}, True
 
     try:
         out = await run_in_threadpool(lambda: voice_agent.ask(
             str((body or {}).get("text") or ""), (body or {}).get("session"),
             get_setting=db_reader.get_setting, decrypt=crypto.decrypt,
             tools_list=mcp_server.tools_list(), run_tool=run_tool))
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001 — the detail goes to the log, not to the phone
         log.warning("voice assistant failed: %s", e)
-        out = {"reply": "Spojení s asistentem selhalo, zkuste to za chvíli.", "end": True,
-               "error": str(e)[:300]}
+        out = {"reply": "Spojení s asistentem selhalo, zkuste to za chvíli.", "end": True}
     # A key present only when the conversation is over: the phone shortcut tests "has any value",
     # which is robust where a JSON true/false would arrive as a localised Yes/No.
     if out.get("end"):
@@ -6346,16 +6398,9 @@ async def voice_endpoint(request: Request):
     return JSONResponse(out)
 
 
-def _voice_card_html(t, request: Request) -> str:
-    from html import escape as _esc
-    token = db_reader.get_setting("voice_token", "")
-    if not token:
-        return f"<div class='text-[11px] text-slate-500'>{t('mcp_no_token')}</div>"
-    url = f"{request.url.scheme}://{request.url.netloc}/api/voice"
-    return (f"<div class='text-[11px] text-slate-400 space-y-1'>"
-            f"<div>URL: <span class='font-mono text-slate-200 select-all'>{_esc(url)}</span></div>"
-            f"<div>Token: <span class='font-mono text-slate-200 select-all break-all'>{_esc(token)}</span></div>"
-            f"<div>{t('voice_shortcut_hint')}</div></div>")
+def _voice_card_html(t, request: Request, fresh: str | None = None) -> str:
+    return _token_card_html(t, request, "voice", "/api/voice", fresh,
+                            lambda url, token: [f"<div>{t('voice_shortcut_hint')}</div>"])
 
 
 @app.get("/api/voice/shortcut")
@@ -6394,17 +6439,18 @@ async def save_voice(request: Request):
         db_reader.set_setting("voice_instructions",
                               (form.get("voice_instructions") or "").strip()[:voice_agent.MAX_INSTRUCTIONS])
     db_reader.set_setting("voice_enabled", "1" if on else "0")
-    if on and not db_reader.get_setting("voice_token", ""):
-        db_reader.set_setting("voice_token", voice_agent.new_token())
-    return HTMLResponse(f"<span style='color:#22c55e;font-size:13px'>{t('retention_saved')}</span>"
-                        + "<script>htmx.trigger('#voice-card','refresh')</script>")
+    db_reader.set_setting("voice_commands_enabled",
+                          "1" if form.get("voice_commands_enabled") in ("1", "on", "true") else "0")
+    import mcp_server
+    saved = f"<span style='color:#22c55e;font-size:13px'>{t('retention_saved')}</span>"
+    if on and not mcp_server.stored_hash(db_reader.get_setting, db_reader.set_setting, "voice"):
+        return HTMLResponse(saved + _voice_card_html(t, request, _new_token("voice")))
+    return HTMLResponse(saved + "<script>htmx.trigger('#voice-card','refresh')</script>")
 
 
 @app.post("/api/voice/token", response_class=HTMLResponse)
 async def voice_new_token(request: Request):
-    import voice_agent
-    db_reader.set_setting("voice_token", voice_agent.new_token())
-    return HTMLResponse(_voice_card_html(i18n.get_t(db_reader.get_language()), request))
+    return HTMLResponse(_voice_card_html(i18n.get_t(db_reader.get_language()), request, _new_token("voice")))
 
 
 @app.get("/mcp")
@@ -6412,19 +6458,42 @@ async def mcp_get():
     return Response(status_code=405, headers={"Allow": "POST"})
 
 
-def _mcp_card_html(t, request: Request) -> str:
+def _token_card_html(t, request: Request, prefix: str, path: str, fresh: str | None = None,
+                     extra=None) -> str:
+    """URL and token for a client. Only a token's hash is stored, so the token itself is shown once,
+    right after it is made; afterwards the card says one is set and offers a new one."""
+    import mcp_server
     from html import escape as _esc
-    token = db_reader.get_setting("mcp_token", "")
-    if not token:
+    url = f"{request.url.scheme}://{request.url.netloc}{path}"
+    rows = [f"<div>URL: <span class='font-mono text-slate-200 select-all'>{_esc(url)}</span></div>"]
+    if fresh:
+        rows.append(f"<div>Token: <span class='font-mono text-slate-200 select-all break-all'>{_esc(fresh)}</span></div>"
+                    f"<div class='text-amber-400'>⚠️ {t('token_shown_once')}</div>")
+        if extra:
+            rows += extra(url, fresh)
+    elif mcp_server.stored_hash(db_reader.get_setting, db_reader.set_setting, prefix):
+        rows.append(f"<div>✓ {t('token_is_set')}</div>")
+    else:
         return f"<div class='text-[11px] text-slate-500'>{t('mcp_no_token')}</div>"
-    url = f"{request.url.scheme}://{request.url.netloc}/mcp"
-    cmd = f'claude mcp add --transport http leapmotor-mate {url} --header "Authorization: Bearer {token}"'
-    return (f"<div class='text-[11px] text-slate-400 space-y-1'>"
-            f"<div>URL: <span class='font-mono text-slate-200 select-all'>{_esc(url)}</span></div>"
-            f"<div>Token: <span class='font-mono text-slate-200 select-all break-all'>{_esc(token)}</span></div>"
-            f"<div>{t('mcp_claude_code')}:</div>"
-            f"<div class='font-mono text-slate-200 select-all break-all bg-slate-900/60 rounded px-2 py-1'>{_esc(cmd)}</div>"
-            f"</div>")
+    return "<div class='text-[11px] text-slate-400 space-y-1'>" + "".join(rows) + "</div>"
+
+
+def _mcp_card_html(t, request: Request, fresh: str | None = None) -> str:
+    from html import escape as _esc
+
+    def claude_line(url, token):
+        cmd = f'claude mcp add --scope user --transport http leapmotor-mate {url} --header "Authorization: Bearer {token}"'
+        return [f"<div>{t('mcp_claude_code')}:</div>",
+                f"<div class='font-mono text-slate-200 select-all break-all bg-slate-900/60 rounded px-2 py-1'>{_esc(cmd)}</div>"]
+    return _token_card_html(t, request, "mcp", "/mcp", fresh, claude_line)
+
+
+def _new_token(prefix: str) -> str:
+    import mcp_server
+    token = mcp_server.new_token()
+    db_reader.set_setting(f"{prefix}_token_hash", mcp_server.token_hash(token))
+    db_reader.set_setting(f"{prefix}_token", "")
+    return token
 
 
 @app.get("/api/mcp/card", response_class=HTMLResponse)
@@ -6440,17 +6509,16 @@ async def save_mcp(request: Request):
     on = form.get("mcp_enabled") in ("1", "on", "true")
     db_reader.set_setting("mcp_enabled", "1" if on else "0")
     db_reader.set_setting("mcp_commands_enabled", "1" if form.get("mcp_commands_enabled") in ("1", "on", "true") else "0")
-    if on and not db_reader.get_setting("mcp_token", ""):
-        db_reader.set_setting("mcp_token", mcp_server.new_token())
-    return HTMLResponse(f"<span style='color:#22c55e;font-size:13px'>{t('retention_saved')}</span>"
-                        + "<script>htmx.trigger('#mcp-card','refresh')</script>")
+    db_reader.set_setting("mcp_risky_commands", "1" if form.get("mcp_risky_commands") in ("1", "on", "true") else "0")
+    saved = f"<span style='color:#22c55e;font-size:13px'>{t('retention_saved')}</span>"
+    if on and not mcp_server.stored_hash(db_reader.get_setting, db_reader.set_setting, "mcp"):
+        return HTMLResponse(saved + _mcp_card_html(t, request, _new_token("mcp")))
+    return HTMLResponse(saved + "<script>htmx.trigger('#mcp-card','refresh')</script>")
 
 
 @app.post("/api/mcp/token", response_class=HTMLResponse)
 async def mcp_new_token(request: Request):
-    import mcp_server
-    db_reader.set_setting("mcp_token", mcp_server.new_token())
-    return HTMLResponse(_mcp_card_html(i18n.get_t(db_reader.get_language()), request))
+    return HTMLResponse(_mcp_card_html(i18n.get_t(db_reader.get_language()), request, _new_token("mcp")))
 
 
 @app.get("/api/cmd-grid", response_class=HTMLResponse)

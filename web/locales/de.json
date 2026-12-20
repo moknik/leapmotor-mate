@@ -1746,7 +1746,13 @@
     "voice_instructions": "Deine Anweisungen für den Assistenten",
     "voice_instructions_placeholder": "z. B. Nenn mich Tom und duz mich. Sei kurz und ein bisschen witzig. Entfernungen in km, nie in Meilen.",
     "voice_instructions_hint": "Wie er dich anspricht, Du oder Sie, Ton, Länge, was er immer erwähnen soll. Sie ändern die Sprechweise, nicht die Regel, dass Befehle ans Auto auf dein Ja warten. Bis zu 2000 Zeichen.",
-    "voice_shortcut_download": "iPhone-Kurzbefehl herunterladen"
+    "voice_shortcut_download": "iPhone-Kurzbefehl herunterladen",
+    "mcp_risky": "Auch Entriegeln und Öffnen erlauben (Schlösser, Kofferraum, Fenster, Ladekabel)",
+    "mcp_risky_hint": "Über MCP liest der Assistent den Bestätigungscode selbst; die eigentliche Kontrolle ist die Werkzeug-Freigabe Ihres Clients (Claude). Ausgeschaltet lassen, wenn nicht nötig.",
+    "token_shown_once": "Der Token wird nur jetzt angezeigt. Mate speichert nur seinen Fingerabdruck – jetzt kopieren.",
+    "token_is_set": "Ein Token ist gesetzt (Mate kennt nur seinen Fingerabdruck). Nicht gespeichert? Neuen erstellen.",
+    "voice_commands": "Befehle an das Auto per Sprache erlauben",
+    "voice_commands_hint": "Mate liest den Befehl selbst vor und sendet ihn erst nach Ihrem „Ja“."
   },
   "months": {
     "full": [
