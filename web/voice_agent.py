@@ -45,9 +45,11 @@ NO_FALLBACK = ("claude-haiku-5-5",)       # no server-side refusal fallback for 
 END_WORDS = ("konec", "díky to je vše", "děkuji to je vše", "nic dalšího", "stop", "hotovo")
 YES_WORDS = {"ano", "jo", "jo jo", "ano prosím", "ano pošli", "jo pošli", "ano udělej to", "pošli",
              "pošli to", "udělej to", "potvrzuji", "potvrzuju", "souhlasím", "jasně", "ano potvrzuji",
-             "ano potvrzuju", "ok", "okej", "dobře", "ano díky", "ano děkuji", "yes"}
+             "ano potvrzuju", "ok", "okej", "dobře", "ano díky", "ano děkuji",
+             # English too: a shortcut run inside Siri dictates in Siri's language.
+             "yes", "yes please", "yeah", "yep", "sure", "do it", "confirm", "okay"}
 NO_WORDS = {"ne", "nee", "ne díky", "ne děkuji", "zruš", "zrušit", "zruš to", "nic", "nech to být",
-            "no", "neposílej", "ne neposílej"}
+            "no", "neposílej", "ne neposílej", "no thanks", "cancel", "nope", "don t"}
 
 _SEATS = {"seat_heat_driver": "vyhřívání sedadla řidiče", "seat_heat_passenger": "vyhřívání sedadla spolujezdce",
           "seat_vent_driver": "větrání sedadla řidiče", "seat_vent_passenger": "větrání sedadla spolujezdce"}
