@@ -423,7 +423,8 @@ TOOLS = {
                      "returns a confirmation code, the second sends it and then waits up to 75 s for the "
                      "car's next reading to confirm it was carried out). Seat heat/vent commands "
                      "(seat_heat_driver, seat_vent_passenger, …) take a level 0–3; windows and sunshade take a "
-                     "percent (windows snap to the stops the car can do; the shade only closes or opens fully). Only with the user's "
+                     "percent (windows snap to the stops the car can do; on a B10 the shade goes to any percent in 5 % "
+                     "steps by timing, within about ±5 %; on other models it only closes or opens fully). Only with the user's "
                      "explicit consent.", {"name": "command name", "level": "0-3 for seat heat/vent",
                                             "percent": "0-100 for windows / sunshade",
                                             "confirmation_code": "from the first call",
