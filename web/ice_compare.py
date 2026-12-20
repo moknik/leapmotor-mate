@@ -113,9 +113,12 @@ def compare(trips: list[dict], get_setting) -> dict:
             continue
         litres = km * l100 / 100
         ice = litres * price_on(prices, dt.date().isoformat())
-        elec = t.get("cost") or 0
+        # The electric side as the other pages count it: the charge price, plus on a range-extender
+        # the petrol it bought (`fuel_cost`). Estimated at the home price only when no charge
+        # priced the trip at all: a free charge or a generator-only drive costs 0, not "unknown".
+        elec = (t.get("cost") or 0) + (t.get("fuel_cost") or 0)
         estimated = 0
-        if not elec:
+        if not elec and not t.get("cost_priced", False):
             elec = _energy(t) * home
             estimated = 1 if elec else 0
         m = months.setdefault(dt.strftime("%Y-%m"), {"key": dt.strftime("%Y-%m"), "_dt": dt, "km": 0.0,
@@ -151,7 +154,21 @@ def trip_ice_cost(trip: dict, get_setting):
     if not prices or not started or km <= 0:
         return None
     l100 = _float(get_setting("ice_l_100km", ""), DEFAULT_L_100KM) or DEFAULT_L_100KM
-    return km * l100 / 100 * price_on(prices, started[:10])
+    return km * l100 / 100 * price_on(prices, local_day(started, get_setting))
+
+
+def local_day(utc_iso: str, get_setting=None) -> str:
+    """The local date of a UTC timestamp, in Mate's zone — the day Statistics files the trip under,
+    so a trip just after midnight is priced the same on its own page as in the month table."""
+    from datetime import datetime, timezone
+    try:
+        dt = datetime.fromisoformat(utc_iso.replace("Z", "+00:00"))
+    except ValueError:
+        return utc_iso[:10]
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    zone = _zone(get_setting)
+    return (dt.astimezone(zone) if zone else dt.astimezone()).date().isoformat()
 
 
 # ── Weekly fuel prices from the Czech Statistical Office (ČSÚ) ────────────────────────────────────
@@ -174,6 +191,7 @@ import threading as _threading
 import time as _time
 
 _csu_lock = _threading.Lock()
+_prices_lock = _threading.Lock()     # the price list: the sync's merge and a Settings save
 _csu_running = False
 
 
@@ -220,8 +238,9 @@ def csu_sync(get_setting, set_setting, first_trip_day: str | None, fetch=None) -
         if first_trip_day:
             since = (date.fromisoformat(first_trip_day[:10]).toordinal() - 7)
             since = date.fromordinal(since).isoformat()
-        merged = csu_merge(fuel_prices(get_setting), weekly, since)
-        set_setting("ice_fuel_prices", json.dumps(merged))
+        with _prices_lock:        # re-read under the lock: a Settings save meanwhile is kept
+            merged = csu_merge(fuel_prices(get_setting), weekly, since)
+            set_setting("ice_fuel_prices", json.dumps(merged))
         result.update(ok=True, weeks=sum(1 for d, _ in weekly if not since or d >= since),
                       latest={"from": weekly[-1][0], "price": weekly[-1][1]})
     except Exception as e:  # noqa: BLE001 — a sync must never take a page down
@@ -233,16 +252,22 @@ def csu_sync(get_setting, set_setting, first_trip_day: str | None, fetch=None) -
 def datetime_now_iso(get_setting=None) -> str:
     """Now in Mate's own zone (Settings, else TZ, else the system's): the web process of the desktop
     app runs on UTC, and "last sync 22:16" an hour off was what the first version showed."""
-    import os
     from datetime import datetime
+    zone = _zone(get_setting)
+    return (datetime.now(zone) if zone else datetime.now().astimezone()).isoformat(timespec="seconds")
+
+
+def _zone(get_setting=None):
+    """Mate's zone: Settings, else TZ; None means the system's own."""
+    import os
     name = (((get_setting("timezone", "") if get_setting else "") or "") or os.environ.get("TZ", "")).strip()
     if name:
         try:
             from zoneinfo import ZoneInfo
-            return datetime.now(ZoneInfo(name)).isoformat(timespec="seconds")
+            return ZoneInfo(name)
         except Exception:  # noqa: BLE001 — an unknown zone falls back
             pass
-    return datetime.now().astimezone().isoformat(timespec="seconds")
+    return None
 
 
 def _csu_download() -> str:

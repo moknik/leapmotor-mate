@@ -1570,7 +1570,7 @@ def per_car_pin_keys() -> list:
 # The secrets kept encrypted at rest. Mirrors poller/db.py's SECRET_KEYS — the same nine settings
 # seen from the other process.
 SECRET_KEYS = ("leapmotor_pass", "leapmotor_pin", "abrp_token", "mqtt_pass",
-               "geocoder_key", "ha_token", "ocm_key", "tomtom_key", "ntfy_token")
+               "geocoder_key", "ha_token", "ocm_key", "tomtom_key", "ntfy_token", "voice_api_key")
 
 
 _decryption_reported = False
@@ -7233,6 +7233,7 @@ def _localized_trips(trips: list[dict]) -> list[dict]:
             # calendar, Statistics and Report all agree — and generator kWh come out free (already
             # paid in litres). See _paid_stock_replay / reev_trip_electric_cost.
             t["cost"] = reev_costs.get(t["id"], 0.0)
+            t["cost_priced"] = True          # 0 here is real: generator kWh, already paid in litres
         else:
             # BEV: the blended €/kWh — every kWh in the pack has an invoice. UNCHANGED from before.
             km = t.get("distance_km") or 0
@@ -7240,6 +7241,7 @@ def _localized_trips(trips: list[dict]) -> list[dict]:
             energy = (t["energy_kwh"] if t.get("energy_source") else ((eff * km / 100) if (eff and km) else 0))
             rate = rate_at(t.get("vehicle_id"), utc_start[id(t)]) if energy else None
             t["cost"] = (energy * rate) if (energy and rate) else 0
+            t["cost_priced"] = bool(energy) and rate is not None    # 0 from free charging is real
     return out
 
 
