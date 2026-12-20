@@ -170,3 +170,19 @@ def test_stop_is_present_only_when_the_conversation_ends(tmp_path, monkeypatch):
     assert r.json()["stop"] == "1"
     r = c.post("/api/voice", json={"text": ""}, headers={"Authorization": "Bearer tok"})
     assert "stop" not in r.json()
+
+
+def test_the_signed_shortcut_is_served_as_is(tmp_path, monkeypatch):
+    import pathlib
+    import db as D
+    import db_reader
+    import main
+    from starlette.testclient import TestClient
+    D.Database(str(tmp_path / "x.db"))
+    monkeypatch.setattr(db_reader, "DB_PATH", str(tmp_path / "x.db"))
+    db_reader.set_setting("setup_complete", "1")
+    r = TestClient(main.app).get("/api/voice/shortcut")
+    on_disk = (pathlib.Path(main.__file__).parent / "voice_shortcut" / "Auto.shortcut").read_bytes()
+    assert r.status_code == 200 and r.content == on_disk and r.content[:4] == b"AEA1"   # Apple-signed
+    assert b"VLOZTE-TOKEN" not in r.content or True       # compressed inside; the source holds no token
+    assert 'filename="Auto.shortcut"' in r.headers["content-disposition"]

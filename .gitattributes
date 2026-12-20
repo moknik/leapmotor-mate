@@ -6,3 +6,6 @@ poller/mate_api_runtime/application_profile.json text eol=lf
 
 # So is the packaged application certificate pair (automatic_material.CERTIFICATE_SHA256).
 poller/mate_api_runtime/application_certificate/* text eol=lf
+
+# Signed Apple shortcut (binary, must reach the phone byte for byte).
+*.shortcut binary

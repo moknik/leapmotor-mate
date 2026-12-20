@@ -1745,7 +1745,8 @@
     "voice_shortcut_hint": "U prečacu: izdiktirajte tekst, pošaljite POST {\"text\": …, \"session\": …} kao JSON na ovaj URL sa zaglavljem Authorization: Bearer <token>, pročitajte naglas \"reply\" i ponavljajte s njezinim \"session\" dok \"end\" ne bude true.",
     "voice_instructions": "Vaše upute za asistenta",
     "voice_instructions_placeholder": "npr. Zovi me Tome i obraćaj mi se s ti. Budi kratak i malo duhovit. Udaljenosti u km.",
-    "voice_instructions_hint": "Kako vam se obraćati, ti ili vi, ton, duljina, što uvijek spomenuti. Mijenjaju način govora, ne pravilo da naredbe autu čekaju vaše da. Do 2000 znakova."
+    "voice_instructions_hint": "Kako vam se obraćati, ti ili vi, ton, duljina, što uvijek spomenuti. Mijenjaju način govora, ne pravilo da naredbe autu čekaju vaše da. Do 2000 znakova.",
+    "voice_shortcut_download": "Preuzmi prečac za iPhone"
   },
   "months": {
     "full": [

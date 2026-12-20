@@ -1745,7 +1745,8 @@
     "voice_shortcut_hint": "Nella scorciatoia: detta il testo, invia con POST {\"text\": …, \"session\": …} in JSON a questo URL con l'intestazione Authorization: Bearer <token>, leggi ad alta voce \"reply\" e ripeti con la sua \"session\" finché \"end\" è true.",
     "voice_instructions": "Le tue istruzioni per l'assistente",
     "voice_instructions_placeholder": "es. Chiamami Tom e dammi del tu. Sii breve e un po' spiritoso. Distanze in km, mai in miglia.",
-    "voice_instructions_hint": "Come rivolgersi a te, tu o lei, tono, lunghezza, cosa dire sempre. Cambiano il modo di parlare, non la regola che i comandi all'auto aspettano il tuo sì. Fino a 2000 caratteri."
+    "voice_instructions_hint": "Come rivolgersi a te, tu o lei, tono, lunghezza, cosa dire sempre. Cambiano il modo di parlare, non la regola che i comandi all'auto aspettano il tuo sì. Fino a 2000 caratteri.",
+    "voice_shortcut_download": "Scarica la scorciatoia per iPhone"
   },
   "months": {
     "full": [

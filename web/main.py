@@ -6358,6 +6358,19 @@ def _voice_card_html(t, request: Request) -> str:
             f"<div>{t('voice_shortcut_hint')}</div></div>")
 
 
+@app.get("/api/voice/shortcut")
+async def voice_shortcut():
+    """The iPhone shortcut "Auto", signed by Apple (iOS imports only signed shortcut files). It holds no
+    address and no token: it asks for both when it is added. Behind the login like the rest of Mate."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "voice_shortcut", "Auto.shortcut")
+    if not os.path.isfile(path):
+        return Response(status_code=404)
+    with open(path, "rb") as f:
+        data = f.read()
+    return Response(data, media_type="application/octet-stream",
+                    headers={"Content-Disposition": 'attachment; filename="Auto.shortcut"'})
+
+
 @app.get("/api/voice/card", response_class=HTMLResponse)
 async def voice_card(request: Request):
     return HTMLResponse(_voice_card_html(i18n.get_t(db_reader.get_language()), request))

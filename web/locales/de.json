@@ -1745,7 +1745,8 @@
     "voice_shortcut_hint": "Im Kurzbefehl: Text diktieren, {\"text\": …, \"session\": …} als JSON per POST an diese URL mit dem Header Authorization: Bearer <Token> senden, \"reply\" vorlesen und mit ihrer \"session\" wiederholen, bis \"end\" true ist.",
     "voice_instructions": "Deine Anweisungen für den Assistenten",
     "voice_instructions_placeholder": "z. B. Nenn mich Tom und duz mich. Sei kurz und ein bisschen witzig. Entfernungen in km, nie in Meilen.",
-    "voice_instructions_hint": "Wie er dich anspricht, Du oder Sie, Ton, Länge, was er immer erwähnen soll. Sie ändern die Sprechweise, nicht die Regel, dass Befehle ans Auto auf dein Ja warten. Bis zu 2000 Zeichen."
+    "voice_instructions_hint": "Wie er dich anspricht, Du oder Sie, Ton, Länge, was er immer erwähnen soll. Sie ändern die Sprechweise, nicht die Regel, dass Befehle ans Auto auf dein Ja warten. Bis zu 2000 Zeichen.",
+    "voice_shortcut_download": "iPhone-Kurzbefehl herunterladen"
   },
   "months": {
     "full": [

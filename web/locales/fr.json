@@ -1745,7 +1745,8 @@
     "voice_shortcut_hint": "Dans le raccourci : dicter le texte, envoyer en POST {\"text\": …, \"session\": …} en JSON à cette URL avec l'en-tête Authorization: Bearer <jeton>, lire \"reply\" à voix haute et répéter avec sa \"session\" jusqu'à ce que \"end\" soit true.",
     "voice_instructions": "Vos instructions pour l'assistant",
     "voice_instructions_placeholder": "ex. Appelle-moi Tom et tutoie-moi. Sois bref et un peu drôle. Distances en km, jamais en miles.",
-    "voice_instructions_hint": "Comment s'adresser à vous, tutoiement ou vouvoiement, ton, longueur, ce qu'il faut toujours dire. Elles changent la façon de parler, pas la règle qui fait attendre votre oui aux commandes. Jusqu'à 2000 caractères."
+    "voice_instructions_hint": "Comment s'adresser à vous, tutoiement ou vouvoiement, ton, longueur, ce qu'il faut toujours dire. Elles changent la façon de parler, pas la règle qui fait attendre votre oui aux commandes. Jusqu'à 2000 caractères.",
+    "voice_shortcut_download": "Télécharger le raccourci iPhone"
   },
   "months": {
     "full": [

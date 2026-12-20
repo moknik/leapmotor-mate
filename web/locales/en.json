@@ -1745,7 +1745,8 @@
     "voice_shortcut_hint": "In the phone shortcut: dictate text, POST {\"text\": …, \"session\": …} as JSON to this URL with the header Authorization: Bearer <token>, speak the answer's \"reply\", repeat with its \"session\" until \"end\" is true.",
     "voice_instructions": "Your instructions for the assistant",
     "voice_instructions_placeholder": "e.g. Call me Tom and use informal address. Be brief and a little humorous. Say distances in km, never miles.",
-    "voice_instructions_hint": "How to address you, informal or formal, tone, length, what to always mention. They shape how it talks, not the rule that commands to the car wait for your yes. Up to 2000 characters."
+    "voice_instructions_hint": "How to address you, informal or formal, tone, length, what to always mention. They shape how it talks, not the rule that commands to the car wait for your yes. Up to 2000 characters.",
+    "voice_shortcut_download": "Download the iPhone shortcut"
   },
   "months": {
     "full": [
