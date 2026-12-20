@@ -170,9 +170,98 @@ def enabled(get_setting, set_setting=None) -> bool:
             and bool(get_setting("voice_api_key", "")))
 
 
+_DAYS_CS = ("pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota", "neděle")
+_DAYS_EN = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+_PRESET = {"cs": {"cool": "chlazení", "heat": "topení", "vent": "větrání", "defrost": "odmrazení"},
+           "en": {"cool": "cooling", "heat": "heating", "vent": "ventilation", "defrost": "defrosting"}}
+
+
+def _days_said(idx: list, sunday_first: bool, lang: str) -> str:
+    names = _DAYS_EN if lang == "en" else _DAYS_CS
+    mon = sorted(((int(i) - 1) % 7 if sunday_first else int(i)) for i in idx)
+    if not mon:
+        return "once" if lang == "en" else "jednorázově"
+    if mon == list(range(7)):
+        return "every day" if lang == "en" else "každý den"
+    if mon == list(range(5)):
+        return "on weekdays" if lang == "en" else "v pracovní dny"
+    if mon == [5, 6]:
+        return "at weekends" if lang == "en" else "o víkendu"
+    return ", ".join(names[i] for i in mon)
+
+
+def _bundle_said(f: dict, lang: str) -> str:
+    en = lang == "en"
+    parts = []
+    if f.get("ac_mode"):
+        p = _PRESET[lang if en else "cs"][f["ac_mode"]]
+        t = f.get("ac_temperature")
+        parts.append(f"{p} {'to' if en else 'na'} {t} °C" if t else p)
+    seats = {k: f.get(f"seat_{k}") for k in ("driver", "copilot")}
+    for mode in ("heat", "vent"):
+        who = [k for k, v in seats.items() if v == mode]
+        if who:
+            whom = ("both seats" if en else "obou sedadel") if len(who) == 2 else (
+                ("the driver's seat" if en else "sedadla řidiče") if who == ["driver"]
+                else ("the passenger's seat" if en else "sedadla spolujezdce"))
+            parts.append((f"{'heating' if mode == 'heat' else 'ventilating'} {whom}") if en
+                         else f"{'vyhřívání' if mode == 'heat' else 'větrání'} {whom}")
+    if f.get("steering"):
+        parts.append("the heated steering wheel" if en else "vyhřívání volantu")
+    if f.get("mirror"):
+        parts.append("the heated mirrors" if en else "vyhřívání zrcátek")
+    return ", ".join(parts)
+
+
+def _describe_ext(name: str, f: dict, lang: str) -> str | None:
+    en = lang == "en"
+    if name == "climate_temp":
+        return f"set the climate to {f['temp']} °C" if en else f"nastavit klimatizaci na {f['temp']} stupňů"
+    if name == "fan_level":
+        return f"set the fan to level {f['level']}" if en else f"nastavit ventilátor na stupeň {f['level']}"
+    if name == "recirculation":
+        on = f.get("on") == "1"
+        return (("turn recirculation on" if on else "switch to fresh air") if en
+                else ("zapnout recirkulaci" if on else "přepnout na čerstvý vzduch"))
+    if name == "navigate_to":
+        return f"send {f['address']} to the car's navigation" if en else f"poslat do navigace {f['address']}"
+    if name == "prepare_car_now":
+        return f"prepare the car now: {_bundle_said(f, lang)}" if en else f"připravit auto hned: {_bundle_said(f, lang)}"
+    if name == "prepare_car_off":
+        return "stop preparing the car" if en else "zrušit přípravu auta"
+    if name == "prepare_car_schedule":
+        when = f"{f['start_time']} {_days_said(f.get('days') or [], True, lang)}"
+        return (f"schedule preparing the car at {when}: {_bundle_said(f, lang)}" if en
+                else f"naplánovat přípravu auta na {when}: {_bundle_said(f, lang)}")
+    if name == "delete_prepare_schedule":
+        return "delete that preparation schedule" if en else "smazat tento plán přípravy auta"
+    if name == "charge_schedule":
+        if f.get("enabled") != "1":
+            return "switch the charging schedule off" if en else "vypnout plánované nabíjení"
+        days = _days_said(f.get("days") or [], False, lang)
+        return (f"schedule charging from {f['start_time']} to {f['end_time']} {days}, up to {f['soc_limit']} percent"
+                if en else f"nabíjet od {f['start_time']} do {f['end_time']} {days}, do {f['soc_limit']} procent")
+    if name == "climate_schedule":
+        if f.get("enabled") != "1":
+            return "switch the climate schedule off" if en else "vypnout plán klimatizace"
+        p = _PRESET[lang if en else "cs"][f["preset"]]
+        days = _days_said(f.get("days") or [], True, lang)
+        temp = f" {'at' if en else 'na'} {f['temperature']} °C" if f["preset"] in ("cool", "heat") else ""
+        return (f"schedule {p}{temp} at {f['start_time']} {days}" if en
+                else f"naplánovat {p}{temp} na {f['start_time']} {days}")
+    if name == "wallbox_current":
+        return (f"set the wallbox to {f['max_current']} amps" if en
+                else f"nastavit wallbox na {f['max_current']} ampér")
+    return None
+
+
 def describe(args: dict, level=None, lang: str = "cs") -> str:
     """The command in Mate's own words — what the user hears and agrees to."""
     name = str(args.get("name") or "")
+    if isinstance(level, dict):
+        said = _describe_ext(name, level, lang)
+        if said:
+            return said
     if name == "charge_limit":
         pct = int(level if level is not None else float(args.get("percent") or 0))
         return f"set the charge limit to {pct} percent" if lang == "en" else f"nastavit limit nabití na {pct} procent"
@@ -398,7 +487,7 @@ def _ask(text, sid, s, *, get_setting, decrypt, tools_list, run_tool, post=None)
 def _propose(s: Session, args: dict, run_tool) -> tuple[dict, bool]:
     """The model's send_command: never sends. It takes the confirmation code for Mate and gives the
     model back only that the user will be asked."""
-    args = {k: v for k, v in args.items() if k in ("name", "level", "percent")}
+    args = {k: v for k, v in args.items() if k not in ("confirmation_code", "wait_for_car")}
     data, is_error = run_tool("send_command", args)
     if is_error or not isinstance(data, dict) or not data.get("confirmation_code"):
         return data, is_error                    # refused, unknown, already so: the model says why

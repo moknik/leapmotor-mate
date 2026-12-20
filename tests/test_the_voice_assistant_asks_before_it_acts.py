@@ -263,3 +263,19 @@ def test_spoken_english_gets_mates_own_sentences_in_english():
 def test_the_charge_limit_is_read_out_in_both_languages():
     assert va.describe({"name": "charge_limit", "percent": 80}, 80) == "nastavit limit nabití na 80 procent"
     assert va.describe({"name": "charge_limit"}, 80, "en") == "set the charge limit to 80 percent"
+
+
+def test_the_new_commands_are_read_out_exactly():
+    d = va.describe
+    assert d({"name": "climate_temp"}, {"temp": "22"}) == "nastavit klimatizaci na 22 stupňů"
+    assert d({"name": "navigate_to"}, {"address": "Trutnov", "lat": "1", "lon": "2", "name": "T"}, "en") == \
+        "send Trutnov to the car's navigation"
+    assert d({"name": "charge_schedule"}, {"enabled": "1", "soc_limit": "80", "start_time": "01:00",
+                                            "end_time": "06:00", "days": ["0", "1", "2", "3", "4"]}) == \
+        "nabíjet od 01:00 do 06:00 v pracovní dny, do 80 procent"
+    assert d({"name": "prepare_car_now"}, {"ac_mode": "heat", "ac_temperature": "23", "seat_driver": "heat",
+                                            "steering": "1"}) == \
+        "připravit auto hned: topení na 23 °C, vyhřívání sedadla řidiče, vyhřívání volantu"
+    assert d({"name": "climate_schedule"}, {"enabled": "1", "preset": "heat", "start_time": "07:15",
+                                             "temperature": "22", "days": ["1", "0"]}, "en") == \
+        "schedule heating at 22 °C at 07:15 Monday, Sunday"
