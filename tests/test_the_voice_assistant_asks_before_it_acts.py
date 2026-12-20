@@ -184,4 +184,4 @@ def test_the_signed_shortcut_is_served_as_is(tmp_path, monkeypatch):
     r = TestClient(main.app).get("/api/voice/shortcut")
     on_disk = (pathlib.Path(main.__file__).parent / "voice_shortcut" / "Auto.shortcut").read_bytes()
     assert r.status_code == 200 and r.content == on_disk and r.content[:4] == b"AEA1"   # Apple-signed
-    assert 'filename="Auto.shortcut"' in r.headers["content-disposition"]
+    assert 'filename="Leapmotor.shortcut"' in r.headers["content-disposition"]
