@@ -83,8 +83,18 @@ def is_risky(name: str, level) -> bool:
 
 
 def already_done(name, level, read_state) -> dict | None:
-    """The car's latest reading already shows the command's effect → what it shows, else None."""
-    checks = expectation(name, level)
+    """The car's latest reading already shows the command's effect → what it shows, else None.
+    Stricter than the after-the-fact check for positions: a shade within ±15 % of the target counts
+    as having moved there, but is not "already there" (65 % is not 50 %); window readings say only
+    open or closed, so only "closed" can be already so."""
+    if name == "sunshade":
+        pct = int(level or 0)
+        checks = [("status", "sunshade_pct",
+                   lambda v, p=pct: int(v or 0) == p if p in (0, 100) else abs(int(v or 0) - p) < 5)]
+    elif name == "windows" and int(level or 0) > 0:
+        return None
+    else:
+        checks = expectation(name, level)
     if not checks or read_state is None:
         return None
     try:
