@@ -6246,8 +6246,9 @@ def _mcp_run_command(name: str, level, port: int) -> dict:
         ct = (veh or {}).get("car_type", "")
         target = int(level or 0)
         timed = 0 < target < 100 and sunshade_timing.supported(ct)
-        if timed and (status.get("data_age_s") or 0) > 300:
-            return {"ok": False, "error": "the car's last shade reading is too old to time a move from"}
+        # An old reading is still where the shade is: it moves only by command, and a car that
+        # sleeps (no fresh frames) has nobody inside moving it. Refusing old readings refused
+        # nearly every timed move on a parked car.
         # One shade move at a time, whoever asks: the slider, MCP or the voice assistant.
         if not _shade_moving.acquire(blocking=False):
             return {"ok": False, "error": "the sunshade is already moving"}
