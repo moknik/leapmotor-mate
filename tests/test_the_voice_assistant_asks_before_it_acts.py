@@ -152,3 +152,21 @@ def test_the_instructions_reach_the_request():
     va.ask("Ahoj", None, get_setting=_settings(voice_instructions="Tykej mi."), decrypt=lambda v: "k",
            tools_list=TOOLS, run_tool=lambda n, a: ({}, False), post=api)
     assert any("Tykej mi." in b["text"] for b in api.bodies[0]["system"])
+
+
+def test_stop_is_present_only_when_the_conversation_ends(tmp_path, monkeypatch):
+    import crypto
+    import db as D
+    import db_reader
+    import main
+    from starlette.testclient import TestClient
+    D.Database(str(tmp_path / "s.db"))
+    monkeypatch.setattr(db_reader, "DB_PATH", str(tmp_path / "s.db"))
+    db_reader.set_setting("setup_complete", "1")
+    for k, v in {"voice_enabled": "1", "voice_token": "tok", "voice_api_key": crypto.encrypt("k")}.items():
+        db_reader.set_setting(k, v)
+    c = TestClient(main.app)
+    r = c.post("/api/voice", json={"text": "konec"}, headers={"Authorization": "Bearer tok"})
+    assert r.json()["stop"] == "1"
+    r = c.post("/api/voice", json={"text": ""}, headers={"Authorization": "Bearer tok"})
+    assert "stop" not in r.json()

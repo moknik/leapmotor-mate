@@ -6339,6 +6339,10 @@ async def voice_endpoint(request: Request):
         log.warning("voice assistant failed: %s", e)
         out = {"reply": "Spojení s asistentem selhalo, zkuste to za chvíli.", "end": True,
                "error": str(e)[:300]}
+    # A key present only when the conversation is over: the phone shortcut tests "has any value",
+    # which is robust where a JSON true/false would arrive as a localised Yes/No.
+    if out.get("end"):
+        out["stop"] = "1"
     return JSONResponse(out)
 
 
