@@ -123,6 +123,15 @@ def test_the_hour_is_mates_own_zone_not_the_process_clock(monkeypatch):
     assert not auto_backup.is_due(_cfg("x", hour=12), just_after_midnight, noon)
 
 
+def test_a_failed_backup_does_not_mark_the_day_done():
+    """Folder offline or the sync client holding the file: tried again an hour later, not tomorrow."""
+    store = {}
+    auto_backup.record(store.__setitem__, {"ok": False, "error": "WinError 32"})
+    assert "auto_backup_last_ts" not in store and "WinError" in store["auto_backup_last"]
+    auto_backup.record(store.__setitem__, {"ok": True})
+    assert store["auto_backup_last_ts"]
+
+
 def test_mates_own_folders_are_refused(tmp_path):
     """Inside the install the backup lands in `web/static` (served without a login when no password
     is set), so the database and the copied secret.key would be a download away."""
