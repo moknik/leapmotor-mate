@@ -7,7 +7,7 @@ The time between the STARTS of the two cloud calls predicts the distance with no
 keeping (the cloud delays both commands alike, so it cancels out): about 5.6 % a second either way,
 a full travel ≈ 18 s. The cloud's delay still varies from call to call, so one pass lands within
 about ±5 %, sometimes 10 %; `goto` therefore reads where the shade stopped and, when that is more
-than one 5 % step off, corrects with a second, shorter move.
+than one 5 % step off, corrects with shorter moves (up to three passes in all).
 
   open   3.12 s → +20    3.76 s → +15    4.67 s → +30    6.12 s → +35    6.66 s → +40   6.70 s → +30
   close  2.61 s → −15    4.16 s → −25    4.60 s → −30    5.89 s → −30    6.74 s → −40
