@@ -1681,7 +1681,7 @@
     "auto_backup_enabled": "Back up automatically every day",
     "auto_backup_dir": "Folder",
     "auto_backup_dir_placeholder": "e.g. C:\\Users\\me\\OneDrive\\Mate backup",
-    "auto_backup_dir_hint": "A path on the machine Mate runs on (in Docker or Home Assistant: inside the container, e.g. a mounted /backup or /share).",
+    "auto_backup_dir_hint": "A path on the machine Mate runs on. In Docker it has to be a mounted volume (e.g. -v /srv/mate-backup:/backup): a folder that is not mounted lives inside the container and is gone when the container is recreated.",
     "auto_backup_hour": "From",
     "auto_backup_keep": "Keep backups",
     "auto_backup_key": "Also copy secret.key",
@@ -1752,7 +1752,9 @@
     "token_shown_once": "The token is shown only now. Mate keeps only its fingerprint, so copy it now.",
     "token_is_set": "A token is set (Mate keeps only its fingerprint). If you don't have it saved, make a new one.",
     "voice_commands": "Allow commands to the car by voice",
-    "voice_commands_hint": "Mate reads the command out itself and sends it only after your “yes”."
+    "voice_commands_hint": "Mate reads the command out itself and sends it only after your “yes”.",
+    "auto_backup_dir_hint_addon": "In the Home Assistant add-on only a folder inside /data survives an update or reinstall, e.g. /data/backup. To get the backups off the machine, include the add-on in Home Assistant's own backups.",
+    "auto_backup_own_folder": "Choose a folder outside Mate's own folders: inside them the backup and the key could be downloaded from Mate's web page."
   },
   "months": {
     "full": [

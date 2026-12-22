@@ -1681,7 +1681,7 @@
     "auto_backup_enabled": "Jeden Tag automatisch sichern",
     "auto_backup_dir": "Ordner",
     "auto_backup_dir_placeholder": "z. B. C:\\Users\\ich\\OneDrive\\Mate-Sicherung",
-    "auto_backup_dir_hint": "Ein Pfad auf dem Rechner, auf dem Mate läuft (in Docker oder Home Assistant: im Container, z. B. ein eingebundenes /backup oder /share).",
+    "auto_backup_dir_hint": "Ein Pfad auf dem Rechner, auf dem Mate läuft. In Docker muss es ein eingebundenes Volume sein (z. B. -v /srv/mate-backup:/backup): Ein nicht eingebundener Ordner liegt im Container und ist weg, wenn der Container neu erstellt wird.",
     "auto_backup_hour": "Ab",
     "auto_backup_keep": "Sicherungen behalten",
     "auto_backup_key": "Auch secret.key kopieren",
@@ -1752,7 +1752,9 @@
     "token_shown_once": "Der Token wird nur jetzt angezeigt. Mate speichert nur seinen Fingerabdruck – jetzt kopieren.",
     "token_is_set": "Ein Token ist gesetzt (Mate kennt nur seinen Fingerabdruck). Nicht gespeichert? Neuen erstellen.",
     "voice_commands": "Befehle an das Auto per Sprache erlauben",
-    "voice_commands_hint": "Mate liest den Befehl selbst vor und sendet ihn erst nach Ihrem „Ja“."
+    "voice_commands_hint": "Mate liest den Befehl selbst vor und sendet ihn erst nach Ihrem „Ja“.",
+    "auto_backup_dir_hint_addon": "Im Home-Assistant-Add-on übersteht nur ein Ordner in /data ein Update oder eine Neuinstallation, z. B. /data/backup. Damit die Sicherungen auch woanders liegen, das Add-on in die Sicherungen von Home Assistant aufnehmen.",
+    "auto_backup_own_folder": "Einen Ordner außerhalb von Mates eigenen Ordnern wählen: Darin ließen sich Sicherung und Schlüssel über Mates Webseite herunterladen."
   },
   "months": {
     "full": [

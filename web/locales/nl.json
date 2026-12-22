@@ -1681,7 +1681,7 @@
     "auto_backup_enabled": "Elke dag automatisch back-uppen",
     "auto_backup_dir": "Map",
     "auto_backup_dir_placeholder": "bijv. C:\\Users\\ik\\OneDrive\\Mate-back-up",
-    "auto_backup_dir_hint": "Een pad op de machine waar Mate draait (in Docker of Home Assistant: in de container, bijv. een gekoppelde /backup of /share).",
+    "auto_backup_dir_hint": "Een pad op de machine waar Mate draait. In Docker moet het een gekoppeld volume zijn (bijv. -v /srv/mate-backup:/backup): een niet-gekoppelde map staat in de container en is weg zodra de container opnieuw wordt aangemaakt.",
     "auto_backup_hour": "Vanaf",
     "auto_backup_keep": "Back-ups bewaren",
     "auto_backup_key": "Ook secret.key kopiëren",
@@ -1752,7 +1752,9 @@
     "token_shown_once": "Het token wordt alleen nu getoond. Mate bewaart alleen de vingerafdruk, kopieer het nu.",
     "token_is_set": "Er is een token ingesteld (Mate kent alleen de vingerafdruk). Niet bewaard? Maak een nieuw.",
     "voice_commands": "Opdrachten aan de auto via spraak toestaan",
-    "voice_commands_hint": "Mate leest de opdracht zelf voor en stuurt hem pas na je “ja”."
+    "voice_commands_hint": "Mate leest de opdracht zelf voor en stuurt hem pas na je “ja”.",
+    "auto_backup_dir_hint_addon": "In de Home Assistant-add-on overleeft alleen een map binnen /data een update of herinstallatie, bijv. /data/backup. Neem de add-on op in de back-ups van Home Assistant om de back-ups ook buiten de machine te hebben.",
+    "auto_backup_own_folder": "Kies een map buiten de mappen van Mate: daarin zijn de back-up en de sleutel te downloaden via de webpagina van Mate."
   },
   "months": {
     "full": [

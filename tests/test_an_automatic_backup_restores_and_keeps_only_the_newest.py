@@ -121,3 +121,26 @@ def test_the_hour_is_mates_own_zone_not_the_process_clock(monkeypatch):
     # backed up at 00:30 Prague = 23:30 UTC the day before: still today in Prague, so not due again
     just_after_midnight = datetime(2026, 12, 20, 0, 30, tzinfo=prague).timestamp()
     assert not auto_backup.is_due(_cfg("x", hour=12), just_after_midnight, noon)
+
+
+def test_mates_own_folders_are_refused(tmp_path):
+    """Inside the install the backup lands in `web/static` (served without a login when no password
+    is set), so the database and the copied secret.key would be a download away."""
+    db = tmp_path / "leapmotor_mate.db"
+    _db(db).close()
+    static = os.path.join(auto_backup._INSTALL_DIR, "web", "static")
+    res = auto_backup.run_backup(str(db), _cfg(static, key=True), datetime(2026, 12, 20, 3, 5))
+    assert not res["ok"] and "installation" in res["error"]
+    assert not auto_backup.list_backups(static)
+    assert not os.path.exists(os.path.join(static, "secret.key"))
+    # the data folder itself is refused, a folder inside it is fine (the add-on's /data/backup)
+    assert auto_backup.refused_folder(str(tmp_path), str(db))
+    assert not auto_backup.refused_folder(str(tmp_path / "backup"), str(db))
+
+
+def test_the_backup_needs_no_module_the_desktop_shell_lacks():
+    """MateDesktop's shell declares the stdlib it carries; `gzip` is not among them, `zlib` is."""
+    import ast
+    tree = ast.parse(open(auto_backup.__file__, encoding="utf-8").read())
+    names = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    assert "gzip" not in names

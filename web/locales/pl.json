@@ -1681,7 +1681,7 @@
     "auto_backup_enabled": "Twórz kopię automatycznie codziennie",
     "auto_backup_dir": "Folder",
     "auto_backup_dir_placeholder": "np. C:\\Users\\ja\\OneDrive\\Kopia Mate",
-    "auto_backup_dir_hint": "Ścieżka na komputerze, na którym działa Mate (w Dockerze lub Home Assistant: wewnątrz kontenera, np. zamontowany /backup lub /share).",
+    "auto_backup_dir_hint": "Ścieżka na komputerze, na którym działa Mate. W Dockerze musi to być zamontowany wolumin (np. -v /srv/mate-backup:/backup): niezamontowany folder jest wewnątrz kontenera i znika po jego ponownym utworzeniu.",
     "auto_backup_hour": "Od",
     "auto_backup_keep": "Zachowaj kopii",
     "auto_backup_key": "Kopiuj też secret.key",
@@ -1752,7 +1752,9 @@
     "token_shown_once": "Token jest pokazany tylko teraz. Mate przechowuje tylko jego odcisk – skopiuj go od razu.",
     "token_is_set": "Token jest ustawiony (Mate zna tylko jego odcisk). Jeśli go nie masz, utwórz nowy.",
     "voice_commands": "Zezwól na polecenia głosowe do auta",
-    "voice_commands_hint": "Mate sam odczyta polecenie i wyśle je dopiero po Twoim „tak”."
+    "voice_commands_hint": "Mate sam odczyta polecenie i wyśle je dopiero po Twoim „tak”.",
+    "auto_backup_dir_hint_addon": "W dodatku Home Assistant aktualizację lub ponowną instalację przetrwa tylko folder wewnątrz /data, np. /data/backup. Aby kopie trafiły poza to urządzenie, uwzględnij dodatek w kopiach zapasowych Home Assistant.",
+    "auto_backup_own_folder": "Wybierz folder poza folderami Mate: w nich kopię i klucz dałoby się pobrać ze strony Mate."
   },
   "months": {
     "full": [

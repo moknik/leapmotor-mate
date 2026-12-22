@@ -1681,7 +1681,7 @@
     "auto_backup_enabled": "Hacer copia automática cada día",
     "auto_backup_dir": "Carpeta",
     "auto_backup_dir_placeholder": "p. ej. C:\\Users\\yo\\OneDrive\\Copia Mate",
-    "auto_backup_dir_hint": "Una ruta en la máquina donde se ejecuta Mate (en Docker o Home Assistant: dentro del contenedor, p. ej. un /backup o /share montado).",
+    "auto_backup_dir_hint": "Una ruta en la máquina donde se ejecuta Mate. En Docker tiene que ser un volumen montado (p. ej. -v /srv/mate-backup:/backup): una carpeta no montada vive dentro del contenedor y desaparece al recrearlo.",
     "auto_backup_hour": "A partir de",
     "auto_backup_keep": "Copias a conservar",
     "auto_backup_key": "Copiar también secret.key",
@@ -1752,7 +1752,9 @@
     "token_shown_once": "El token solo se muestra ahora. Mate guarda solo su huella: cópialo ya.",
     "token_is_set": "Hay un token (Mate solo conoce su huella). Si no lo tienes guardado, crea uno nuevo.",
     "voice_commands": "Permitir órdenes al coche por voz",
-    "voice_commands_hint": "Mate lee la orden y solo la envía tras tu «sí»."
+    "voice_commands_hint": "Mate lee la orden y solo la envía tras tu «sí».",
+    "auto_backup_dir_hint_addon": "En el complemento de Home Assistant solo una carpeta dentro de /data sobrevive a una actualización o reinstalación, p. ej. /data/backup. Para sacar las copias de la máquina, incluye el complemento en las copias de seguridad de Home Assistant.",
+    "auto_backup_own_folder": "Elige una carpeta fuera de las de Mate: dentro de ellas la copia y la clave se podrían descargar desde la página web de Mate."
   },
   "months": {
     "full": [
