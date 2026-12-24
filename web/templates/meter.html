@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block autorefresh %}0{% endblock %}
+{% block title %}{{ t('meter_title') }} — LeapMotor Mate{% endblock %}
+
+{% block content %}
+{# Fork: the home electricity meter from ČEZ Distribuce (web/home_meter.py) #}
+<div class="max-w-5xl mx-auto space-y-6">
+  <div class="flex items-center justify-between gap-3 flex-wrap">
+    <h1 class="text-2xl font-semibold text-white">🏠 {{ t('meter_title') }}</h1>
+    <div class="flex items-center gap-2 text-sm">
+      <a href="meter?view=day&d={{ m.day.isoformat() }}" class="px-3 py-1 rounded-lg border {% if m.view == 'day' %}border-brand text-white{% else %}border-slate-700 text-slate-400{% endif %}">{{ t('meter_view_day') }}</a>
+      <a href="meter?view=month&d={{ m.day.isoformat() }}" class="px-3 py-1 rounded-lg border {% if m.view == 'month' %}border-brand text-white{% else %}border-slate-700 text-slate-400{% endif %}">{{ t('meter_view_month') }}</a>
+    </div>
+  </div>
+
+  {% if not meter_enabled and not m.months %}
+  <div class="card p-4 text-sm text-slate-300">{{ t('meter_intro') }}</div>
+  {% endif %}
+
+  <!-- Chart -->
+  <div class="card p-4">
+    <div class="flex items-center justify-between mb-3">
+      <a href="meter?view={{ m.view }}&d={{ m.prev.isoformat() }}" class="text-slate-400 hover:text-white px-2">◀</a>
+      <div class="text-white font-medium">
+        {% if m.view == 'day' %}{{ m.day.strftime('%d.%m.%Y') }}{% else %}{{ m.start.strftime('%m/%Y') }}{% endif %}
+      </div>
+      <a href="meter?view={{ m.view }}&d={{ m.next.isoformat() }}" class="text-slate-400 hover:text-white px-2">▶</a>
+    </div>
+    {% if m.bars %}
+    {% set n = m.bars|length %}
+    {% set bw = 960 / n %}
+    <svg viewBox="0 0 1000 250" class="w-full h-auto" role="img" aria-label="{{ t('meter_title') }}">
+      <text x="0" y="12" fill="#94a3b8" font-size="11">{{ m.top|dec(1) }} {{ m.unit }}</text>
+      <line x1="40" y1="20" x2="1000" y2="20" stroke="#334155" stroke-dasharray="3 3"/>
+      <line x1="40" y1="220" x2="1000" y2="220" stroke="#475569"/>
+      {% for b in m.bars %}
+        {% set x = 40 + loop.index0 * bw %}
+        {% if b.nt %}<rect x="{{ x }}" y="20" width="{{ bw }}" height="200" fill="#1e3a5f" opacity="0.45"/>{% endif %}
+        {% set ht = (b.total / m.top * 200) %}
+        {% set hc = (b.car / m.top * 200) %}
+        <rect x="{{ x + 0.5 }}" y="{{ 220 - ht }}" width="{{ [bw - 1, 0.5]|max }}" height="{{ ht - hc }}" fill="#64748b">
+          <title>{{ b.label }} · {{ b.total|dec(2) }} {{ m.unit }}{% if b.car > 0.005 %} · {{ t('meter_car') }} {{ b.car|dec(2) }} {{ m.unit }}{% endif %}{% if b.nt_kwh is defined %} · NT {{ b.nt_kwh|dec(1) }} kWh{% endif %}</title>
+        </rect>
+        {% if hc > 0 %}<rect x="{{ x + 0.5 }}" y="{{ 220 - hc }}" width="{{ [bw - 1, 0.5]|max }}" height="{{ hc }}" fill="#22c55e">
+          <title>{{ b.label }} · {{ t('meter_car') }} {{ b.car|dec(2) }} {{ m.unit }}</title></rect>{% endif %}
+        {% if b.tick and (m.view == 'day' or loop.index0 % 2 == 0) %}
+        <text x="{{ x + bw / 2 }}" y="236" fill="#94a3b8" font-size="11" text-anchor="middle">{{ b.label }}</text>
+        {% endif %}
+      {% endfor %}
+    </svg>
+    <div class="flex flex-wrap gap-4 text-xs text-slate-400 mt-2">
+      <span><span style="color:#22c55e">■</span> {{ t('meter_car_estimate') }}</span>
+      <span><span style="color:#64748b">■</span> {{ t('meter_rest') }}</span>
+      {% if m.view == 'day' %}<span><span style="color:#1e3a5f">■</span> {{ t('meter_nt') }}</span>{% endif %}
+    </div>
+    {% set tt = m.totals %}
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-sm">
+      <div><div class="text-slate-400">{{ t('meter_total') }}</div><div class="text-white font-medium">{{ tt.kwh|dec(1) }} kWh</div></div>
+      <div><div class="text-slate-400">{{ t('meter_car_estimate') }}</div><div class="text-emerald-300 font-medium">{{ tt.car|dec(1) }} kWh{% if tt.kwh %} ({{ (tt.car / tt.kwh * 100)|dec(0) }} %){% endif %}</div></div>
+      <div><div class="text-slate-400">{{ t('meter_nt') }} / {{ t('meter_vt') }}</div><div class="text-white font-medium">{{ tt.nt|dec(1) }} / {{ tt.vt|dec(1) }} kWh</div></div>
+      <div><div class="text-slate-400">{{ t('meter_car_in_nt') }}</div><div class="text-white font-medium">{% if tt.car > 0.05 %}{{ (tt.car_nt / tt.car * 100)|dec(0) }} %{% else %}—{% endif %}</div></div>
+    </div>
+    {% if not tt.exact_hdo %}<p class="text-xs text-slate-500 mt-2">{{ t('meter_hdo_borrowed') }}</p>{% endif %}
+    {% else %}
+    <p class="text-sm text-slate-400">{{ t('meter_no_data') }}</p>
+    {% endif %}
+    <p class="text-xs text-slate-500 mt-3">{{ t('meter_estimate_help') }}</p>
+  </div>
+
+  <!-- Tariff switching times -->
+  <div class="card p-4">
+    <h2 class="text-white font-medium mb-3">🕑 {{ t('meter_hdo_title') }}</h2>
+    {% if m.week|selectattr('intervals')|list %}
+    <div class="space-y-2">
+      {% for w in m.week %}
+      <div class="flex items-center gap-3 text-xs">
+        <div class="w-24 shrink-0 text-slate-300">{{ t('meter_wd_' ~ w.day.weekday()) }} {{ w.day.strftime('%d.%m.') }}{% if not w.exact and w.intervals %} *{% endif %}</div>
+        <div class="relative flex-1 h-5 rounded bg-amber-500/25" title="{{ w.intervals|map('join', '–')|join(', ') }}">
+          {% for left, width in w.spans %}<div class="absolute top-0 h-5 bg-sky-600/80 rounded-sm" style="left: {{ left }}%; width: {{ width }}%"></div>{% endfor %}
+        </div>
+        <div class="w-56 shrink-0 text-slate-400 hidden md:block">{{ w.intervals|map('join', '–')|join(', ') }}</div>
+      </div>
+      {% endfor %}
+      <div class="flex gap-4 text-xs text-slate-400 pl-24 ml-3">
+        <span>0:00</span><span class="flex-1 text-center">12:00</span><span>24:00</span>
+      </div>
+      <div class="flex flex-wrap gap-4 text-xs text-slate-400">
+        <span><span class="text-sky-500">■</span> {{ t('meter_nt') }}</span>
+        <span><span class="text-amber-500/60">■</span> {{ t('meter_vt') }}</span>
+        <span>* {{ t('meter_hdo_star') }}</span>
+      </div>
+    </div>
+    {% else %}
+    <p class="text-sm text-slate-400">{{ t('meter_hdo_none') }}</p>
+    {% endif %}
+  </div>
+
+  <!-- Charge only in the low tariff -->
+  <div class="card p-4">
+    <h2 class="text-white font-medium mb-1">🔌 {{ t('meter_nt_title') }}</h2>
+    <p class="text-xs text-slate-400 mb-3">{{ t('meter_nt_hint') }}</p>
+    <form hx-post="api/meter/nt-charging" hx-target="#nt-feedback" hx-swap="innerHTML" hx-trigger="change" class="flex items-center gap-3 flex-wrap text-sm">
+      <label class="flex items-center gap-2">
+        <input type="checkbox" name="nt_charging_enabled" value="1" class="accent-brand" {% if nt_enabled %}checked{% endif %}>
+        <span class="text-white">{{ t('meter_nt_switch') }}</span>
+      </label>
+      <span id="nt-feedback"></span>
+    </form>
+    {% if nt_last %}<div class="text-xs text-slate-500 mt-2">{{ t('meter_nt_last') }}: {{ nt_last }}</div>{% endif %}
+  </div>
+
+  <!-- Months -->
+  {% if m.months %}
+  <div class="card p-4 overflow-x-auto">
+    <h2 class="text-white font-medium mb-3">{{ t('meter_months') }}</h2>
+    <table class="w-full text-sm">
+      <thead class="text-slate-400 text-left">
+        <tr><th class="py-1">{{ t('meter_month') }}</th><th class="text-right">{{ t('meter_total') }}</th><th class="text-right">{{ t('meter_nt') }}</th><th class="text-right">{{ t('meter_vt') }}</th><th class="text-right">{{ t('meter_car_estimate') }}</th><th class="text-right">{{ t('meter_rest') }}</th></tr>
+      </thead>
+      <tbody>
+        {% for r in m.months|reverse %}
+        <tr class="border-t border-slate-800">
+          <td class="py-1"><a class="text-sky-300 hover:underline" href="meter?view=month&d={{ r.month }}-01">{{ r.month[5:] }}/{{ r.month[:4] }}</a></td>
+          <td class="text-right text-white">{{ r.kwh|dec(0) }} kWh</td>
+          <td class="text-right">{{ r.nt|dec(0) }}</td>
+          <td class="text-right">{{ r.vt|dec(0) }}</td>
+          <td class="text-right text-emerald-300">{% if r.car > 0.05 %}{{ r.car|dec(0) }} ({{ (r.car / r.kwh * 100)|dec(0) }} %){% else %}—{% endif %}</td>
+          <td class="text-right">{{ r.rest|dec(0) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <!-- ČEZ login -->
+  <div class="card p-4">
+    <h2 class="text-white font-medium mb-1">🔐 {{ t('meter_login_title') }}</h2>
+    <p class="text-xs text-slate-400 mb-3">{{ t('meter_login_hint') }}</p>
+    <form hx-post="api/meter/settings" hx-target="#meter-feedback" hx-swap="innerHTML" class="space-y-3 text-sm">
+      <label class="flex items-center gap-2">
+        <input type="checkbox" name="home_meter_enabled" value="1" class="accent-brand" {% if meter_enabled %}checked{% endif %}>
+        <span class="text-white">{{ t('meter_enable') }}</span>
+      </label>
+      <div class="grid sm:grid-cols-3 gap-3">
+        <label class="block"><span class="text-slate-400 text-xs">{{ t('meter_username') }}</span>
+          <input type="email" name="cez_username" value="{{ cez_username }}" autocomplete="username"
+                 class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-white"></label>
+        <label class="block"><span class="text-slate-400 text-xs">{{ t('meter_password') }}</span>
+          <input type="password" name="cez_password" value="" autocomplete="current-password"
+                 placeholder="{% if cez_has_password %}{{ t('meter_password_kept') }}{% endif %}"
+                 class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-white"></label>
+        <label class="block"><span class="text-slate-400 text-xs">EAN</span>
+          <input type="text" name="cez_ean" value="{{ cez_ean }}" inputmode="numeric" placeholder="8591824…"
+                 class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-white"></label>
+      </div>
+      <div class="flex items-center gap-3 flex-wrap">
+        <button type="submit" class="rounded-lg bg-brand text-white px-3 py-1.5 text-sm">{{ t('save') }}</button>
+        <button type="button" class="rounded-lg border border-slate-600 text-slate-200 px-3 py-1.5 text-sm"
+                hx-post="api/meter/sync" hx-target="#meter-feedback" hx-swap="innerHTML">↻ {{ t('meter_sync_now') }}</button>
+        <span id="meter-feedback"></span>
+      </div>
+    </form>
+    <div class="text-xs text-slate-500 mt-3">
+      {% if meter_status.at %}{{ t('meter_last_sync') }}: {{ meter_status.at_local }}
+        {% if meter_status.error %}<span class="text-red-400">— {{ meter_status.error }}</span>
+        {% else %}<span class="text-emerald-400">— {{ t('meter_sync_ok')|replace('{n}', (meter_status.profile or 0)|string) }}</span>{% endif %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

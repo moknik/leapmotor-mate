@@ -45,6 +45,8 @@ import ec_enrich
 import efftemp_trend
 import elevation_enrich
 import trip_weather
+import home_meter
+import nt_charging
 import place_lookup
 
 _IS_DEMO = demo.is_demo()
@@ -243,6 +245,10 @@ ec_enrich.start_background()
 elevation_enrich.start_background()
 # Fork: wind and weather of each trip (Open-Meteo), same kind of background timer.
 trip_weather.start_background()
+# Fork: the home electricity meter from ČEZ Distribuce (off until the owner signs in on its page).
+home_meter.start_background()
+# …and charging only in the low tariff (off until the owner switches it on, on the meter page).
+nt_charging.start_background()
 # …and for the addresses of the places recent trips started and ended at (place_lookup).
 place_lookup.start_background()
 # …and the consumption-vs-temperature trend each car's MQTT bridge publishes (D#498).
@@ -3785,6 +3791,116 @@ def _mqtt_collision():
     except (ValueError, TypeError):
         return None
     return out
+
+
+# ── Fork: home electricity meter (web/home_meter.py) ─────────────────────────────────────────────
+
+def _meter_view(view: str, day: str):
+    from datetime import date, datetime, timedelta
+    tz = db_reader._local_tz()
+    today = datetime.now(tz).date()
+    try:
+        d = date.fromisoformat(day) if day else today - timedelta(days=1)
+    except ValueError:
+        d = today - timedelta(days=1)
+    if view == "month":
+        start = datetime(d.year, d.month, 1, tzinfo=tz)
+        end = datetime(d.year + (d.month == 12), d.month % 12 + 1, 1, tzinfo=tz)
+        prev_d = (start - timedelta(days=1)).replace(day=1).date()
+        next_d = end.date()
+    else:
+        view = "day"
+        start = datetime(d.year, d.month, d.day, tzinfo=tz)
+        end = start + timedelta(days=1)
+        prev_d, next_d = d - timedelta(days=1), d + timedelta(days=1)
+    b = home_meter.breakdown(start, end, tz)
+    bars = []
+    if view == "day":
+        for s in b["slots"]:
+            bars.append({"label": s["t"].strftime("%H:%M"), "total": s["kwh"] * 4, "car": s["car"] * 4,
+                         "nt": s["nt"], "tick": s["t"].minute == 0 and s["t"].hour % 3 == 0})
+        unit = "kW"
+    else:
+        per = {}
+        for s in b["slots"]:
+            k = s["t"].day
+            p = per.setdefault(k, {"label": str(k), "total": 0.0, "car": 0.0, "nt_kwh": 0.0, "tick": True})
+            p["total"] += s["kwh"]
+            p["car"] += s["car"]
+            p["nt_kwh"] += s["kwh"] if s["nt"] else 0.0
+        bars = [dict(v, nt=False) for _, v in sorted(per.items())]
+        unit = "kWh"
+    top = max([x["total"] for x in bars] + [0.5])
+    stored = home_meter.hdo_days()
+    week = []
+    for i in range(7):
+        dd = today + timedelta(days=i)
+        ivs, exact = home_meter.nt_schedule_for(dd, stored)
+        week.append({"day": dd, "intervals": ivs, "exact": exact,
+                     "spans": [(home_meter._minutes(a) / 14.4, (home_meter._minutes(b2) - home_meter._minutes(a)) / 14.4)
+                               for a, b2 in ivs],
+                     "nt_hours": sum(home_meter._minutes(b2) - home_meter._minutes(a) for a, b2 in ivs) / 60})
+    return {"view": view, "day": d, "start": start, "prev": prev_d, "next": next_d,
+            "bars": bars, "top": top, "unit": unit, "totals": b["totals"], "week": week,
+            "months": home_meter.monthly(tz)}
+
+
+@app.get("/meter", response_class=HTMLResponse)
+async def meter_page(request: Request, view: str = "day", d: str = ""):
+    vehicle, _ = db_reader.get_vehicle()
+    data = await run_in_threadpool(_meter_view, view, d)
+    status = home_meter.last_result()
+    at = db_reader._local_dt(status.get("at")) if status.get("at") else None
+    status["at_local"] = at.strftime("%d.%m.%Y %H:%M") if at else ""
+    return templates.TemplateResponse(request, "meter.html", _ctx(
+        page="meter", vehicle=vehicle, m=data, meter_status=status,
+        meter_enabled=home_meter.enabled(), cez_username=db_reader.get_setting("cez_username", ""),
+        cez_has_password=bool(db_reader.get_setting("cez_password", "")),
+        cez_ean=db_reader.get_setting("cez_ean", ""),
+        nt_enabled=nt_charging.enabled(),
+        nt_last=db_reader.get_setting("nt_charging_last_action", "")))
+
+
+@app.post("/api/meter/nt-charging", response_class=HTMLResponse)
+async def meter_nt_charging(request: Request):
+    form = await request.form()
+    t = i18n.get_t(db_reader.get_language())
+    on = form.get("nt_charging_enabled") in ("1", "on", "true")
+    if on and not home_meter.hdo_days():
+        return HTMLResponse(f"<span class='text-red-400 text-xs'>⚠️ {t('meter_nt_need_hdo')}</span>")
+    db_reader.set_setting("nt_charging_enabled", "1" if on else "0")
+    import html
+    res = await run_in_threadpool(nt_charging.tick)
+    return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('meter_nt_on') if on else t('meter_nt_off')}</span>"
+                        f" <span class='text-slate-500 text-xs'>({html.escape(res)})</span>")
+
+
+@app.post("/api/meter/settings", response_class=HTMLResponse)
+async def meter_settings(request: Request):
+    form = await request.form()
+    t = i18n.get_t(db_reader.get_language())
+    user = (form.get("cez_username") or "").strip()
+    pw = form.get("cez_password") or ""
+    ean = re.sub(r"\D", "", form.get("cez_ean") or "")
+    db_reader.set_setting("cez_username", user)
+    if pw:
+        db_reader.set_secret("cez_password", pw)
+    db_reader.set_setting("cez_ean", ean)
+    on = form.get("home_meter_enabled") in ("1", "on", "true")
+    if on and not (user and db_reader.get_setting("cez_password", "")):
+        return HTMLResponse(f"<span class='text-red-400 text-xs'>⚠️ {t('meter_need_login')}</span>")
+    db_reader.set_setting("home_meter_enabled", "1" if on else "0")
+    if on:
+        home_meter.maybe_sync(force=True)
+        return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('meter_saved_syncing')}</span>")
+    return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('meter_saved')}</span>")
+
+
+@app.post("/api/meter/sync", response_class=HTMLResponse)
+async def meter_sync(request: Request):
+    t = i18n.get_t(db_reader.get_language())
+    started = home_meter.maybe_sync(force=True)
+    return HTMLResponse(f"<span class='text-slate-300 text-xs'>{t('meter_syncing') if started else t('meter_sync_busy')}</span>")
 
 
 @app.get("/costs", response_class=HTMLResponse)

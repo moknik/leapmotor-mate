@@ -1,0 +1,138 @@
+"""Fork: the home meter from ČEZ Distribuce (web/home_meter.py) and charging only in the low tariff
+(web/nt_charging.py). No network: the portals' answers are scripted."""
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+import pytest
+
+pytest.importorskip("fastapi", reason="web needs fastapi (absent in the minimal CI test env)")
+import db as D
+import db_reader
+import home_meter as HM
+import nt_charging as NT
+
+PRG = ZoneInfo("Europe/Prague")
+
+
+# ── parsing ───────────────────────────────────────────────────────────────────────────────────
+
+def test_a_quarter_hour_is_stored_by_its_start_in_utc():
+    rows = HM.parse_pnd_series([["01.11.2026 00:15", 2.014, "ok"], ["30.11.2026 24:00", 2.63, "ok"]], PRG)
+    assert rows == [("2026-10-31T23:00:00Z", 2.014), ("2026-11-30T22:45:00Z", 2.63)]
+
+
+def test_the_autumn_hour_that_comes_twice_is_two_hours():
+    # The labels exactly as the portal sent them for 25/10/2026: 02:00–02:45 twice, then 03:00.
+    labels = ["02:30", "02:45", "02:00", "02:15", "02:30", "02:45", "03:00"]
+    ts = [r[0] for r in HM.parse_pnd_series([[f"25.10.2026 {h}", 1, ""] for h in labels], PRG)]
+    assert ts == ["2026-10-25T00:15:00Z", "2026-10-25T00:30:00Z", "2026-10-25T00:45:00Z",
+                  "2026-10-25T01:00:00Z", "2026-10-25T01:15:00Z", "2026-10-25T01:30:00Z",
+                  "2026-10-25T01:45:00Z"]
+
+
+def test_switching_times_are_read_per_day():
+    days = HM.parse_signals([
+        {"signal": "702D45H|1", "datum": "24.12.2026", "casy": "00:00-02:00;   03:00-10:10;   22:40-24:00"},
+        {"signal": "other", "datum": "24.12.2026", "casy": "05:00-06:00"}])
+    assert days == [{"day": "2026-12-24", "signal": "702D45H|1",
+                     "intervals": [["00:00", "02:00"], ["03:00", "10:10"], ["22:40", "24:00"]]}]
+
+
+def test_the_request_token_in_any_shape():
+    tok = "a" * 40
+    assert HM.parse_token('{"data": "%s"}' % tok) == tok
+    assert HM.parse_token('"%s"' % tok) == tok
+    assert HM.parse_token(tok) == tok
+    assert HM.parse_token("<html><head>…") is None
+
+
+def test_low_tariff_and_a_borrowed_weekday():
+    stored = {datetime(2026, 12, 24).date(): [("00:00", "02:00"), ("03:00", "10:10")]}
+    ivs, exact = HM.nt_schedule_for(datetime(2026, 12, 31).date(), stored)      # also a Thursday
+    assert exact is False and ivs == stored[datetime(2026, 12, 24).date()]
+    assert HM.is_nt(datetime(2026, 12, 24, 1, 45), ivs)
+    assert not HM.is_nt(datetime(2026, 12, 24, 2, 0), ivs)
+    assert HM.nt_schedule_for(datetime(2026, 12, 25).date(), stored) == ([], False)
+
+
+def test_a_charge_is_spread_by_its_power():
+    s = datetime(2026, 12, 20, 18, 0, tzinfo=timezone.utc)
+    e = s + timedelta(minutes=30)
+    out = HM.spread_charge([(s, 1.0), (s + timedelta(minutes=15), 3.0)], s, e, 4.0)
+    assert out == {s: pytest.approx(1.0), s + timedelta(minutes=15): pytest.approx(3.0)}
+    even = HM.spread_charge([], s, e, 2.0)
+    assert list(even.values()) == [pytest.approx(1.0), pytest.approx(1.0)]
+
+
+# ── the car's share on real rows ──────────────────────────────────────────────────────────────
+
+def _home(tmp_path, monkeypatch):
+    pdb = D.Database(str(tmp_path / "m.db"))
+    monkeypatch.setattr(db_reader, "DB_PATH", str(tmp_path / "m.db"))
+    pdb._conn.execute("INSERT INTO vehicles (id, vin, car_type) VALUES (1, 'VIN1', 'B10')")
+    s = datetime(2026, 12, 20, 18, 0, tzinfo=timezone.utc)
+    pdb._conn.execute(
+        "INSERT INTO charges (id, vehicle_id, started_at, ended_at, energy_added_kwh, charge_type, "
+        "location_type, latitude, longitude) VALUES (1, 1, ?, ?, 1.76, 'AC', 'HOME', 50.3, 15.9)",
+        (s.isoformat(), (s + timedelta(hours=1)).isoformat()))
+    pdb._conn.commit()
+    # Meter: 3 kW for the charge's hour, 1 kW the hour after.
+    HM.store_profile([(HM._iso(s + timedelta(minutes=15 * i)), 3.0 if i < 4 else 1.0) for i in range(8)])
+    HM.store_hdo([{"day": "2026-12-20", "signal": "x", "intervals": [["19:30", "24:00"]]}])
+    return pdb, s
+
+
+def test_the_car_takes_its_share_of_the_meter_and_no_more(tmp_path, monkeypatch):
+    _home(tmp_path, monkeypatch)
+    start = datetime(2026, 12, 20, tzinfo=PRG)
+    t = HM.breakdown(start, start + timedelta(days=1), PRG)["totals"]
+    assert t["kwh"] == pytest.approx(4.0)                  # 4 × 0.75 + 4 × 0.25
+    assert t["car"] == pytest.approx(2.0)                  # 1.76 kWh battery ÷ 0.88 at the wall
+    # Low tariff from 19:30 local: two charging quarter hours (1.5 kWh, car 1.0) and the hour after (1.0).
+    assert t["nt"] == pytest.approx(2.5) and t["car_nt"] == pytest.approx(1.0)
+    assert HM.monthly(PRG)[0]["month"] == "2026-12"
+
+
+def test_the_meter_page_renders(tmp_path, monkeypatch):
+    pytest.importorskip("httpx")
+    from starlette.testclient import TestClient
+    import main
+    _home(tmp_path, monkeypatch)
+    db_reader.set_setting("setup_complete", "1")
+    r = TestClient(main.app).get("/meter?view=day&d=2026-12-20")
+    assert r.status_code == 200
+    assert "cez_password" in r.text and "<svg" in r.text
+
+
+# ── charging only in the low tariff ───────────────────────────────────────────────────────────
+
+D45 = {datetime(2026, 12, 24).date(): [("00:00", "02:00"), ("03:00", "10:10"), ("11:10", "17:40"),
+                                       ("18:40", "21:40"), ("22:40", "24:00")]}
+
+
+def test_the_window_is_the_current_or_next_one_a_minute_inside():
+    at = lambda h, m: datetime(2026, 12, 24, h, m, tzinfo=PRG)                       # noqa: E731
+    stored = {**D45, datetime(2026, 12, 25).date(): D45[datetime(2026, 12, 24).date()]}
+    assert NT.wanted_window(at(4, 0), stored) == ("03:01", "10:09")
+    assert NT.wanted_window(at(10, 30), stored) == ("11:11", "17:39")
+    assert NT.wanted_window(at(10, 9, ), stored) == ("11:11", "17:39")
+    # 22:40–24:00 and the next day's 00:00–02:00 are one window across midnight.
+    assert NT.wanted_window(at(22, 0), stored) == ("22:41", "01:59")
+
+
+def test_tick_sets_the_window_once_and_steps_aside_away_from_home(tmp_path, monkeypatch):
+    _home(tmp_path, monkeypatch)
+    HM.store_hdo([{"day": "2026-12-24", "intervals": [list(i) for i in D45[datetime(2026, 12, 24).date()]]}])
+    sent = []
+    monkeypatch.setattr(NT, "_send", lambda en, s, e: (sent.append((en, s, e)) or (True, "")))
+    status = {"latitude": 50.3, "longitude": 15.9, "cable_connected": True}
+    monkeypatch.setattr(db_reader, "get_latest_status", lambda: status)
+    now = datetime(2026, 12, 24, 10, 30, tzinfo=PRG)
+    assert NT.tick(now) == "idle"                                   # switched off: nothing sent
+    db_reader.set_setting("nt_charging_enabled", "1")
+    assert NT.tick(now) == "set 11:11-17:39"
+    assert NT.tick(now) == "up to date"
+    status.update(latitude=50.0, longitude=14.4)                    # driven to Prague
+    assert NT.tick(now) == "away: schedule off"
+    assert NT.tick(now) == "away"
+    assert sent == [(True, "11:11", "17:39"), (False, None, None)]
