@@ -324,15 +324,27 @@ def _parse_any(s):
 
 
 def car_profile(start_utc: datetime, end_utc: datetime) -> dict:
-    """{slot start UTC: kWh the car drew} estimated from Mate's home charges in the window."""
+    """{slot start UTC: kWh the car drew}: measured by the home charger from the time Mate reads it
+    (ev_charger), estimated from Mate's home charges before that."""
+    try:
+        import ev_charger
+        first = ev_charger.first_sample_at()
+    except Exception:  # noqa: BLE001
+        first = None
+    if first and first <= start_utc:
+        return ev_charger.car_slots(start_utc, end_utc)
     car = {}
+    if first and first < end_utc:
+        car.update(ev_charger.car_slots(first, end_utc))
+        end_utc = first
     for c in _home_charges(start_utc, end_utc):
         s, e = _parse_any(c["started_at"]), _parse_any(c["ended_at"])
         if not s or not e:
             continue
         wall = c.get("ac_energy_kwh") or ((c.get("energy_added_kwh") or 0) / _CHARGER_EFFICIENCY)
         for k, v in spread_charge(_charge_samples(c), s, e, wall).items():
-            car[k] = car.get(k, 0.0) + v
+            if k < end_utc:
+                car[k] = car.get(k, 0.0) + v
     return car
 
 

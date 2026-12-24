@@ -199,6 +199,17 @@ def tool_home_meter(args, env):
     nt, vt = tariff_prices.prices()
     out["prices"] = {"by_tariff": tariff_prices.enabled(), "low": nt, "high": vt}
     out["battery_price_per_kwh"] = tariff_prices.battery_price()
+    try:
+        import ev_charger
+        if ev_charger.enabled():
+            last = ev_charger.last()
+            p = last.get("parsed") or {}
+            out["home_charger"] = {"state": p.get("state"), "power_kw": p.get("power_kw"),
+                                   "session_kwh": p.get("session_kwh"), "current_a": p.get("current_a"),
+                                   "read_at": last["at"].isoformat() if last.get("at") else None,
+                                   "error": last.get("error")}
+    except Exception:  # noqa: BLE001
+        pass
     out["charge_only_in_low_tariff"] = {"enabled": nt_charging.enabled(),
                                         "last_change": db.get_setting("nt_charging_last_action", "")}
     return out

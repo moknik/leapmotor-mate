@@ -164,6 +164,48 @@
     </div>
   </div>
 
+  <!-- Home charger (dé EV Charger, Tuya on the LAN) -->
+  <div class="card p-4">
+    <h2 class="text-white font-medium mb-1">🔋 {{ t('charger_title') }}</h2>
+    <p class="text-xs text-slate-400 mb-3">{{ t('charger_hint') }}</p>
+    <div id="charger-status" class="mb-3 text-sm" hx-get="api/charger/status" hx-trigger="load, every 60s" hx-swap="innerHTML"></div>
+    {% if ch_enabled %}
+    <div class="flex gap-2 mb-4">
+      <button type="button" class="rounded-lg bg-emerald-600 text-white px-3 py-1.5 text-sm" hx-post="api/charger/cmd?do=start" hx-target="#charger-status">▶ {{ t('charger_start') }}</button>
+      <button type="button" class="rounded-lg bg-slate-700 text-white px-3 py-1.5 text-sm" hx-post="api/charger/cmd?do=stop" hx-target="#charger-status">■ {{ t('charger_stop') }}</button>
+    </div>
+    {% endif %}
+    <details {% if not ch_enabled %}open{% endif %}>
+      <summary class="text-xs text-slate-400 cursor-pointer">{{ t('charger_settings') }}</summary>
+      <form hx-post="api/charger/settings" hx-target="#charger-feedback" hx-swap="innerHTML" class="space-y-3 text-sm mt-3">
+        <label class="flex items-center gap-2">
+          <input type="checkbox" name="charger_enabled" value="1" class="accent-brand" {% if ch_enabled %}checked{% endif %}>
+          <span class="text-white">{{ t('charger_enable') }}</span>
+        </label>
+        <div class="grid sm:grid-cols-3 gap-3">
+          <label class="block"><span class="text-slate-400 text-xs">{{ t('charger_host') }}</span>
+            <input type="text" name="charger_host" value="{{ ch_host }}" placeholder="192.168.1.112"
+                   class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-white"></label>
+          <label class="block"><span class="text-slate-400 text-xs">Device ID</span>
+            <input type="text" name="charger_dev_id" value="{{ ch_dev_id }}"
+                   class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-white"></label>
+          <label class="block"><span class="text-slate-400 text-xs">Local Key</span>
+            <input type="password" name="charger_local_key" value="" autocomplete="off"
+                   placeholder="{% if ch_has_key %}{{ t('meter_password_kept') }}{% endif %}"
+                   class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-white"></label>
+        </div>
+        <div class="flex items-center gap-3 flex-wrap">
+          <button type="submit" class="rounded-lg bg-brand text-white px-3 py-1.5 text-sm">{{ t('save') }}</button>
+          <button type="button" class="rounded-lg border border-slate-600 text-slate-200 px-3 py-1.5 text-sm"
+                  hx-post="api/charger/scan" hx-target="#charger-feedback" hx-swap="innerHTML">🔍 {{ t('charger_scan') }}</button>
+          <span id="charger-feedback"></span>
+          {% if ch_version %}<span class="text-xs text-slate-500">Tuya {{ ch_version }}</span>{% endif %}
+        </div>
+        <p class="text-xs text-slate-500">{{ t('charger_key_help') }}</p>
+      </form>
+    </details>
+  </div>
+
   <!-- Charge only in the low tariff -->
   <div class="card p-4">
     <h2 class="text-white font-medium mb-1">🔌 {{ t('meter_nt_title') }}</h2>

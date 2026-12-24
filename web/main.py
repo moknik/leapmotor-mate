@@ -48,6 +48,8 @@ import trip_weather
 import home_meter
 import nt_charging
 import tariff_prices
+import ev_charger
+import tuya_local
 import place_lookup
 
 _IS_DEMO = demo.is_demo()
@@ -250,6 +252,8 @@ trip_weather.start_background()
 home_meter.start_background()
 # …and charging only in the low tariff (off until the owner switches it on, on the meter page).
 nt_charging.start_background()
+# …and the home charger (dé EV Charger, Tuya on the LAN) once the owner fills in its keys.
+ev_charger.start_background()
 # …and for the addresses of the places recent trips started and ended at (place_lookup).
 place_lookup.start_background()
 # …and the consumption-vs-temperature trend each car's MQTT bridge publishes (D#498).
@@ -3874,6 +3878,10 @@ async def meter_page(request: Request, view: str = "day", d: str = ""):
         nt_enabled=nt_charging.enabled(),
         tp_enabled=tariff_prices.enabled(), tp_prices=tariff_prices.prices(), tp_fixed=tariff_prices.fixed_month(),
         battery_price=tariff_prices.battery_price(),
+        ch_enabled=ev_charger.enabled(), ch_host=db_reader.get_setting("charger_host", ""),
+        ch_dev_id=db_reader.get_setting("charger_dev_id", ""),
+        ch_has_key=bool(db_reader.get_setting("charger_local_key", "")),
+        ch_version=db_reader.get_setting("charger_version", ""),
         nt_last=db_reader.get_setting("nt_charging_last_action", "")))
 
 
@@ -3907,6 +3915,119 @@ async def meter_prices(request: Request):
     res = await run_in_threadpool(tariff_prices.apply)
     return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ "
                         f"{t('meter_prices_applied').replace('{n}', str(res.get('repriced', 0)))}</span>")
+
+
+def _charger_status_html(t) -> str:
+    import html as _h
+    if not (ev_charger.enabled() and ev_charger.configured()):
+        return f"<div class='text-xs text-slate-500'>{t('charger_off')}</div>"
+    last = ev_charger.last()
+    if last.get("error") and not last.get("parsed"):
+        return f"<div class='text-xs text-red-400'>⚠️ {_h.escape(last['error'])}</div>"
+    p = last.get("parsed")
+    if not p:
+        return f"<div class='text-xs text-slate-500'>{t('charger_waiting')}</div>"
+    st = p.get("state")
+    name = t("charger_state_" + ev_charger.STATES.get(st, "charging" if ev_charger.charging(st) else "fault"))
+    at = last["at"].astimezone(db_reader._local_tz()).strftime("%H:%M:%S") if last.get("at") else ""
+    rows = [f"<div class='text-white font-medium'>{_h.escape(name)} <span class='text-slate-500 text-xs'>({st})</span></div>"]
+    bits = []
+    if p.get("power_kw") is not None:
+        bits.append(f"{p['power_kw']:.1f} kW")
+    if p.get("session_kwh") is not None:
+        bits.append(f"{t('charger_session')} {p['session_kwh']:.1f} kWh")
+    if p.get("current_a") is not None:
+        bits.append(f"{t('charger_current')} {p['current_a']:.0f} A")
+    if p.get("temp_c") is not None:
+        bits.append(f"{p['temp_c']:.0f} °C")
+    for ph in p.get("phases") or []:
+        if ph.get("v"):
+            bits.append(f"{ph['phase']} {ph['v']:.0f} V {ph['a'] or 0:.1f} A")
+    rows.append(f"<div class='text-xs text-slate-300'>{' · '.join(bits)}</div>")
+    rows.append(f"<div class='text-xs text-slate-500'>{t('charger_read_at')} {at}</div>")
+    if last.get("error"):
+        rows.append(f"<div class='text-xs text-amber-400'>⚠️ {_h.escape(last['error'])}</div>")
+    opts = "".join(f"<option value='{a}' {'selected' if p.get('current_a') == a else ''}>{a} A</option>"
+                   for a in (p.get("presets") or []))
+    if opts:
+        rows.append(f"<div class='mt-2 flex items-center gap-2 text-xs'><span class='text-slate-400'>{t('charger_current')}</span>"
+                    f"<select name='current' class='bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white' "
+                    f"hx-post='api/charger/cmd?do=current' hx-trigger='change' hx-target='#charger-status' hx-include='this'>{opts}</select></div>")
+    return "".join(rows)
+
+
+@app.get("/api/charger/status", response_class=HTMLResponse)
+async def charger_status():
+    return HTMLResponse(_charger_status_html(i18n.get_t(db_reader.get_language())))
+
+
+@app.post("/api/charger/settings", response_class=HTMLResponse)
+async def charger_settings(request: Request):
+    form = await request.form()
+    t = i18n.get_t(db_reader.get_language())
+    host = (form.get("charger_host") or "").strip()
+    dev_id = (form.get("charger_dev_id") or "").strip()
+    key = form.get("charger_local_key") or ""
+    db_reader.set_setting("charger_host", host)
+    if dev_id != db_reader.get_setting("charger_dev_id", ""):
+        db_reader.set_setting("charger_version", "")
+    db_reader.set_setting("charger_dev_id", dev_id)
+    if key:
+        if len(key) != 16:
+            return HTMLResponse(f"<span class='text-red-400 text-xs'>⚠️ {t('charger_key_len')}</span>")
+        db_reader.set_secret("charger_local_key", key)
+        db_reader.set_setting("charger_version", "")
+    on = form.get("charger_enabled") in ("1", "on", "true")
+    db_reader.set_setting("charger_enabled", "1" if on else "0")
+    if not on:
+        return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('meter_saved')}</span>")
+    if not ev_charger.configured():
+        return HTMLResponse(f"<span class='text-red-400 text-xs'>⚠️ {t('charger_need')}</span>")
+    try:
+        p = await run_in_threadpool(ev_charger.poll_once)
+    except Exception as e:  # noqa: BLE001
+        import html as _h
+        return HTMLResponse(f"<span class='text-red-400 text-xs'>⚠️ {_h.escape(str(e)[:200])}</span>")
+    return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('charger_connected')} "
+                        f"(Tuya {db_reader.get_setting('charger_version', '')}, {p.get('state')})</span>")
+
+
+@app.post("/api/charger/scan", response_class=HTMLResponse)
+async def charger_scan(request: Request):
+    import socket as _s
+    try:
+        me = _s.gethostbyname(_s.gethostname())
+    except OSError:
+        me = ""
+    prefix = ".".join(me.split(".")[:3]) + "." if me.count(".") == 3 else "192.168.1."
+    hosts = await run_in_threadpool(tuya_local.scan, prefix)
+    return HTMLResponse("<span class='text-xs text-slate-300'>" + (", ".join(hosts) or "—") + "</span>")
+
+
+@app.post("/api/charger/cmd", response_class=HTMLResponse)
+async def charger_cmd(request: Request, do: str = ""):
+    form = await request.form()
+    t = i18n.get_t(db_reader.get_language())
+    try:
+        if do == "start":
+            await run_in_threadpool(ev_charger.start)
+        elif do == "stop":
+            await run_in_threadpool(ev_charger.stop)
+        elif do == "current":
+            await run_in_threadpool(ev_charger.set_current, int(form.get("current") or 0))
+        else:
+            return HTMLResponse("", status_code=400)
+        db_reader.log_command(f"charger {do}", "ok")
+        await asyncio.sleep(3)
+        try:
+            await run_in_threadpool(ev_charger.poll_once)
+        except Exception:  # noqa: BLE001
+            pass
+    except Exception as e:  # noqa: BLE001
+        import html as _h
+        db_reader.log_command(f"charger {do}", f"failed: {e}")
+        return HTMLResponse(f"<div class='text-xs text-red-400'>⚠️ {_h.escape(str(e)[:200])}</div>")
+    return HTMLResponse(_charger_status_html(t))
 
 
 @app.post("/api/meter/nt-charging", response_class=HTMLResponse)

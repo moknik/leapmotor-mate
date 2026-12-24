@@ -1,0 +1,182 @@
+"""Fork: the home charger over the Tuya local protocol (web/tuya_local.py, web/ev_charger.py).
+
+A fake charger on localhost plays the device's side of 3.3, 3.4 and 3.5 as tinytuya documents it:
+session-key negotiation, encrypted status answers and a DP write."""
+import hashlib
+import hmac
+import json
+import socket
+import struct
+import threading
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+pytest.importorskip("fastapi", reason="web needs fastapi (absent in the minimal CI test env)")
+import tuya_local as T
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+KEY = b"0123456789abcdef"
+DPS = {"101": 300, "102": json.dumps({"L1": [2301, 160, 37], "p": 37, "e": 52, "d": 1200, "t": 280}),
+       "107": "[6, 8, 10, 13, 16]", "150": 16}
+
+
+class FakeCharger:
+    def __init__(self, version):
+        self.version, self.written = version, []
+        self.srv = socket.socket()
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(4)
+        self.port = self.srv.getsockname()[1]
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    def _serve(self):
+        while True:
+            try:
+                c, _ = self.srv.accept()
+            except OSError:
+                return
+            threading.Thread(target=self._client, args=(c,), daemon=True).start()
+
+    def _send(self, c, cmd, plain, key, retcode=True):
+        v = self.version
+        body = (b"\x00\x00\x00\x00" if retcode else b"") + plain
+        if v == "3.5":
+            c.sendall(T.pack(v, 7, cmd, body, key))
+        elif v == "3.4":
+            c.sendall(T.pack(v, 7, cmd, (b"\x00\x00\x00\x00" if retcode else b"") + T.ecb_encrypt(key, plain), key))
+        else:
+            c.sendall(T.pack(v, 7, cmd, b"\x00\x00\x00\x00" + T.ecb_encrypt(key, plain), key))
+
+    def _client(self, c):
+        key, buf, nonce = KEY, b"", None
+        c.settimeout(5)
+        try:
+            while True:
+                data = c.recv(4096)
+                if not data:
+                    return
+                frames, buf = T.unpack_all(buf + data, self.version, key)
+                for cmd, payload in frames:
+                    if self.version == "3.5":
+                        plain = payload
+                    elif self.version == "3.3":            # a 3.3 CONTROL carries "3.3" + 12 bytes in clear
+                        plain = T.ecb_decrypt(key, T._strip_version(payload))
+                    else:
+                        plain = T.ecb_decrypt(key, payload)
+                    if cmd == T.NEG_START:
+                        local = plain[:16]
+                        nonce = b"fedcba9876543210"
+                        self._send(c, T.NEG_RESP, nonce + hmac.new(KEY, local, hashlib.sha256).digest(), KEY)
+                        x = bytes(a ^ b for a, b in zip(local, nonce))
+                        self._next = (T.ecb_encrypt(KEY, x, pad=False) if self.version == "3.4"
+                                      else AESGCM(KEY).encrypt(local[:12], x, None)[:16])
+                    elif cmd == T.NEG_FINISH:
+                        assert plain[:32] == hmac.new(KEY, nonce, hashlib.sha256).digest()
+                        key = self._next
+                    elif cmd in (T.DP_QUERY, T.DP_QUERY_NEW):
+                        self._send(c, T.STATUS if self.version != "3.3" else T.DP_QUERY,
+                                   json.dumps({"dps": DPS}).encode(), key)
+                    elif cmd in (T.CONTROL, T.CONTROL_NEW):
+                        j = T.parse_json(T._strip_version(plain))
+                        dps = j.get("dps") or j["data"]["dps"]
+                        self.written.append(dps)
+                        self._send(c, T.STATUS, (self.version.encode() + b"\x00" * 12 if self.version != "3.3" else b"")
+                                   + json.dumps({"dps": dps}).encode(), key)
+        except (OSError, AssertionError):
+            return
+        finally:
+            c.close()
+
+
+@pytest.mark.parametrize("version", ["3.3", "3.4", "3.5"])
+def test_status_and_a_write_in_every_version(version, monkeypatch):
+    fake = FakeCharger(version)
+    monkeypatch.setattr(T, "PORT", fake.port)
+    dev = T.Device("devid", KEY.decode(), "127.0.0.1", "auto", timeout=1.5)
+    assert dev.status()["101"] == 300
+    assert dev.version == version                      # found by trying newest first
+    assert dev.set({"140": True}) == {"140": True}
+    assert fake.written == [{"140": True}]
+
+
+def test_a_wrong_key_is_an_error_not_a_hang(monkeypatch):
+    fake = FakeCharger("3.5")
+    monkeypatch.setattr(T, "PORT", fake.port)
+    with pytest.raises(T.TuyaError):
+        T.Device("devid", "x" * 16, "127.0.0.1", "3.5", timeout=1.0).status()
+
+
+# ── what the data points mean ─────────────────────────────────────────────────────────────────
+
+import ev_charger as C
+
+
+def test_the_data_points_as_numbers():
+    p = C.parse(DPS)
+    assert p["state"] == 300 and C.charging(p["state"]) and C.plugged(p["state"])
+    assert p["power_kw"] == pytest.approx(3.7) and p["session_kwh"] == pytest.approx(5.2)
+    assert p["phases"][0] == {"phase": "L1", "v": pytest.approx(230.1), "a": pytest.approx(16.0), "kw": pytest.approx(3.7)}
+    assert p["presets"] == [6, 8, 10, 13, 16] and p["current_a"] == 16
+
+
+def test_energy_only_while_charging_and_never_beyond_the_hold():
+    t0 = datetime(2026, 12, 25, 20, 0, tzinfo=timezone.utc)
+    pts = [(t0, 300, 3.6), (t0 + timedelta(minutes=15), 300, 3.6), (t0 + timedelta(minutes=30), 204, 0.0),
+           (t0 + timedelta(hours=2), 300, 2.0)]
+    slots = C.energy_slots(pts, t0, t0 + timedelta(hours=3))
+    assert slots[t0] == pytest.approx(0.3)                       # 3.6 kW for 5 min (the hold)
+    assert slots[t0 + timedelta(minutes=15)] == pytest.approx(0.3)
+    assert t0 + timedelta(minutes=30) not in slots               # paused
+    assert slots[t0 + timedelta(hours=2)] == pytest.approx(2.0 * 5 / 60)
+
+
+def test_a_home_charge_gets_the_chargers_energy_and_its_price(tmp_path, monkeypatch):
+    import db as D
+    import db_reader
+    pdb = D.Database(str(tmp_path / "c.db"))
+    monkeypatch.setattr(db_reader, "DB_PATH", str(tmp_path / "c.db"))
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    s, e = now - timedelta(hours=2), now - timedelta(hours=1)
+    pdb._conn.execute("INSERT INTO vehicles (id, vin, car_type) VALUES (1, 'VIN1', 'B10')")
+    pdb._conn.execute("INSERT INTO charges (id, vehicle_id, started_at, ended_at, energy_added_kwh, charge_type, "
+                      "location_type) VALUES (5, 1, ?, ?, 3.0, 'AC', 'AC')", (s.isoformat(), e.isoformat()))
+    pdb._conn.commit()
+    C.store_sample(s - timedelta(minutes=10), {"101": 101})
+    for i in range(0, 60, 1):
+        C.store_sample(s + timedelta(minutes=i), {"101": 300, "102": json.dumps({"p": 36, "e": i * 6 // 10})})
+    retyped = []
+    monkeypatch.setattr(db_reader, "update_charge_type", lambda cid, t: retyped.append((cid, t)))
+    assert C.attach_wall_energy() == 1
+    kwh = pdb._conn.execute("SELECT ac_energy_kwh FROM charges WHERE id = 5").fetchone()[0]
+    assert kwh == pytest.approx(3.6, abs=0.1) and retyped == [(5, "HOME")]
+    # …and the meter page takes the car's share from the charger from now on.
+    import home_meter as HM
+    car = HM.car_profile(s, e)
+    assert sum(car.values()) == pytest.approx(3.6, abs=0.1)
+
+
+def test_the_low_tariff_runs_on_the_charger_when_there_is_one(tmp_path, monkeypatch):
+    import db as D
+    import db_reader
+    import home_meter as HM
+    import nt_charging as NT
+    from zoneinfo import ZoneInfo
+    D.Database(str(tmp_path / "n.db"))
+    monkeypatch.setattr(db_reader, "DB_PATH", str(tmp_path / "n.db"))
+    HM.store_hdo([{"day": "2026-12-25", "intervals": [["03:00", "10:10"]]}])
+    for k, v in (("nt_charging_enabled", "1"), ("charger_enabled", "1"), ("charger_host", "h"),
+                 ("charger_dev_id", "d"), ("charger_local_key", "k")):
+        db_reader.set_setting(k, v)
+    sent = []
+    monkeypatch.setattr(C, "start", lambda *a: sent.append("start"))
+    monkeypatch.setattr(C, "stop", lambda: sent.append("stop"))
+    monkeypatch.setattr(db_reader, "log_command", lambda *a, **k: None)
+    prg = ZoneInfo("Europe/Prague")
+    C._last.update(parsed={"state": 200})
+    assert NT.tick(datetime(2026, 12, 25, 3, 0, tzinfo=prg)) == "charger: outside window"    # 03:00 + 1 min
+    assert NT.tick(datetime(2026, 12, 25, 3, 1, tzinfo=prg)) == "charger: start"
+    assert NT.tick(datetime(2026, 12, 25, 3, 2, tzinfo=prg)) == "charger: in window"         # once per window
+    C._last.update(parsed={"state": 300})
+    assert NT.tick(datetime(2026, 12, 25, 10, 9, tzinfo=prg)) == "charger: stop"
+    assert sent == ["start", "stop"]

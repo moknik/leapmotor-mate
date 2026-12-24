@@ -97,11 +97,64 @@ def _send(enable: bool, start: str | None, end: str | None) -> tuple[bool, str]:
     return bool(ok), str(msg or "")
 
 
+def _via_charger() -> bool:
+    try:
+        import ev_charger
+        return ev_charger.enabled() and ev_charger.configured()
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def in_window(now_local: datetime, stored: dict) -> bool:
+    """Whether now lies inside a low-tariff window trimmed by _MARGIN at both ends."""
+    return any(s + _MARGIN <= now_local < e - _MARGIN for s, e in windows(now_local, stored))
+
+
+def tick_charger(now_local: datetime) -> str:
+    """The home charger does it: start a minute into the low tariff, stop a minute before it ends.
+    A start is sent once per window, so a car that is full, or a charge the owner stopped, is left
+    alone; a stop whenever the charger is still charging outside the window."""
+    import ev_charger
+    p = (ev_charger.last().get("parsed") or {})
+    state = p.get("state")
+    if state is None:
+        return "charger: no reading yet"
+    stored = home_meter.hdo_days()
+    if not stored:
+        return "no switching times"
+    inside = in_window(now_local, stored)
+    if inside:
+        win = next((s for s, e in windows(now_local, stored) if s + _MARGIN <= now_local < e - _MARGIN), None)
+        key = f"start {win.isoformat() if win else ''}"
+        if ev_charger.plugged(state) and not ev_charger.charging(state) and state != 201 \
+                and db_reader.get_setting("nt_charging_charger_last", "") != key:
+            ev_charger.start()
+            db_reader.set_setting("nt_charging_charger_last", key)
+            db_reader.set_setting("nt_charging_last_action", f"{now_local.strftime('%d.%m. %H:%M')} → ▶ charger")
+            db_reader.log_command("nt_charging charger start", "ok")
+            return "charger: start"
+        return "charger: in window"
+    if ev_charger.charging(state):
+        ev_charger.stop()
+        db_reader.set_setting("nt_charging_charger_last", "stop")
+        db_reader.set_setting("nt_charging_last_action", f"{now_local.strftime('%d.%m. %H:%M')} → ■ charger")
+        db_reader.log_command("nt_charging charger stop", "ok")
+        return "charger: stop"
+    return "charger: outside window"
+
+
 def tick(now_local: datetime | None = None) -> str:
     """One pass. Returns what it did (for the log and tests)."""
     tz = db_reader._local_tz()
     now_local = now_local or datetime.now(tz)
     last = db_reader.get_setting("nt_charging_last", "")
+    if enabled() and _via_charger():
+        # The charger runs it now: the car's own schedule must not block it, so switch that off once.
+        if last and last != "off":
+            ok, _msg = _send(False, None, None)
+            if ok:
+                db_reader.set_setting("nt_charging_last", "off")
+        return tick_charger(now_local)
     if not enabled():
         if last and last != "off":
             ok, msg = _send(False, None, None)

@@ -40,8 +40,9 @@ def pytest_sessionstart(session):
         import trip_weather  # fork: wind and weather per trip
         import home_meter    # fork: home electricity meter
         import nt_charging   # fork: charge only in the low tariff
+        import ev_charger    # fork: the home charger (Tuya)
         for sweeper in (ec_enrich, efftemp_trend, elevation_enrich, place_lookup, trip_weather,
-                        home_meter, nt_charging):
+                        home_meter, nt_charging, ev_charger):
             sweeper._bg_started = True
 
 # Whatever databases were sitting in the repository when the suite started, and when they were last
