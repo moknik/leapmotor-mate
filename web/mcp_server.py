@@ -163,7 +163,17 @@ def tool_list_trips(args, env):
     since, until = _date_arg(args, "from_date"), _date_arg(args, "to_date")
     rows = db._localized_trips(db.get_trips(limit=_limit(args), since=since,
                                             until=(until + "T23:59:59") if until else None))
-    return {"trips": [_clean(t, _TRIP_KEYS) for t in rows]}
+    out = [_clean(t, _TRIP_KEYS) for t in rows]
+    try:                                   # fork: wind and weather per trip (web/trip_weather.py)
+        import trip_weather
+        weather = trip_weather.for_trips([t["id"] for t in out])
+        for t in out:
+            w = trip_weather.for_mcp(weather.get(t["id"]))
+            if w:
+                t["weather"] = w
+    except Exception:  # noqa: BLE001 — weather is extra, never breaks the trip list
+        pass
+    return {"trips": out}
 
 
 def tool_list_charges(args, env):
@@ -643,8 +653,10 @@ def tool_send_command(args, env):
 TOOLS = {
     "vehicle_status": (tool_vehicle_status, "The car's latest state as Mate last read it: battery, "
                        "range, location, lock, charging, climate, tyres, odometer.", {}, True),
-    "list_trips": (tool_list_trips, "Recorded trips, newest first, with distance, energy, kWh/100 km "
-                   "and cost.", {"from_date": "YYYY-MM-DD", "to_date": "YYYY-MM-DD", "limit": "1-500"}, True),
+    "list_trips": (tool_list_trips, "Recorded trips, newest first, with distance, energy, kWh/100 km, "
+                   "cost and, where known, the weather: wind km/h, gusts, wind_from (compass), "
+                   "headwind_kmh (+ headwind / − tailwind along the route), precipitation mm/h, cloud %, "
+                   "humidity %, weather group.", {"from_date": "YYYY-MM-DD", "to_date": "YYYY-MM-DD", "limit": "1-500"}, True),
     "list_charges": (tool_list_charges, "Recorded charging sessions, newest first, with energy, SoC, "
                      "type and cost.", {"from_date": "YYYY-MM-DD", "to_date": "YYYY-MM-DD", "limit": "1-500"}, True),
     "monthly_summary": (tool_monthly_summary, "Per-month totals: trips, km, consumption, regen.", {}, True),

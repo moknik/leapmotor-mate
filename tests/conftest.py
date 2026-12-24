@@ -37,7 +37,8 @@ def pytest_sessionstart(session):
         import efftemp_trend
         import elevation_enrich
         import place_lookup
-        for sweeper in (ec_enrich, efftemp_trend, elevation_enrich, place_lookup):
+        import trip_weather  # fork: wind and weather per trip
+        for sweeper in (ec_enrich, efftemp_trend, elevation_enrich, place_lookup, trip_weather):
             sweeper._bg_started = True
 
 # Whatever databases were sitting in the repository when the suite started, and when they were last
