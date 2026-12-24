@@ -47,6 +47,7 @@ import elevation_enrich
 import trip_weather
 import home_meter
 import nt_charging
+import tariff_prices
 import place_lookup
 
 _IS_DEMO = demo.is_demo()
@@ -3818,17 +3819,20 @@ def _meter_view(view: str, day: str):
     if view == "day":
         for s in b["slots"]:
             bars.append({"label": s["t"].strftime("%H:%M"), "total": s["kwh"] * 4, "car": s["car"] * 4,
-                         "nt": s["nt"], "tick": s["t"].minute == 0 and s["t"].hour % 3 == 0})
+                         "nt": s["nt"], "tick": s["t"].minute == 0 and s["t"].hour % 3 == 0,
+                         "when": s["t"].strftime("%d.%m.%Y %H:%M") + "–" + (s["t"] + timedelta(minutes=15)).strftime("%H:%M"),
+                         "kwh": s["kwh"], "car_kwh": s["car"]})
         unit = "kW"
     else:
         per = {}
         for s in b["slots"]:
             k = s["t"].day
-            p = per.setdefault(k, {"label": str(k), "total": 0.0, "car": 0.0, "nt_kwh": 0.0, "tick": True})
+            p = per.setdefault(k, {"label": str(k), "total": 0.0, "car": 0.0, "nt_kwh": 0.0, "tick": True,
+                                   "when": s["t"].strftime("%d.%m.%Y")})
             p["total"] += s["kwh"]
             p["car"] += s["car"]
             p["nt_kwh"] += s["kwh"] if s["nt"] else 0.0
-        bars = [dict(v, nt=False) for _, v in sorted(per.items())]
+        bars = [dict(v, nt=False, kwh=v["total"], car_kwh=v["car"]) for _, v in sorted(per.items())]
         unit = "kWh"
     top = max([x["total"] for x in bars] + [0.5])
     stored = home_meter.hdo_days()
@@ -3840,9 +3844,19 @@ def _meter_view(view: str, day: str):
                      "spans": [(home_meter._minutes(a) / 14.4, (home_meter._minutes(b2) - home_meter._minutes(a)) / 14.4)
                                for a, b2 in ivs],
                      "nt_hours": sum(home_meter._minutes(b2) - home_meter._minutes(a) for a, b2 in ivs) / 60})
+    totals = dict(b["totals"], **tariff_prices.costs(b["totals"]))
+    fixed = tariff_prices.fixed_month()
+    if view == "month":
+        totals["fixed"] = fixed
+        totals["cost_total"] = (totals["cost"] + fixed) if (totals["cost"] is not None and fixed is not None) else None
+    months = []
+    for r in home_meter.monthly(tz):
+        r = dict(r, **tariff_prices.costs(r))
+        r["cost_total"] = (r["cost"] + fixed) if (r["cost"] is not None and fixed is not None) else None
+        months.append(r)
     return {"view": view, "day": d, "start": start, "prev": prev_d, "next": next_d,
-            "bars": bars, "top": top, "unit": unit, "totals": b["totals"], "week": week,
-            "months": home_meter.monthly(tz)}
+            "bars": bars, "top": top, "unit": unit, "totals": totals, "week": week,
+            "months": months, "fixed": fixed}
 
 
 @app.get("/meter", response_class=HTMLResponse)
@@ -3858,7 +3872,41 @@ async def meter_page(request: Request, view: str = "day", d: str = ""):
         cez_has_password=bool(db_reader.get_setting("cez_password", "")),
         cez_ean=db_reader.get_setting("cez_ean", ""),
         nt_enabled=nt_charging.enabled(),
+        tp_enabled=tariff_prices.enabled(), tp_prices=tariff_prices.prices(), tp_fixed=tariff_prices.fixed_month(),
+        battery_price=tariff_prices.battery_price(),
         nt_last=db_reader.get_setting("nt_charging_last_action", "")))
+
+
+@app.post("/api/meter/prices", response_class=HTMLResponse)
+async def meter_prices(request: Request):
+    form = await request.form()
+    t = i18n.get_t(db_reader.get_language())
+
+    def _num(key):
+        try:
+            v = float(str(form.get(key) or "").replace(",", ".").strip())
+            return v if v >= 0 else None
+        except ValueError:
+            return None
+    nt, vt = _num("tariff_price_nt"), _num("tariff_price_vt")
+    on = form.get("tariff_prices_enabled") in ("1", "on", "true")
+    if on and (nt is None or vt is None):
+        return HTMLResponse(f"<span class='text-red-400 text-xs'>⚠️ {t('meter_prices_need')}</span>")
+    fixed = _num("tariff_fixed_month")
+    db_reader.set_setting("tariff_fixed_month", "" if fixed is None else str(fixed))
+    if nt is not None:
+        db_reader.set_setting("tariff_price_nt", str(nt))
+    if vt is not None:
+        db_reader.set_setting("tariff_price_vt", str(vt))
+    db_reader.set_setting("tariff_prices_enabled", "1" if on else "0")
+    if not on:
+        return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('meter_saved')}</span>")
+    if on and not home_meter.hdo_days():
+        return HTMLResponse(f"<span class='text-red-400 text-xs'>⚠️ {t('meter_nt_need_hdo')}</span>")
+    db_reader.set_setting("tariff_prices_applied", "")          # a save always reprices
+    res = await run_in_threadpool(tariff_prices.apply)
+    return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ "
+                        f"{t('meter_prices_applied').replace('{n}', str(res.get('repriced', 0)))}</span>")
 
 
 @app.post("/api/meter/nt-charging", response_class=HTMLResponse)

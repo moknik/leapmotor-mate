@@ -1835,7 +1835,21 @@
     "meter_wd_3": "Thu",
     "meter_wd_4": "Fri",
     "meter_wd_5": "Sat",
-    "meter_wd_6": "Sun"
+    "meter_wd_6": "Sun",
+    "meter_prices_title": "Electricity price by tariff",
+    "meter_prices_hint": "Type the price per kWh of each tariff, everything included. Home charges are then priced quarter hour by quarter hour by the ČEZ switching times (Mate's time-of-use pricing for Home, split by the charging power), and the trips by the battery's average price.",
+    "meter_prices_switch": "Price home charging by the tariff",
+    "meter_prices_need": "Enter both prices first.",
+    "meter_prices_applied": "Applied, {n} home charges priced again.",
+    "meter_battery_price": "Average price of the energy in the battery",
+    "meter_battery_price_help": "Mate's weighted average of what the energy now in the pack cost: each priced charge mixes its own price per kWh into what was already there, by SoC. Every trip is costed at this price.",
+    "meter_pick_hint": "Tap a bar to see its time and consumption.",
+    "meter_mean_power": "mean power",
+    "meter_cost": "Cost",
+    "meter_cost_car": "of which the car",
+    "meter_cost_rest": "of which the house",
+    "meter_cost_total": "Total with fixed fees",
+    "meter_fixed_month": "Fixed fees / month"
   },
   "months": {
     "full": [

@@ -1835,7 +1835,21 @@
     "meter_wd_3": "Qui",
     "meter_wd_4": "Sex",
     "meter_wd_5": "Sáb",
-    "meter_wd_6": "Dom"
+    "meter_wd_6": "Dom",
+    "meter_prices_title": "Preço da eletricidade por tarifa",
+    "meter_prices_hint": "Introduza o preço por kWh de cada tarifa, tudo incluído. Os carregamentos em casa passam a ser calculados por quarto de hora segundo os horários ČEZ e as viagens pelo preço médio da bateria.",
+    "meter_prices_switch": "Calcular a carga em casa pela tarifa",
+    "meter_prices_need": "Introduza primeiro os dois preços.",
+    "meter_prices_applied": "Aplicado, {n} carregamentos em casa recalculados.",
+    "meter_battery_price": "Preço médio da energia na bateria",
+    "meter_battery_price_help": "Média ponderada do Mate do custo da energia na bateria: cada carga com preço mistura o seu preço com o que já lá estava, pelo SoC. Cada viagem é calculada a este preço.",
+    "meter_pick_hint": "Toque numa barra para ver a hora e o consumo.",
+    "meter_mean_power": "potência média",
+    "meter_cost": "Custo",
+    "meter_cost_car": "dos quais o carro",
+    "meter_cost_rest": "dos quais a casa",
+    "meter_cost_total": "Total com custos fixos",
+    "meter_fixed_month": "Custos fixos / mês"
   },
   "months": {
     "full": [

@@ -1835,7 +1835,21 @@
     "meter_wd_3": "Do",
     "meter_wd_4": "Vr",
     "meter_wd_5": "Za",
-    "meter_wd_6": "Zo"
+    "meter_wd_6": "Zo",
+    "meter_prices_title": "Stroomprijs per tarief",
+    "meter_prices_hint": "Vul de prijs per kWh van elk tarief in, alles inbegrepen. Thuisladen wordt dan per kwartier geprijsd volgens de ČEZ-schakeltijden, ritten tegen de gemiddelde prijs in de batterij.",
+    "meter_prices_switch": "Thuisladen prijzen per tarief",
+    "meter_prices_need": "Vul eerst beide prijzen in.",
+    "meter_prices_applied": "Toegepast, {n} thuislaadbeurten opnieuw geprijsd.",
+    "meter_battery_price": "Gemiddelde prijs van de energie in de batterij",
+    "meter_battery_price_help": "Mates gewogen gemiddelde van wat de energie in de accu kostte: elke geprijsde laadbeurt mengt zijn prijs naar SoC met wat er al in zat. Elke rit wordt tegen deze prijs berekend.",
+    "meter_pick_hint": "Tik op een staaf voor tijd en verbruik.",
+    "meter_mean_power": "gemiddeld vermogen",
+    "meter_cost": "Kosten",
+    "meter_cost_car": "waarvan de auto",
+    "meter_cost_rest": "waarvan het huis",
+    "meter_cost_total": "Totaal met vaste kosten",
+    "meter_fixed_month": "Vaste kosten / maand"
   },
   "months": {
     "full": [

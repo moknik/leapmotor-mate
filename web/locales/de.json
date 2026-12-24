@@ -1835,7 +1835,21 @@
     "meter_wd_3": "Do",
     "meter_wd_4": "Fr",
     "meter_wd_5": "Sa",
-    "meter_wd_6": "So"
+    "meter_wd_6": "So",
+    "meter_prices_title": "Strompreis nach Tarif",
+    "meter_prices_hint": "Geben Sie den kWh-Preis jedes Tarifs inklusive allem ein. Heimladungen werden dann viertelstundengenau nach den ČEZ-Schaltzeiten bepreist, Fahrten zum Durchschnittspreis der Batterie.",
+    "meter_prices_switch": "Heimladen nach Tarif bepreisen",
+    "meter_prices_need": "Zuerst beide Preise eingeben.",
+    "meter_prices_applied": "Übernommen, {n} Heimladungen neu bepreist.",
+    "meter_battery_price": "Durchschnittspreis der Energie in der Batterie",
+    "meter_battery_price_help": "Mates gewichteter Durchschnitt dessen, was die Energie im Akku gekostet hat: jede bepreiste Ladung mischt ihren kWh-Preis nach SoC in den vorhandenen. Jede Fahrt wird zu diesem Preis gerechnet.",
+    "meter_pick_hint": "Tippen Sie auf einen Balken für Zeit und Verbrauch.",
+    "meter_mean_power": "mittlere Leistung",
+    "meter_cost": "Kosten",
+    "meter_cost_car": "davon das Auto",
+    "meter_cost_rest": "davon das Haus",
+    "meter_cost_total": "Gesamt mit Grundgebühren",
+    "meter_fixed_month": "Grundgebühren / Monat"
   },
   "months": {
     "full": [

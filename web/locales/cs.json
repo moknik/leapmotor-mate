@@ -1835,7 +1835,21 @@
     "meter_wd_3": "Čt",
     "meter_wd_4": "Pá",
     "meter_wd_5": "So",
-    "meter_wd_6": "Ne"
+    "meter_wd_6": "Ne",
+    "meter_prices_title": "Cena elektřiny podle sazby",
+    "meter_prices_hint": "Zadejte cenu za kWh v každé sazbě včetně všech poplatků. Nabíjení doma se pak ocení po čtvrthodinách podle časů spínání ČEZ (časová pásma Mate pro typ Doma, rozpočet podle nabíjecího výkonu). Jízdy se ocení průměrnou cenou energie v baterii.",
+    "meter_prices_switch": "Oceňovat nabíjení doma podle sazby",
+    "meter_prices_need": "Nejdřív zadejte obě ceny.",
+    "meter_prices_applied": "Použito, přepočteno {n} nabíjení doma.",
+    "meter_battery_price": "Průměrná cena energie v baterii",
+    "meter_battery_price_help": "Vážený průměr toho, kolik stála energie, která je teď v baterii. Každé oceněné nabíjení přimíchá svou cenu za kWh k té, co už v baterii byla, poměrem podle stavu nabití. Podle této ceny Mate počítá každou jízdu.",
+    "meter_pick_hint": "Klepnutím na sloupec zobrazíte jeho čas a spotřebu.",
+    "meter_mean_power": "průměrný příkon",
+    "meter_cost": "Cena elektřiny",
+    "meter_cost_car": "z toho auto",
+    "meter_cost_rest": "z toho domácnost",
+    "meter_cost_total": "Celkem s pevnými platbami",
+    "meter_fixed_month": "Pevné platby / měsíc"
   },
   "months": {
     "full": [

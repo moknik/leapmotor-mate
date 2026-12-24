@@ -176,6 +176,34 @@ def tool_list_trips(args, env):
     return {"trips": out}
 
 
+def tool_home_meter(args, env):
+    """Fork: the home electricity meter (ČEZ Distribuce) — sync status, months with the car's
+    estimated share, the next days' low-tariff times, the battery's blended price and the
+    automations' state. Read-only."""
+    import home_meter
+    import nt_charging
+    import tariff_prices
+    db = env["db_reader"]
+    tz = db._local_tz()
+    st = home_meter.last_result()
+    out = {"enabled": home_meter.enabled(),
+           "last_sync": st.get("at"), "last_ok": st.get("ok_at"), "last_error": st.get("error"),
+           "months": [{k: (round(v, 1) if isinstance(v, float) else v) for k, v in m.items()}
+                      for m in home_meter.monthly(tz)][-13:]}
+    from datetime import datetime, timedelta
+    stored = home_meter.hdo_days()
+    today = datetime.now(tz).date()
+    out["low_tariff"] = [{"day": (today + timedelta(days=i)).isoformat(),
+                          "intervals": ["-".join(x) for x in home_meter.nt_schedule_for(today + timedelta(days=i), stored)[0]]}
+                         for i in range(3)]
+    nt, vt = tariff_prices.prices()
+    out["prices"] = {"by_tariff": tariff_prices.enabled(), "low": nt, "high": vt}
+    out["battery_price_per_kwh"] = tariff_prices.battery_price()
+    out["charge_only_in_low_tariff"] = {"enabled": nt_charging.enabled(),
+                                        "last_change": db.get_setting("nt_charging_last_action", "")}
+    return out
+
+
 def tool_list_charges(args, env):
     db = env["db_reader"]
     since, until = _date_arg(args, "from_date"), _date_arg(args, "to_date")
@@ -659,6 +687,10 @@ TOOLS = {
                    "humidity %, weather group.", {"from_date": "YYYY-MM-DD", "to_date": "YYYY-MM-DD", "limit": "1-500"}, True),
     "list_charges": (tool_list_charges, "Recorded charging sessions, newest first, with energy, SoC, "
                      "type and cost.", {"from_date": "YYYY-MM-DD", "to_date": "YYYY-MM-DD", "limit": "1-500"}, True),
+    "home_meter": (tool_home_meter, "Home electricity meter from ČEZ Distribuce: sync status, per-month "
+                   "kWh (low/high tariff) with the car's estimated share, the low-tariff times of the "
+                   "next days, the tariff prices, the battery's blended price per kWh and whether "
+                   "charging only in the low tariff is on.", {}, True),
     "monthly_summary": (tool_monthly_summary, "Per-month totals: trips, km, consumption, regen.", {}, True),
     "battery_health": (tool_battery_health, "Estimated usable capacity / state of health from charges.", {}, True),
     "petrol_comparison": (tool_petrol_comparison, "What the same driving would have cost in a petrol "

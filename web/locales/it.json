@@ -1835,7 +1835,21 @@
     "meter_wd_3": "Gio",
     "meter_wd_4": "Ven",
     "meter_wd_5": "Sab",
-    "meter_wd_6": "Dom"
+    "meter_wd_6": "Dom",
+    "meter_prices_title": "Prezzo dell'elettricità per fascia",
+    "meter_prices_hint": "Inserisci il prezzo per kWh di ogni fascia, tutto compreso. Le ricariche a casa vengono prezzate per quarti d'ora secondo gli orari ČEZ e i viaggi al prezzo medio della batteria.",
+    "meter_prices_switch": "Prezza la ricarica a casa per fascia",
+    "meter_prices_need": "Inserisci prima entrambi i prezzi.",
+    "meter_prices_applied": "Applicato, {n} ricariche a casa ricalcolate.",
+    "meter_battery_price": "Prezzo medio dell'energia in batteria",
+    "meter_battery_price_help": "Media ponderata di Mate del costo dell'energia ora nella batteria: ogni ricarica prezzata mescola il proprio prezzo a quello già presente, in base al SoC. Ogni viaggio è calcolato a questo prezzo.",
+    "meter_pick_hint": "Tocca una barra per vederne ora e consumo.",
+    "meter_mean_power": "potenza media",
+    "meter_cost": "Costo",
+    "meter_cost_car": "di cui l'auto",
+    "meter_cost_rest": "di cui la casa",
+    "meter_cost_total": "Totale con quote fisse",
+    "meter_fixed_month": "Quote fisse / mese"
   },
   "months": {
     "full": [

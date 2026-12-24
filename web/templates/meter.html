@@ -43,11 +43,38 @@
         </rect>
         {% if hc > 0 %}<rect x="{{ x + 0.5 }}" y="{{ 220 - hc }}" width="{{ [bw - 1, 0.5]|max }}" height="{{ hc }}" fill="#22c55e">
           <title>{{ b.label }} · {{ t('meter_car') }} {{ b.car|dec(2) }} {{ m.unit }}</title></rect>{% endif %}
+        <rect class="meter-hit" x="{{ x }}" y="20" width="{{ bw }}" height="200" fill="transparent" style="cursor:pointer"
+              data-when="{{ b.when }}" data-kwh="{{ b.kwh|dec(2) }}" data-kw="{{ (b.kwh * 4)|dec(2) }}"
+              data-car="{{ b.car_kwh|dec(2) }}" data-rest="{{ (b.kwh - b.car_kwh)|dec(2) }}"
+              data-tariff="{% if m.view == 'day' %}{{ t('meter_nt') if b.nt else t('meter_vt') }}{% else %}{{ t('meter_nt') }} {{ b.nt_kwh|dec(1) }} kWh{% endif %}"></rect>
         {% if b.tick and (m.view == 'day' or loop.index0 % 2 == 0) %}
         <text x="{{ x + bw / 2 }}" y="236" fill="#94a3b8" font-size="11" text-anchor="middle">{{ b.label }}</text>
         {% endif %}
       {% endfor %}
+      <rect id="meter-sel" x="0" y="20" width="0" height="200" fill="none" stroke="#f8fafc" stroke-width="1.5" pointer-events="none"/>
     </svg>
+    <div id="meter-pick" class="mt-2 min-h-[1.5rem] text-sm text-slate-300">{{ t('meter_pick_hint') }}</div>
+    <script>
+    (function () {
+      const pick = document.getElementById('meter-pick'), sel = document.getElementById('meter-sel');
+      const L = {kwh: {{ t('meter_total')|tojson }}, car: {{ t('meter_car_estimate')|tojson }},
+                 rest: {{ t('meter_rest')|tojson }}, power: {{ t('meter_mean_power')|tojson }}};
+      document.querySelectorAll('.meter-hit').forEach(function (r) {
+        r.addEventListener('click', function () {
+          const d = r.dataset;
+          sel.setAttribute('x', r.getAttribute('x')); sel.setAttribute('width', r.getAttribute('width'));
+          pick.textContent = '';
+          const add = (txt, cls) => { const s = document.createElement('span'); s.className = cls || ''; s.textContent = txt; pick.appendChild(s); };
+          add(d.when, 'text-white font-medium mr-3');
+          add(L.kwh + ' ' + d.kwh + ' kWh', 'mr-3');
+          {% if m.view == 'day' %}add(L.power + ' ' + d.kw + ' kW', 'mr-3');{% endif %}
+          add(L.car + ' ' + d.car + ' kWh', 'text-emerald-300 mr-3');
+          add(L.rest + ' ' + d.rest + ' kWh', 'mr-3');
+          add(d.tariff, 'text-sky-300');
+        });
+      });
+    })();
+    </script>
     <div class="flex flex-wrap gap-4 text-xs text-slate-400 mt-2">
       <span><span style="color:#22c55e">■</span> {{ t('meter_car_estimate') }}</span>
       <span><span style="color:#64748b">■</span> {{ t('meter_rest') }}</span>
@@ -60,6 +87,16 @@
       <div><div class="text-slate-400">{{ t('meter_nt') }} / {{ t('meter_vt') }}</div><div class="text-white font-medium">{{ tt.nt|dec(1) }} / {{ tt.vt|dec(1) }} kWh</div></div>
       <div><div class="text-slate-400">{{ t('meter_car_in_nt') }}</div><div class="text-white font-medium">{% if tt.car > 0.05 %}{{ (tt.car_nt / tt.car * 100)|dec(0) }} %{% else %}—{% endif %}</div></div>
     </div>
+    {% if tt.cost is not none %}
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-sm">
+      <div><div class="text-slate-400">{{ t('meter_cost') }}</div><div class="text-white font-medium">{{ tt.cost|money }}</div></div>
+      <div><div class="text-slate-400">{{ t('meter_cost_car') }}</div><div class="text-emerald-300 font-medium">{{ tt.car_cost|money }}</div></div>
+      <div><div class="text-slate-400">{{ t('meter_cost_rest') }}</div><div class="text-white font-medium">{{ tt.rest_cost|money }}</div></div>
+      {% if m.view == 'month' and tt.cost_total is not none %}
+      <div><div class="text-slate-400">{{ t('meter_cost_total') }}</div><div class="text-amber-300 font-medium">{{ tt.cost_total|money }}</div></div>
+      {% endif %}
+    </div>
+    {% endif %}
     {% if not tt.exact_hdo %}<p class="text-xs text-slate-500 mt-2">{{ t('meter_hdo_borrowed') }}</p>{% endif %}
     {% else %}
     <p class="text-sm text-slate-400">{{ t('meter_no_data') }}</p>
@@ -95,6 +132,38 @@
     {% endif %}
   </div>
 
+  <!-- Electricity price by tariff -->
+  <div class="card p-4">
+    <h2 class="text-white font-medium mb-1">💰 {{ t('meter_prices_title') }}</h2>
+    <p class="text-xs text-slate-400 mb-3">{{ t('meter_prices_hint') }}</p>
+    <form hx-post="api/meter/prices" hx-target="#prices-feedback" hx-swap="innerHTML" class="space-y-3 text-sm">
+      <label class="flex items-center gap-2">
+        <input type="checkbox" name="tariff_prices_enabled" value="1" class="accent-brand" {% if tp_enabled %}checked{% endif %}>
+        <span class="text-white">{{ t('meter_prices_switch') }}</span>
+      </label>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <label class="block"><span class="text-slate-400 text-xs">{{ t('meter_nt') }} / kWh</span>
+          <input type="text" inputmode="decimal" name="tariff_price_nt" value="{{ tp_prices[0] if tp_prices[0] is not none else '' }}"
+                 class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-white"></label>
+        <label class="block"><span class="text-slate-400 text-xs">{{ t('meter_vt') }} / kWh</span>
+          <input type="text" inputmode="decimal" name="tariff_price_vt" value="{{ tp_prices[1] if tp_prices[1] is not none else '' }}"
+                 class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-white"></label>
+        <label class="block"><span class="text-slate-400 text-xs">{{ t('meter_fixed_month') }}</span>
+          <input type="text" inputmode="decimal" name="tariff_fixed_month" value="{{ tp_fixed if tp_fixed is not none else '' }}"
+                 class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-white"></label>
+        <div class="flex items-end gap-3">
+          <button type="submit" class="rounded-lg bg-brand text-white px-3 py-1.5 text-sm">{{ t('save') }}</button>
+          <span id="prices-feedback"></span>
+        </div>
+      </div>
+    </form>
+    <div class="text-sm mt-3">
+      <span class="text-slate-400">{{ t('meter_battery_price') }}:</span>
+      <span class="text-white font-medium">{% if battery_price is not none %}{{ battery_price|money }} / kWh{% else %}—{% endif %}</span>
+      <span class="text-slate-600 cursor-help" tabindex="0" data-tip="{{ t('meter_battery_price_help') }}">ⓘ</span>
+    </div>
+  </div>
+
   <!-- Charge only in the low tariff -->
   <div class="card p-4">
     <h2 class="text-white font-medium mb-1">🔌 {{ t('meter_nt_title') }}</h2>
@@ -115,7 +184,7 @@
     <h2 class="text-white font-medium mb-3">{{ t('meter_months') }}</h2>
     <table class="w-full text-sm">
       <thead class="text-slate-400 text-left">
-        <tr><th class="py-1">{{ t('meter_month') }}</th><th class="text-right">{{ t('meter_total') }}</th><th class="text-right">{{ t('meter_nt') }}</th><th class="text-right">{{ t('meter_vt') }}</th><th class="text-right">{{ t('meter_car_estimate') }}</th><th class="text-right">{{ t('meter_rest') }}</th></tr>
+        <tr><th class="py-1">{{ t('meter_month') }}</th><th class="text-right">{{ t('meter_total') }}</th><th class="text-right">{{ t('meter_nt') }}</th><th class="text-right">{{ t('meter_vt') }}</th><th class="text-right">{{ t('meter_car_estimate') }}</th><th class="text-right">{{ t('meter_rest') }}</th><th class="text-right">{{ t('meter_cost') }}</th><th class="text-right">{{ t('meter_cost_total') }}</th></tr>
       </thead>
       <tbody>
         {% for r in m.months|reverse %}
@@ -126,6 +195,8 @@
           <td class="text-right">{{ r.vt|dec(0) }}</td>
           <td class="text-right text-emerald-300">{% if r.car > 0.05 %}{{ r.car|dec(0) }} ({{ (r.car / r.kwh * 100)|dec(0) }} %){% else %}—{% endif %}</td>
           <td class="text-right">{{ r.rest|dec(0) }}</td>
+          <td class="text-right">{% if r.cost is not none %}{{ r.cost|money }}{% else %}—{% endif %}</td>
+          <td class="text-right text-amber-300">{% if r.cost_total is not none %}{{ r.cost_total|money }}{% else %}—{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>

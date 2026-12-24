@@ -512,6 +512,12 @@ def sync_now() -> dict:
             if ean:
                 c.dip_login()
                 result["hdo"] = store_hdo(parse_signals(c.dip_signals(ean)))
+                try:                       # prices by tariff follow the switching times
+                    import tariff_prices
+                    if tariff_prices.enabled():
+                        result["prices"] = tariff_prices.apply()
+                except Exception as e:  # noqa: BLE001
+                    log.warning("home_meter: tariff prices not applied: %s", e)
         except LoginError as e:
             result["error"] = f"login: {e}"
         except Exception as e:  # noqa: BLE001 — network/format: shown on the page, retried later

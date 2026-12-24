@@ -1835,7 +1835,21 @@
     "meter_wd_3": "Jeu",
     "meter_wd_4": "Ven",
     "meter_wd_5": "Sam",
-    "meter_wd_6": "Dim"
+    "meter_wd_6": "Dim",
+    "meter_prices_title": "Prix de l'électricité selon le tarif",
+    "meter_prices_hint": "Saisissez le prix par kWh de chaque tarif, tout compris. Les recharges à domicile sont alors facturées quart d'heure par quart d'heure selon les horaires ČEZ, et les trajets au prix moyen de la batterie.",
+    "meter_prices_switch": "Facturer la recharge à domicile selon le tarif",
+    "meter_prices_need": "Saisissez d'abord les deux prix.",
+    "meter_prices_applied": "Appliqué, {n} recharges à domicile recalculées.",
+    "meter_battery_price": "Prix moyen de l'énergie dans la batterie",
+    "meter_battery_price_help": "Moyenne pondérée de Mate du coût de l'énergie dans la batterie : chaque recharge facturée mélange son prix à celui déjà présent, selon le SoC. Chaque trajet est calculé à ce prix.",
+    "meter_pick_hint": "Touchez une barre pour voir l'heure et la consommation.",
+    "meter_mean_power": "puissance moyenne",
+    "meter_cost": "Coût",
+    "meter_cost_car": "dont la voiture",
+    "meter_cost_rest": "dont la maison",
+    "meter_cost_total": "Total avec frais fixes",
+    "meter_fixed_month": "Frais fixes / mois"
   },
   "months": {
     "full": [

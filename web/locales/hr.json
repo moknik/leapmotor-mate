@@ -1835,7 +1835,21 @@
     "meter_wd_3": "Čet",
     "meter_wd_4": "Pet",
     "meter_wd_5": "Sub",
-    "meter_wd_6": "Ned"
+    "meter_wd_6": "Ned",
+    "meter_prices_title": "Cijena struje po tarifi",
+    "meter_prices_hint": "Unesite cijenu po kWh za svaku tarifu, sve uključeno. Punjenja kod kuće se tada cijene po četvrtima sata prema ČEZ vremenima, a vožnje prosječnom cijenom energije u bateriji.",
+    "meter_prices_switch": "Cijeni punjenje kod kuće po tarifi",
+    "meter_prices_need": "Najprije unesite obje cijene.",
+    "meter_prices_applied": "Primijenjeno, ponovno izračunato {n} punjenja kod kuće.",
+    "meter_battery_price": "Prosječna cijena energije u bateriji",
+    "meter_battery_price_help": "Mateov ponderirani prosjek cijene energije u bateriji: svako punjenje s cijenom miješa svoju cijenu s onom koja je već bila, prema SoC-u. Svaka vožnja računa se po toj cijeni.",
+    "meter_pick_hint": "Dodirnite stupac za vrijeme i potrošnju.",
+    "meter_mean_power": "prosječna snaga",
+    "meter_cost": "Trošak",
+    "meter_cost_car": "od toga auto",
+    "meter_cost_rest": "od toga kuća",
+    "meter_cost_total": "Ukupno s fiksnim naknadama",
+    "meter_fixed_month": "Fiksne naknade / mj."
   },
   "months": {
     "full": [

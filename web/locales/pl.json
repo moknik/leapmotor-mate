@@ -1835,7 +1835,21 @@
     "meter_wd_3": "Cz",
     "meter_wd_4": "Pt",
     "meter_wd_5": "So",
-    "meter_wd_6": "Nd"
+    "meter_wd_6": "Nd",
+    "meter_prices_title": "Cena prądu według taryfy",
+    "meter_prices_hint": "Wpisz cenę za kWh każdej taryfy, ze wszystkim. Ładowania w domu są wtedy wyceniane co kwadrans według czasów ČEZ, a przejazdy średnią ceną energii w baterii.",
+    "meter_prices_switch": "Wyceniaj ładowanie w domu według taryfy",
+    "meter_prices_need": "Najpierw wpisz obie ceny.",
+    "meter_prices_applied": "Zastosowano, przeliczono {n} ładowań w domu.",
+    "meter_battery_price": "Średnia cena energii w baterii",
+    "meter_battery_price_help": "Średnia ważona Mate kosztu energii w baterii: każde wycenione ładowanie miesza swoją cenę z tą, która już była, według SoC. Każdy przejazd liczony jest po tej cenie.",
+    "meter_pick_hint": "Dotknij słupka, aby zobaczyć czas i zużycie.",
+    "meter_mean_power": "średnia moc",
+    "meter_cost": "Koszt",
+    "meter_cost_car": "w tym samochód",
+    "meter_cost_rest": "w tym dom",
+    "meter_cost_total": "Razem z opłatami stałymi",
+    "meter_fixed_month": "Opłaty stałe / mies."
   },
   "months": {
     "full": [

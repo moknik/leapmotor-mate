@@ -136,3 +136,58 @@ def test_tick_sets_the_window_once_and_steps_aside_away_from_home(tmp_path, monk
     assert NT.tick(now) == "away: schedule off"
     assert NT.tick(now) == "away"
     assert sent == [(True, "11:11", "17:39"), (False, None, None)]
+
+
+# ── electricity price by tariff ───────────────────────────────────────────────────────────────
+
+import tariff_prices as TP
+
+
+def test_bands_come_from_the_switching_times_per_weekday():
+    stored = {datetime(2026, 12, 24).date(): [("00:00", "02:00"), ("03:00", "10:10")],    # Thu
+              datetime(2026, 12, 25).date(): [("00:00", "02:00"), ("03:00", "10:10")],    # Fri
+              datetime(2026, 12, 28).date(): [("00:00", "06:30")]}                         # Mon
+    bands = TP.build_bands(stored, 3.49)
+    assert {"start": "00:00", "end": "06:30", "days": [0],
+            "prices": {"HOME": 3.49, "AC": None, "FAST": None, "HPC": None}} in bands
+    assert [b["days"] for b in bands if b["start"] == "03:00"] == [[3, 4]]
+
+
+def test_applying_prices_home_by_tariff_and_keeps_other_bands(tmp_path, monkeypatch):
+    _home(tmp_path, monkeypatch)
+    own = {"start": "22:00", "end": "06:00", "days": [0, 1, 2, 3, 4, 5, 6],
+           "prices": {"HOME": None, "AC": 5.0, "FAST": None, "HPC": None}}
+    import json as _json
+    db_reader.set_setting("tou_bands", _json.dumps([own]))
+    db_reader.set_setting("tariff_price_nt", "3.49")
+    db_reader.set_setting("tariff_price_vt", "4.39")
+    assert TP.apply()["reason"] == "off"
+    db_reader.set_setting("tariff_prices_enabled", "1")
+    repriced = []
+    monkeypatch.setattr(db_reader, "update_charge_type", lambda cid, t: repriced.append((cid, t)))
+    res = TP.apply()
+    assert res["applied"] and res["bands"] == 1 and repriced == [(1, "HOME")]
+    cfg = db_reader.get_cost_config()
+    assert cfg["modes"]["HOME"] == "tou" and cfg["method"] == "split"
+    assert own in cfg["bands"] and any(b["prices"]["HOME"] == 3.49 for b in cfg["bands"])
+    assert db_reader.get_setting("price_home_kwh") == "4.39"
+    assert TP.apply()["repriced"] == 0              # nothing changed: no second repricing
+
+
+def test_the_cost_of_a_day_and_a_month_with_the_fixed_fees(tmp_path, monkeypatch):
+    pytest.importorskip("httpx")
+    from starlette.testclient import TestClient
+    import main
+    _home(tmp_path, monkeypatch)
+    db_reader.set_setting("setup_complete", "1")
+    db_reader.set_setting("tariff_price_nt", "3.49")
+    db_reader.set_setting("tariff_price_vt", "4.00")
+    db_reader.set_setting("tariff_fixed_month", "1031.67")
+    t = {"nt": 2.5, "vt": 1.5, "car": 2.0, "car_nt": 1.0}
+    c = TP.costs(t)
+    assert c["cost"] == pytest.approx(2.5 * 3.49 + 1.5 * 4.0)
+    assert c["car_cost"] == pytest.approx(3.49 + 4.0)
+    month = TestClient(main.app).get("/meter?view=month&d=2026-12-20").text
+    assert "1,046.39" in month          # 14.725 for the energy + 1 031.67 fixed (test install: €, en)
+    day = TestClient(main.app).get("/meter?view=day&d=2026-12-20").text
+    assert "meter-hit" in day and "data-when=\"20.12.2026 19:00–19:15\"" in day
