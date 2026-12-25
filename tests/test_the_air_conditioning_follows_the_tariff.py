@@ -291,3 +291,18 @@ def test_a_colder_day_warms_slower_so_it_starts_earlier():
     assert cold < mild
     assert CP.lead_minutes({"temp": 22}, 19.0, cold) > CP.lead_minutes({"temp": 22}, 19.0, mild)
     assert CP.fit_rate(samples[:2], -5.0) == CP.DEFAULT_RATE            # too few
+
+
+def test_the_page_shows_a_unit_known_only_from_a_test(home):
+    """25/12/2026: a unit with one calibration test and no regression yet made /climate a 500."""
+    pytest.importorskip("httpx")
+    from starlette.testclient import TestClient
+    import main
+    db_reader.set_setting("setup_complete", "1")
+    SB.poll_once()
+    db = M._rw()
+    db.execute("INSERT INTO ac_calibration (pod_id, room, status, delta_kw, off_at) VALUES ('abc', 'Obývák', 'done', 1.5, '2026-12-25T13:21:00Z')")
+    db.commit()
+    db.close()
+    r = TestClient(main.app).get("/climate")
+    assert r.status_code == 200 and "1,50 kW" in r.text or "1.50 kW" in r.text

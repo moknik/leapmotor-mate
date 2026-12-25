@@ -220,9 +220,9 @@
         <th class="py-1">{{ t('acm_unit') }}</th><th class="text-right">{{ t('acm_reg') }}</th><th class="text-right">{{ t('acm_cal') }}</th><th class="text-right">{{ t('acm_used') }}</th></tr></thead>
         <tbody>{% for p in acm.pods %}<tr class="border-t border-slate-800">
           <td class="py-1 text-white">{{ p.room }}</td>
-          <td class="text-right">{% if p.reg_kw is not none %}{{ p.reg_kw|dec(2) }} kW{% else %}—{% endif %}</td>
-          <td class="text-right">{% if p.cal_kw is not none %}{{ p.cal_kw|dec(2) }} kW ({{ p.cal_n }}×{% if p.cal_spread is defined %}, ±{{ (p.cal_spread * 50)|dec(0) }} %{% endif %}){% else %}—{% endif %}</td>
-          <td class="text-right text-orange-300">{% if p.kw is not none %}{{ p.kw|dec(2) }} kW{% else %}—{% endif %}</td>
+          <td class="text-right">{% if p.get('reg_kw') is not none %}{{ p.reg_kw|dec(2) }} kW{% else %}—{% endif %}</td>
+          <td class="text-right">{% if p.get('cal_kw') is not none %}{{ p.cal_kw|dec(2) }} kW ({{ p.cal_n }}×{% if p.get('cal_spread') is not none %}, ±{{ (p.cal_spread * 50)|dec(0) }} %{% endif %}){% else %}—{% endif %}</td>
+          <td class="text-right text-orange-300">{% if p.get('kw') is not none %}{{ p.kw|dec(2) }} kW{% else %}—{% endif %}</td>
         </tr>{% endfor %}</tbody></table>
       {% endif %}
       <form hx-post="api/sensibo/calibration" hx-target="#acm-feedback" hx-trigger="change" class="flex items-center gap-3 text-sm flex-wrap">
