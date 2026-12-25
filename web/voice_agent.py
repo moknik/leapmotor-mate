@@ -411,14 +411,14 @@ def _ask(text, sid, s, *, get_setting, decrypt, tools_list, run_tool, post=None)
     pending, s.pending = s.pending, None
     if pending:
         if said in YES_WORDS or said in NO_WORDS:
-            say = describe(pending["args"], pending["level"], s.lang)
+            tool = pending.get("tool", "send_command")
+            say = (pending["say"] if tool != "send_command" else describe(pending["args"], pending["level"], s.lang))
             if said in NO_WORDS:
                 reply = m["no"]
             elif time.time() > pending["expires"]:
                 reply = m["expired"]
             else:
-                data, _ = run_tool("send_command", {**pending["args"],
-                                                    "confirmation_code": pending["code"]})
+                data, _ = run_tool(tool, {**pending["args"], "confirmation_code": pending["code"]})
                 reply = _outcome(data, say, s.lang)
             s.messages += [{"role": "user", "content": text},
                            {"role": "assistant", "content": [{"type": "text", "text": reply}]}]
@@ -462,7 +462,8 @@ def _ask(text, sid, s, *, get_setting, decrypt, tools_list, run_tool, post=None)
                         "end": True}
             if s.pending:
                 # Mate's own words, not the model's: what is read out is what a yes will send.
-                say = describe(s.pending["args"], s.pending["level"], s.lang)
+                say = (s.pending["say"] if s.pending.get("tool", "send_command") != "send_command"
+                       else describe(s.pending["args"], s.pending["level"], s.lang))
                 return {"reply": m["ask"].format(say=say), "session": sid,
                         "end": False, "awaiting": True}
             return {"reply": _text(content) or m["done"], "session": sid, "end": False,
@@ -472,8 +473,8 @@ def _ask(text, sid, s, *, get_setting, decrypt, tools_list, run_tool, post=None)
             if block.get("type") != "tool_use":
                 continue
             name, args = block.get("name"), dict(block.get("input") or {})
-            if name == "send_command":
-                data, is_error = _propose(s, args, run_tool)
+            if name in ("send_command", "home_control"):
+                data, is_error = _propose(s, args, run_tool, name)
             else:
                 data, is_error = run_tool(name, args)
             results.append({"type": "tool_result", "tool_use_id": block["id"],
@@ -484,16 +485,17 @@ def _ask(text, sid, s, *, get_setting, decrypt, tools_list, run_tool, post=None)
     return {"reply": m["failed"], "session": sid, "end": False}
 
 
-def _propose(s: Session, args: dict, run_tool) -> tuple[dict, bool]:
-    """The model's send_command: never sends. It takes the confirmation code for Mate and gives the
-    model back only that the user will be asked."""
+def _propose(s: Session, args: dict, run_tool, tool: str = "send_command") -> tuple[dict, bool]:
+    """The model's send_command (or home_control, the house's AC and charger): never sends. It takes
+    the confirmation code for Mate and gives the model back only that the user will be asked."""
     args = {k: v for k, v in args.items() if k not in ("confirmation_code", "wait_for_car")}
-    data, is_error = run_tool("send_command", args)
+    data, is_error = run_tool(tool, args)
     if is_error or not isinstance(data, dict) or not data.get("confirmation_code"):
         return data, is_error                    # refused, unknown, already so: the model says why
     level = data.get("level")
-    s.pending = {"args": args, "code": str(data["confirmation_code"]), "level": level,
-                 "say": describe(args, level), "expires": time.time() + int(data.get("expires_in_s") or 120)}
+    say = describe(args, level) if tool == "send_command" else str(data.get("what") or tool)
+    s.pending = {"args": args, "code": str(data["confirmation_code"]), "level": level, "tool": tool,
+                 "say": say, "expires": time.time() + int(data.get("expires_in_s") or 120)}
     out = {"sent": False, "proposed": s.pending["say"],
            "note": "Nothing was sent. Mate itself now reads this command out to the user and takes "
                    "their yes or no; do not ask yourself and do not repeat it. One command at a time: "

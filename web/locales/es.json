@@ -1886,7 +1886,27 @@
     "study_share": "a la batería",
     "study_pack_kw": "a batería",
     "study_segments": "Últimos tramos",
-    "study_empty": "Aún no hay tramos medidos."
+    "study_empty": "Aún no hay tramos medidos.",
+    "ac_title": "Climatización",
+    "ac_hint": "Las unidades conectadas a Sensibo: temperatura y humedad, estado y control. Por unidad, la tarifa alta puede apagar o bajar la calefacción y la baja la devuelve. En el contador su parte se estima por los cuartos de hora en que funcionó.",
+    "ac_estimate": "Climatización (estimación)",
+    "ac_cost": "de ello climatización",
+    "ac_off": "Sensibo aún no está conectado.",
+    "ac_mode_heat": "Calefacción",
+    "ac_mode_cool": "Frío",
+    "ac_mode_fan": "Ventilador",
+    "ac_mode_dry": "Deshumidificar",
+    "ac_mode_auto": "Auto",
+    "ac_is_off": "Apagado",
+    "ac_turn_on": "Encender",
+    "ac_turn_off": "Apagar",
+    "ac_in_vt": "En tarifa alta:",
+    "ac_rule_keep": "dejar",
+    "ac_rule_off": "apagar calefacción",
+    "ac_rule_setback": "bajar",
+    "ac_enable": "Leer y controlar las unidades",
+    "ac_need_key": "Introduce primero la clave API de Sensibo.",
+    "ac_key_help": "La clave se crea en home.sensibo.com → cuenta → API. Se guarda cifrada y solo se envía a Sensibo."
   },
   "months": {
     "full": [

@@ -357,23 +357,58 @@ def breakdown(start_local: datetime, end_local: datetime, tz) -> dict:
     meter = profile(s_utc, e_utc)
     car = car_profile(s_utc, e_utc)
     stored = hdo_days()
-    slots, tot = [], {"kwh": 0.0, "car": 0.0, "nt": 0.0, "car_nt": 0.0, "exact_hdo": True}
+    ac_on = _ac_on_slots(s_utc, e_utc)
+    base = ac_baseline(meter, car, ac_on) if ac_on else None
+    slots, tot = [], {"kwh": 0.0, "car": 0.0, "nt": 0.0, "car_nt": 0.0, "ac": 0.0, "ac_nt": 0.0,
+                      "exact_hdo": True, "has_ac": ac_on is not None}
     for ts in sorted(meter):
         local = ts.astimezone(tz)
         kwh = meter[ts] * 0.25
         c = min(car.get(ts, 0.0), kwh)
+        a = ac_share(kwh - c, ac_on.get(ts, 0) if ac_on else 0, base)
         ivs, exact = nt_schedule_for(local.date(), stored)
         nt = is_nt(local, ivs)
         tot["exact_hdo"] = tot["exact_hdo"] and exact
-        slots.append({"t": local, "kwh": kwh, "car": c, "nt": nt})
+        slots.append({"t": local, "kwh": kwh, "car": c, "ac": a, "nt": nt})
         tot["kwh"] += kwh
         tot["car"] += c
+        tot["ac"] += a
         if nt:
             tot["nt"] += kwh
             tot["car_nt"] += c
+            tot["ac_nt"] += a
     tot["vt"] = tot["kwh"] - tot["nt"]
-    tot["rest"] = tot["kwh"] - tot["car"]
+    tot["rest"] = tot["kwh"] - tot["car"] - tot["ac"]
     return {"slots": slots, "totals": tot}
+
+
+def _ac_on_slots(s_utc, e_utc):
+    """{slot: units running} from Sensibo, or None when Mate has no Sensibo readings for the window."""
+    try:
+        import sensibo
+        first = sensibo.first_sample_at()
+        if not first or first >= e_utc:
+            return None
+        return sensibo.on_slots(max(s_utc, first), e_utc)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def ac_baseline(meter: dict, car: dict, ac_on: dict):
+    """kWh per quarter hour the house uses WITHOUT the air conditioning: the median of the quarter
+    hours (car taken out) in which no unit ran. None with too few of them."""
+    vals = sorted(meter[t] * 0.25 - min(car.get(t, 0.0), meter[t] * 0.25)
+                  for t in meter if t in ac_on and not ac_on[t])
+    if len(vals) < 8:
+        return None
+    return vals[len(vals) // 2]
+
+
+def ac_share(rest_kwh: float, units_on: int, base) -> float:
+    """The AC's estimated kWh of a quarter hour: what the house drew above its usual without it."""
+    if not units_on or base is None:
+        return 0.0
+    return max(0.0, rest_kwh - base)
 
 
 def monthly(tz) -> list[dict]:

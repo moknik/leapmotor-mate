@@ -1886,7 +1886,27 @@
     "study_share": "došlo do baterie",
     "study_pack_kw": "výkon do baterie",
     "study_segments": "Poslední úseky",
-    "study_empty": "Zatím není změřený žádný úsek."
+    "study_empty": "Zatím není změřený žádný úsek.",
+    "ac_title": "Klimatizace",
+    "ac_hint": "Jednotky připojené k Sensibo: teplota a vlhkost v místnosti, stav a ovládání. U každé jednotky můžeš nastavit, že ve vysokém tarifu Mate topení vypne nebo stáhne a v nízkém ho vrátí. Na elektroměru se její podíl odhaduje z čtvrthodin, kdy běžela, jako spotřeba nad obvyklou spotřebu domu bez ní.",
+    "ac_estimate": "Klimatizace (odhad)",
+    "ac_cost": "z toho klimatizace",
+    "ac_off": "Sensibo zatím není připojené.",
+    "ac_mode_heat": "Topení",
+    "ac_mode_cool": "Chlazení",
+    "ac_mode_fan": "Ventilátor",
+    "ac_mode_dry": "Odvlhčení",
+    "ac_mode_auto": "Automaticky",
+    "ac_is_off": "Vypnuto",
+    "ac_turn_on": "Zapnout",
+    "ac_turn_off": "Vypnout",
+    "ac_in_vt": "Ve vysokém tarifu:",
+    "ac_rule_keep": "nechat",
+    "ac_rule_off": "vypnout topení",
+    "ac_rule_setback": "stáhnout o",
+    "ac_enable": "Číst a ovládat jednotky",
+    "ac_need_key": "Nejdřív zadejte API klíč Sensibo.",
+    "ac_key_help": "Klíč vytvoříte na home.sensibo.com → účet → API. Ukládá se zašifrovaný a posílá se jen do Sensibo."
   },
   "months": {
     "full": [

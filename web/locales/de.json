@@ -1886,7 +1886,27 @@
     "study_share": "im Akku",
     "study_pack_kw": "in Akku",
     "study_segments": "Letzte Abschnitte",
-    "study_empty": "Noch kein Abschnitt gemessen."
+    "study_empty": "Noch kein Abschnitt gemessen.",
+    "ac_title": "Klimaanlage",
+    "ac_hint": "Die an Sensibo angeschlossenen Geräte: Raumtemperatur und Feuchte, Zustand und Steuerung. Pro Gerät kann der Hochtarif die Heizung abschalten oder absenken, der Niedertarif stellt sie wieder her. Am Zähler wird ihr Anteil aus den Viertelstunden geschätzt, in denen sie lief.",
+    "ac_estimate": "Klimaanlage (Schätzung)",
+    "ac_cost": "davon Klimaanlage",
+    "ac_off": "Sensibo ist noch nicht verbunden.",
+    "ac_mode_heat": "Heizen",
+    "ac_mode_cool": "Kühlen",
+    "ac_mode_fan": "Lüften",
+    "ac_mode_dry": "Entfeuchten",
+    "ac_mode_auto": "Auto",
+    "ac_is_off": "Aus",
+    "ac_turn_on": "Einschalten",
+    "ac_turn_off": "Ausschalten",
+    "ac_in_vt": "Im Hochtarif:",
+    "ac_rule_keep": "so lassen",
+    "ac_rule_off": "Heizung aus",
+    "ac_rule_setback": "absenken um",
+    "ac_enable": "Geräte lesen und steuern",
+    "ac_need_key": "Zuerst den Sensibo-API-Schlüssel eingeben.",
+    "ac_key_help": "Der Schlüssel entsteht auf home.sensibo.com → Konto → API. Er wird verschlüsselt gespeichert und nur an Sensibo gesendet."
   },
   "months": {
     "full": [

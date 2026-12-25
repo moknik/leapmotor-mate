@@ -1886,7 +1886,27 @@
     "study_share": "u bateriju",
     "study_pack_kw": "u bateriju",
     "study_segments": "Zadnji dijelovi",
-    "study_empty": "Još nema izmjerenih dijelova."
+    "study_empty": "Još nema izmjerenih dijelova.",
+    "ac_title": "Klima",
+    "ac_hint": "Jedinice spojene na Sensibo: temperatura i vlaga, stanje i upravljanje. Po jedinici visoka tarifa može isključiti ili smanjiti grijanje, a niska ga vraća. Na brojilu se njezin udio procjenjuje iz četvrti sata kad je radila.",
+    "ac_estimate": "Klima (procjena)",
+    "ac_cost": "od toga klima",
+    "ac_off": "Sensibo još nije povezan.",
+    "ac_mode_heat": "Grijanje",
+    "ac_mode_cool": "Hlađenje",
+    "ac_mode_fan": "Ventilator",
+    "ac_mode_dry": "Odvlaživanje",
+    "ac_mode_auto": "Automatski",
+    "ac_is_off": "Isključeno",
+    "ac_turn_on": "Uključi",
+    "ac_turn_off": "Isključi",
+    "ac_in_vt": "U visokoj tarifi:",
+    "ac_rule_keep": "ostavi",
+    "ac_rule_off": "isključi grijanje",
+    "ac_rule_setback": "smanji za",
+    "ac_enable": "Čitaj i upravljaj jedinicama",
+    "ac_need_key": "Najprije unesite Sensibo API ključ.",
+    "ac_key_help": "Ključ se izrađuje na home.sensibo.com → račun → API. Sprema se šifriran i šalje samo Sensibu."
   },
   "months": {
     "full": [

@@ -1886,7 +1886,27 @@
     "study_share": "in de accu",
     "study_pack_kw": "in accu",
     "study_segments": "Laatste stukken",
-    "study_empty": "Nog geen stuk gemeten."
+    "study_empty": "Nog geen stuk gemeten.",
+    "ac_title": "Airco",
+    "ac_hint": "De units aan Sensibo: temperatuur en vochtigheid, status en bediening. Per unit kan het hoge tarief de verwarming uitzetten of verlagen, het lage tarief zet ze terug. Op de meter wordt het aandeel geschat uit de kwartieren waarin ze liep.",
+    "ac_estimate": "Airco (schatting)",
+    "ac_cost": "waarvan airco",
+    "ac_off": "Sensibo is nog niet verbonden.",
+    "ac_mode_heat": "Verwarmen",
+    "ac_mode_cool": "Koelen",
+    "ac_mode_fan": "Ventilator",
+    "ac_mode_dry": "Drogen",
+    "ac_mode_auto": "Auto",
+    "ac_is_off": "Uit",
+    "ac_turn_on": "Aanzetten",
+    "ac_turn_off": "Uitzetten",
+    "ac_in_vt": "In het hoge tarief:",
+    "ac_rule_keep": "laten",
+    "ac_rule_off": "verwarming uit",
+    "ac_rule_setback": "verlagen met",
+    "ac_enable": "Units uitlezen en bedienen",
+    "ac_need_key": "Vul eerst de Sensibo-API-sleutel in.",
+    "ac_key_help": "De sleutel maak je op home.sensibo.com → account → API. Hij wordt versleuteld bewaard en alleen naar Sensibo gestuurd."
   },
   "months": {
     "full": [

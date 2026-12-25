@@ -50,10 +50,11 @@ def costs(totals: dict) -> dict:
     """Money for a breakdown's totals at the tariff prices: all, the car, the rest. None without prices."""
     nt, vt = prices()
     if nt is None or vt is None:
-        return {"cost": None, "car_cost": None, "rest_cost": None}
+        return {"cost": None, "car_cost": None, "ac_cost": None, "rest_cost": None}
     cost = totals["nt"] * nt + totals["vt"] * vt
     car = totals["car_nt"] * nt + (totals["car"] - totals["car_nt"]) * vt
-    return {"cost": cost, "car_cost": car, "rest_cost": cost - car}
+    ac = totals.get("ac_nt", 0.0) * nt + (totals.get("ac", 0.0) - totals.get("ac_nt", 0.0)) * vt
+    return {"cost": cost, "car_cost": car, "ac_cost": ac, "rest_cost": cost - car - ac}
 
 
 def weekday_patterns(stored: dict) -> dict:

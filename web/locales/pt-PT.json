@@ -1886,7 +1886,27 @@
     "study_share": "na bateria",
     "study_pack_kw": "na bateria",
     "study_segments": "Últimos troços",
-    "study_empty": "Ainda nenhum troço medido."
+    "study_empty": "Ainda nenhum troço medido.",
+    "ac_title": "Ar condicionado",
+    "ac_hint": "As unidades ligadas ao Sensibo: temperatura e humidade, estado e comando. Por unidade, a tarifa alta pode desligar ou baixar o aquecimento e a baixa repõe-no. No contador a sua parte é estimada pelos quartos de hora em que funcionou.",
+    "ac_estimate": "Ar condicionado (estimativa)",
+    "ac_cost": "dos quais ar condicionado",
+    "ac_off": "O Sensibo ainda não está ligado.",
+    "ac_mode_heat": "Aquecimento",
+    "ac_mode_cool": "Arrefecimento",
+    "ac_mode_fan": "Ventilação",
+    "ac_mode_dry": "Desumidificar",
+    "ac_mode_auto": "Auto",
+    "ac_is_off": "Desligado",
+    "ac_turn_on": "Ligar",
+    "ac_turn_off": "Desligar",
+    "ac_in_vt": "Na tarifa alta:",
+    "ac_rule_keep": "deixar",
+    "ac_rule_off": "desligar aquecimento",
+    "ac_rule_setback": "baixar",
+    "ac_enable": "Ler e comandar as unidades",
+    "ac_need_key": "Introduza primeiro a chave API Sensibo.",
+    "ac_key_help": "A chave cria-se em home.sensibo.com → conta → API. É guardada cifrada e enviada só à Sensibo."
   },
   "months": {
     "full": [

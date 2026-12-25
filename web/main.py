@@ -51,6 +51,7 @@ import tariff_prices
 import ev_charger
 import tuya_local
 import charge_study
+import sensibo
 import place_lookup
 
 _IS_DEMO = demo.is_demo()
@@ -255,6 +256,8 @@ home_meter.start_background()
 nt_charging.start_background()
 # …and the home charger (dé EV Charger, Tuya on the LAN) once the owner fills in its keys.
 ev_charger.start_background()
+# …and the air conditioning through Sensibo (off until the owner enters an API key).
+sensibo.start_background()
 # …and for the addresses of the places recent trips started and ended at (place_lookup).
 place_lookup.start_background()
 # …and the consumption-vs-temperature trend each car's MQTT bridge publishes (D#498).
@@ -3826,18 +3829,19 @@ def _meter_view(view: str, day: str):
             bars.append({"label": s["t"].strftime("%H:%M"), "total": s["kwh"] * 4, "car": s["car"] * 4,
                          "nt": s["nt"], "tick": s["t"].minute == 0 and s["t"].hour % 3 == 0,
                          "when": s["t"].strftime("%d.%m.%Y %H:%M") + "–" + (s["t"] + timedelta(minutes=15)).strftime("%H:%M"),
-                         "kwh": s["kwh"], "car_kwh": s["car"]})
+                         "kwh": s["kwh"], "car_kwh": s["car"], "ac": s["ac"] * 4, "ac_kwh": s["ac"]})
         unit = "kW"
     else:
         per = {}
         for s in b["slots"]:
             k = s["t"].day
-            p = per.setdefault(k, {"label": str(k), "total": 0.0, "car": 0.0, "nt_kwh": 0.0, "tick": True,
+            p = per.setdefault(k, {"label": str(k), "total": 0.0, "car": 0.0, "ac": 0.0, "nt_kwh": 0.0, "tick": True,
                                    "when": s["t"].strftime("%d.%m.%Y")})
             p["total"] += s["kwh"]
             p["car"] += s["car"]
+            p["ac"] += s["ac"]
             p["nt_kwh"] += s["kwh"] if s["nt"] else 0.0
-        bars = [dict(v, nt=False, kwh=v["total"], car_kwh=v["car"]) for _, v in sorted(per.items())]
+        bars = [dict(v, nt=False, kwh=v["total"], car_kwh=v["car"], ac_kwh=v["ac"]) for _, v in sorted(per.items())]
         unit = "kWh"
     top = max([x["total"] for x in bars] + [0.5])
     stored = home_meter.hdo_days()
@@ -3884,6 +3888,8 @@ async def meter_page(request: Request, view: str = "day", d: str = ""):
         ch_has_key=bool(db_reader.get_setting("charger_local_key", "")),
         ch_version=db_reader.get_setting("charger_version", ""),
         study=_study_view(),
+        sb_enabled=sensibo.enabled(), sb_has_key=bool(db_reader.get_setting("sensibo_api_key", "")),
+        sb_last=db_reader.get_setting("sensibo_tariff_last", ""),
         nt_last=db_reader.get_setting("nt_charging_last_action", "")))
 
 
@@ -3968,6 +3974,128 @@ def _study_view():
     for s in segs:
         s["when"] = s["start"].astimezone(tz).strftime("%d.%m. %H:%M") + "–" + s["end"].astimezone(tz).strftime("%H:%M")
     return {"ab": charge_study.ab_enabled(), "summary": charge_study.summary(segs), "segments": segs[-12:][::-1]}
+
+
+def _sensibo_html(t) -> str:
+    import html as _h
+    if not (sensibo.enabled() and db_reader.get_setting("sensibo_api_key", "")):
+        return f"<div class='text-xs text-slate-500'>{t('ac_off')}</div>"
+    last = sensibo.last()
+    if not last.get("pods"):
+        if last.get("error"):
+            return f"<div class='text-xs text-red-400'>⚠️ {_h.escape(last['error'])}</div>"
+        return f"<div class='text-xs text-slate-500'>{t('charger_waiting')}</div>"
+    rules = sensibo.tariff_rules()
+    out = []
+    for p in last["pods"]:
+        pid = _h.escape(p["id"])
+        rule = rules.get(p["id"]) or {"action": "keep", "setback": 2}
+        state = (t("ac_mode_" + (p["mode"] or "auto")) if p["on"] else t("ac_is_off"))
+        meas = " · ".join(x for x in (f"🌡 {p['temp_c']:.1f} °C" if p.get("temp_c") is not None else "",
+                                     f"💧 {p['humidity']:.0f} %" if p.get("humidity") is not None else "") if x)
+        modes = "".join(f"<option value='{m}' {'selected' if m == p['mode'] else ''}>{_h.escape(t('ac_mode_' + m))}</option>"
+                        for m in p["modes"])
+        fans = "".join(f"<option value='{_h.escape(f)}' {'selected' if f == p['fan'] else ''}>{_h.escape(f)}</option>"
+                       for f in p["fans"])
+        acts = "".join(f"<option value='{a}' {'selected' if rule.get('action') == a else ''}>{_h.escape(t('ac_rule_' + a))}</option>"
+                       for a in ("keep", "off", "setback"))
+        btn = "rounded-lg px-2.5 py-1 text-xs"
+        out.append(
+            f"<div class='border border-slate-800 rounded-lg p-3 mb-2'>"
+            f"<div class='flex justify-between flex-wrap gap-2'><div class='text-white font-medium'>{_h.escape(p['room'])}</div>"
+            f"<div class='text-xs text-slate-300'>{meas}</div></div>"
+            f"<div class='text-sm mt-1 {'text-emerald-300' if p['on'] else 'text-slate-400'}'>{_h.escape(state)}"
+            f"{(' · ' + str(p['target_c']) + ' °' + _h.escape(p['unit'] or 'C')) if p.get('target_c') is not None else ''}"
+            f"{(' · ' + _h.escape(str(p['fan']))) if p.get('fan') else ''}"
+            f"{'' if p.get('online') is not False else ' · ⚠️ offline'}</div>"
+            f"<div class='flex flex-wrap items-center gap-2 mt-2'>"
+            f"<button class='{btn} {'bg-slate-700' if p['on'] else 'bg-emerald-600'} text-white' hx-post='api/sensibo/set?pod={pid}&do={'off' if p['on'] else 'on'}' hx-target='#sensibo-status'>{'⏻ ' + t('ac_turn_off') if p['on'] else '⏻ ' + t('ac_turn_on')}</button>"
+            f"<button class='{btn} border border-slate-600 text-white' hx-post='api/sensibo/set?pod={pid}&do=down' hx-target='#sensibo-status'>−1 °C</button>"
+            f"<button class='{btn} border border-slate-600 text-white' hx-post='api/sensibo/set?pod={pid}&do=up' hx-target='#sensibo-status'>+1 °C</button>"
+            f"<select name='mode' class='bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-xs text-white' hx-post='api/sensibo/set?pod={pid}&do=mode' hx-trigger='change' hx-target='#sensibo-status' hx-include='this'>{modes}</select>"
+            + (f"<select name='fan' class='bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-xs text-white' hx-post='api/sensibo/set?pod={pid}&do=fan' hx-trigger='change' hx-target='#sensibo-status' hx-include='this'>{fans}</select>" if fans else "")
+            + f"</div><form class='flex flex-wrap items-center gap-2 mt-2 text-xs' hx-post='api/sensibo/tariff?pod={pid}' hx-trigger='change' hx-target='#sensibo-status'>"
+            f"<span class='text-slate-400'>{t('ac_in_vt')}</span>"
+            f"<select name='action' class='bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white'>{acts}</select>"
+            f"<input name='setback' type='number' min='1' max='8' step='1' value='{int(rule.get('setback') or 2)}' class='w-14 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white'> °C"
+            f"</form></div>")
+    at = last["at"].astimezone(db_reader._local_tz()).strftime("%H:%M:%S") if last.get("at") else ""
+    out.append(f"<div class='text-xs text-slate-500'>{t('charger_read_at')} {at}</div>")
+    return "".join(out)
+
+
+@app.get("/api/sensibo/status", response_class=HTMLResponse)
+async def sensibo_status():
+    return HTMLResponse(_sensibo_html(i18n.get_t(db_reader.get_language())))
+
+
+@app.post("/api/sensibo/settings", response_class=HTMLResponse)
+async def sensibo_settings(request: Request):
+    import html as _h
+    form = await request.form()
+    t = i18n.get_t(db_reader.get_language())
+    key = (form.get("sensibo_api_key") or "").strip()
+    if key:
+        db_reader.set_secret("sensibo_api_key", key)
+    on = form.get("sensibo_enabled") in ("1", "on", "true")
+    db_reader.set_setting("sensibo_enabled", "1" if on else "0")
+    if not on:
+        return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('meter_saved')}</span>")
+    if not db_reader.get_setting("sensibo_api_key", ""):
+        return HTMLResponse(f"<span class='text-red-400 text-xs'>⚠️ {t('ac_need_key')}</span>")
+    try:
+        ps = await run_in_threadpool(sensibo.poll_once)
+    except Exception as e:  # noqa: BLE001
+        return HTMLResponse(f"<span class='text-red-400 text-xs'>⚠️ {_h.escape(str(e)[:200])}</span>")
+    return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('charger_connected')}: "
+                        f"{_h.escape(', '.join(p['room'] for p in ps))}</span>")
+
+
+@app.post("/api/sensibo/set", response_class=HTMLResponse)
+async def sensibo_set(request: Request, pod: str = "", do: str = ""):
+    import html as _h
+    form = await request.form()
+    t = i18n.get_t(db_reader.get_language())
+    p = next((x for x in (sensibo.last().get("pods") or []) if x["id"] == pod), None)
+    if not p:
+        return HTMLResponse("", status_code=404)
+    try:
+        if do in ("on", "off"):
+            ch = {"on": do == "on"}
+        elif do in ("up", "down"):
+            temps = p.get("temps") or []
+            cur = p.get("target_c") or 21
+            new = cur + (1 if do == "up" else -1)
+            if temps:
+                new = max(min(new, max(temps)), min(temps))
+            ch = {"targetTemperature": int(new)}
+        elif do == "mode" and form.get("mode") in p["modes"]:
+            ch = {"mode": form.get("mode")}
+        elif do == "fan" and form.get("fan"):
+            ch = {"fanLevel": form.get("fan")}
+        else:
+            return HTMLResponse("", status_code=400)
+        await run_in_threadpool(lambda: sensibo.set_state(pod, **ch))
+        await asyncio.sleep(2)
+        await run_in_threadpool(sensibo.poll_once)
+    except Exception as e:  # noqa: BLE001
+        return HTMLResponse(f"<div class='text-xs text-red-400'>⚠️ {_h.escape(str(e)[:200])}</div>" + _sensibo_html(t))
+    return HTMLResponse(_sensibo_html(t))
+
+
+@app.post("/api/sensibo/tariff", response_class=HTMLResponse)
+async def sensibo_tariff(request: Request, pod: str = ""):
+    form = await request.form()
+    t = i18n.get_t(db_reader.get_language())
+    rules = sensibo.tariff_rules()
+    action = form.get("action") if form.get("action") in ("keep", "off", "setback") else "keep"
+    try:
+        setback = max(1, min(8, int(float(form.get("setback") or 2))))
+    except ValueError:
+        setback = 2
+    rules[pod] = {"action": action, "setback": setback}
+    db_reader.set_setting("sensibo_tariff", json.dumps(rules))
+    return HTMLResponse(_sensibo_html(t))
 
 
 @app.post("/api/charger/ab-test", response_class=HTMLResponse)

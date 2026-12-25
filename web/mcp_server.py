@@ -225,9 +225,91 @@ def tool_home_meter(args, env):
                               for s in segs[-10:]]}
     except Exception:  # noqa: BLE001
         pass
+    try:
+        import sensibo
+        if sensibo.enabled():
+            out["air_conditioning"] = [{k: p.get(k) for k in ("id", "room", "online", "on", "mode", "target_c",
+                                                              "fan", "temp_c", "humidity")}
+                                       for p in (sensibo.last().get("pods") or [])]
+            out["air_conditioning_tariff_rules"] = sensibo.tariff_rules()
+    except Exception:  # noqa: BLE001
+        pass
     out["charge_only_in_low_tariff"] = {"enabled": nt_charging.enabled(),
                                         "last_change": db.get_setting("nt_charging_last_action", "")}
     return out
+
+
+def tool_home_control(args, env):
+    """Fork: the house — air conditioning (Sensibo) and the home charger. Two steps like
+    send_command: the first call returns a confirmation code, the second does it."""
+    db = env["db_reader"]
+    args = args or {}
+    if not env.get("commands_enabled", commands_enabled(db.get_setting)):
+        return {"sent": False, "error": "Commands are switched off in Settings."}
+    device = str(args.get("device") or "")
+    action = str(args.get("action") or "")
+    value = args.get("value")
+    if device == "charger":
+        import ev_charger
+        if not (ev_charger.enabled() and ev_charger.configured()):
+            return {"sent": False, "error": "The home charger is not connected in Mate."}
+        if action not in ("start", "stop", "current"):
+            return {"sent": False, "error": "charger actions: start, stop, current (value 6-32 A)."}
+        if action == "current":
+            try:
+                value = int(value)
+            except (TypeError, ValueError):
+                return {"sent": False, "error": "current needs value 6-32 (A)."}
+            if not 6 <= value <= 32:
+                return {"sent": False, "error": "current needs value 6-32 (A)."}
+        run = {"start": lambda: ev_charger.start_and_wake(), "stop": ev_charger.stop,
+               "current": lambda: ev_charger.set_current(value)}[action]
+        label = f"charger {action}" + (f" {value} A" if action == "current" else "")
+    else:
+        import sensibo
+        ps = sensibo.last().get("pods") or []
+        p = next((x for x in ps if x["id"] == device or (x["room"] or "").lower() == device.lower()), None)
+        if not p:
+            return {"sent": False, "error": "device: 'charger' or an AC unit's room name",
+                    "ac_units": [x["room"] for x in ps]}
+        if action == "on":
+            ch = {"on": True}
+        elif action == "off":
+            ch = {"on": False}
+        elif action == "temperature":
+            try:
+                ch = {"targetTemperature": int(round(float(value))), "on": True}
+            except (TypeError, ValueError):
+                return {"sent": False, "error": "temperature needs value in °C."}
+        elif action == "mode" and value in sensibo.MODES:
+            ch = {"mode": value}
+        else:
+            return {"sent": False, "error": "AC actions: on, off, temperature (value °C), mode (heat|cool|fan|dry|auto)."}
+        run = lambda: sensibo.set_state(p["id"], **ch)  # noqa: E731
+        label = f"AC {p['room']} {json.dumps(ch)}"
+    now = time.time()
+    for code, (_, exp) in list(_pending.items()):
+        if exp < now:
+            _pending.pop(code, None)
+    what = f"home:{label}"
+    code = str(args.get("confirmation_code") or "")
+    if not code:
+        while len(_pending) >= MAX_PENDING:
+            _pending.pop(next(iter(_pending)))
+        code = secrets.token_hex(3).upper()
+        _pending[code] = (what, now + CONFIRM_TTL_S)
+        return {"sent": False, "needs_confirmation": True, "what": label, "confirmation_code": code,
+                "expires_in_s": CONFIRM_TTL_S,
+                "note": "Nothing was done. Confirm with the user, then call home_control again with the "
+                        "same arguments and this confirmation_code."}
+    entry = _pending.pop(code, None)
+    if not entry or entry[0] != what or entry[1] < now:
+        return {"sent": False, "error": "Confirmation code invalid, used, expired or for another action — start again."}
+    try:
+        run()
+    except Exception as e:  # noqa: BLE001
+        return {"sent": False, "error": str(e)[:200]}
+    return {"sent": True, "what": label}
 
 
 def tool_list_charges(args, env):
@@ -717,6 +799,13 @@ TOOLS = {
                    "kWh (low/high tariff) with the car's estimated share, the low-tariff times of the "
                    "next days, the tariff prices, the battery's blended price per kWh and whether "
                    "charging only in the low tariff is on.", {}, True),
+    "home_control": (tool_home_control, "Control the house: device 'charger' (actions start, stop, "
+                     "current with value 6-32 A) or an air-conditioning unit by its room name (actions on, "
+                     "off, temperature with value °C, mode with value heat|cool|fan|dry|auto). Two steps: the "
+                     "first call returns a confirmation_code, the second with it does it. Only with the "
+                     "user's explicit consent.",
+                     {"device": "charger or the AC unit's room name", "action": "see description",
+                      "value": "A, °C or mode", "confirmation_code": "from the first call"}, False),
     "monthly_summary": (tool_monthly_summary, "Per-month totals: trips, km, consumption, regen.", {}, True),
     "battery_health": (tool_battery_health, "Estimated usable capacity / state of health from charges.", {}, True),
     "petrol_comparison": (tool_petrol_comparison, "What the same driving would have cost in a petrol "

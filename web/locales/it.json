@@ -1886,7 +1886,27 @@
     "study_share": "in batteria",
     "study_pack_kw": "in batteria",
     "study_segments": "Ultimi tratti",
-    "study_empty": "Ancora nessun tratto misurato."
+    "study_empty": "Ancora nessun tratto misurato.",
+    "ac_title": "Climatizzatore",
+    "ac_hint": "Le unità collegate a Sensibo: temperatura e umidità, stato e comando. Per unità, la fascia alta può spegnere o abbassare il riscaldamento e quella bassa lo ripristina. Sul contatore la sua quota è stimata dai quarti d'ora in cui ha funzionato.",
+    "ac_estimate": "Climatizzatore (stima)",
+    "ac_cost": "di cui climatizzatore",
+    "ac_off": "Sensibo non è ancora collegato.",
+    "ac_mode_heat": "Riscaldamento",
+    "ac_mode_cool": "Raffreddamento",
+    "ac_mode_fan": "Ventilazione",
+    "ac_mode_dry": "Deumidifica",
+    "ac_mode_auto": "Auto",
+    "ac_is_off": "Spento",
+    "ac_turn_on": "Accendi",
+    "ac_turn_off": "Spegni",
+    "ac_in_vt": "In fascia alta:",
+    "ac_rule_keep": "lascia",
+    "ac_rule_off": "spegni il riscaldamento",
+    "ac_rule_setback": "abbassa di",
+    "ac_enable": "Leggi e comanda le unità",
+    "ac_need_key": "Inserisci prima la chiave API Sensibo.",
+    "ac_key_help": "La chiave si crea su home.sensibo.com → account → API. È salvata cifrata e inviata solo a Sensibo."
   },
   "months": {
     "full": [

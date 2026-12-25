@@ -38,14 +38,16 @@
         {% if b.nt %}<rect x="{{ x }}" y="20" width="{{ bw }}" height="200" fill="#1e3a5f" opacity="0.45"/>{% endif %}
         {% set ht = (b.total / m.top * 200) %}
         {% set hc = (b.car / m.top * 200) %}
-        <rect x="{{ x + 0.5 }}" y="{{ 220 - ht }}" width="{{ [bw - 1, 0.5]|max }}" height="{{ ht - hc }}" fill="#64748b">
+        {% set ha = ((b.ac or 0) / m.top * 200) %}
+        <rect x="{{ x + 0.5 }}" y="{{ 220 - ht }}" width="{{ [bw - 1, 0.5]|max }}" height="{{ [ht - hc - ha, 0]|max }}" fill="#64748b">
           <title>{{ b.label }} · {{ b.total|dec(2) }} {{ m.unit }}{% if b.car > 0.005 %} · {{ t('meter_car') }} {{ b.car|dec(2) }} {{ m.unit }}{% endif %}{% if b.nt_kwh is defined %} · NT {{ b.nt_kwh|dec(1) }} kWh{% endif %}</title>
         </rect>
+        {% if ha > 0 %}<rect x="{{ x + 0.5 }}" y="{{ 220 - hc - ha }}" width="{{ [bw - 1, 0.5]|max }}" height="{{ ha }}" fill="#f97316"><title>{{ b.label }} · {{ t('ac_title') }} {{ (b.ac or 0)|dec(2) }} {{ m.unit }}</title></rect>{% endif %}
         {% if hc > 0 %}<rect x="{{ x + 0.5 }}" y="{{ 220 - hc }}" width="{{ [bw - 1, 0.5]|max }}" height="{{ hc }}" fill="#22c55e">
           <title>{{ b.label }} · {{ t('meter_car') }} {{ b.car|dec(2) }} {{ m.unit }}</title></rect>{% endif %}
         <rect class="meter-hit" x="{{ x }}" y="20" width="{{ bw }}" height="200" fill="transparent" style="cursor:pointer"
               data-when="{{ b.when }}" data-kwh="{{ b.kwh|dec(2) }}" data-kw="{{ (b.kwh * 4)|dec(2) }}"
-              data-car="{{ b.car_kwh|dec(2) }}" data-rest="{{ (b.kwh - b.car_kwh)|dec(2) }}"
+              data-car="{{ b.car_kwh|dec(2) }}" data-ac="{{ (b.ac_kwh or 0)|dec(2) }}" data-rest="{{ (b.kwh - b.car_kwh - (b.ac_kwh or 0))|dec(2) }}"
               data-tariff="{% if m.view == 'day' %}{{ t('meter_nt') if b.nt else t('meter_vt') }}{% else %}{{ t('meter_nt') }} {{ b.nt_kwh|dec(1) }} kWh{% endif %}"></rect>
         {% if b.tick and (m.view == 'day' or loop.index0 % 2 == 0) %}
         <text x="{{ x + bw / 2 }}" y="236" fill="#94a3b8" font-size="11" text-anchor="middle">{{ b.label }}</text>
@@ -58,7 +60,7 @@
     (function () {
       const pick = document.getElementById('meter-pick'), sel = document.getElementById('meter-sel');
       const L = {kwh: {{ t('meter_total')|tojson }}, car: {{ t('meter_car_estimate')|tojson }},
-                 rest: {{ t('meter_rest')|tojson }}, power: {{ t('meter_mean_power')|tojson }}};
+                 rest: {{ t('meter_rest')|tojson }}, power: {{ t('meter_mean_power')|tojson }}, ac: {{ t('ac_title')|tojson }}};
       document.querySelectorAll('.meter-hit').forEach(function (r) {
         r.addEventListener('click', function () {
           const d = r.dataset;
@@ -69,6 +71,7 @@
           add(L.kwh + ' ' + d.kwh + ' kWh', 'mr-3');
           {% if m.view == 'day' %}add(L.power + ' ' + d.kw + ' kW', 'mr-3');{% endif %}
           add(L.car + ' ' + d.car + ' kWh', 'text-emerald-300 mr-3');
+          {% if m.totals.has_ac %}add(L.ac + ' ' + d.ac + ' kWh', 'text-orange-300 mr-3');{% endif %}
           add(L.rest + ' ' + d.rest + ' kWh', 'mr-3');
           add(d.tariff, 'text-sky-300');
         });
@@ -77,6 +80,7 @@
     </script>
     <div class="flex flex-wrap gap-4 text-xs text-slate-400 mt-2">
       <span><span style="color:#22c55e">■</span> {{ t('meter_car_estimate') }}</span>
+      {% if m.totals.has_ac %}<span><span style="color:#f97316">■</span> {{ t('ac_estimate') }}</span>{% endif %}
       <span><span style="color:#64748b">■</span> {{ t('meter_rest') }}</span>
       {% if m.view == 'day' %}<span><span style="color:#1e3a5f">■</span> {{ t('meter_nt') }}</span>{% endif %}
     </div>
@@ -85,12 +89,14 @@
       <div><div class="text-slate-400">{{ t('meter_total') }}</div><div class="text-white font-medium">{{ tt.kwh|dec(1) }} kWh</div></div>
       <div><div class="text-slate-400">{{ t('meter_car_estimate') }}</div><div class="text-emerald-300 font-medium">{{ tt.car|dec(1) }} kWh{% if tt.kwh %} ({{ (tt.car / tt.kwh * 100)|dec(0) }} %){% endif %}</div></div>
       <div><div class="text-slate-400">{{ t('meter_nt') }} / {{ t('meter_vt') }}</div><div class="text-white font-medium">{{ tt.nt|dec(1) }} / {{ tt.vt|dec(1) }} kWh</div></div>
+      {% if tt.has_ac %}<div><div class="text-slate-400">{{ t('ac_estimate') }}</div><div class="text-orange-300 font-medium">{{ tt.ac|dec(1) }} kWh{% if tt.kwh %} ({{ (tt.ac / tt.kwh * 100)|dec(0) }} %){% endif %}</div></div>{% endif %}
       <div><div class="text-slate-400">{{ t('meter_car_in_nt') }}</div><div class="text-white font-medium">{% if tt.car > 0.05 %}{{ (tt.car_nt / tt.car * 100)|dec(0) }} %{% else %}—{% endif %}</div></div>
     </div>
     {% if tt.cost is not none %}
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-sm">
       <div><div class="text-slate-400">{{ t('meter_cost') }}</div><div class="text-white font-medium">{{ tt.cost|money }}</div></div>
       <div><div class="text-slate-400">{{ t('meter_cost_car') }}</div><div class="text-emerald-300 font-medium">{{ tt.car_cost|money }}</div></div>
+      {% if tt.has_ac %}<div><div class="text-slate-400">{{ t('ac_cost') }}</div><div class="text-orange-300 font-medium">{{ tt.ac_cost|money }}</div></div>{% endif %}
       <div><div class="text-slate-400">{{ t('meter_cost_rest') }}</div><div class="text-white font-medium">{{ tt.rest_cost|money }}</div></div>
       {% if m.view == 'month' and tt.cost_total is not none %}
       <div><div class="text-slate-400">{{ t('meter_cost_total') }}</div><div class="text-amber-300 font-medium">{{ tt.cost_total|money }}</div></div>
@@ -202,6 +208,32 @@
           {% if ch_version %}<span class="text-xs text-slate-500">Tuya {{ ch_version }}</span>{% endif %}
         </div>
         <p class="text-xs text-slate-500">{{ t('charger_key_help') }}</p>
+      </form>
+    </details>
+  </div>
+
+  <!-- Air conditioning through Sensibo (web/sensibo.py) -->
+  <div class="card p-4">
+    <h2 class="text-white font-medium mb-1">❄️ {{ t('ac_title') }} (Sensibo)</h2>
+    <p class="text-xs text-slate-400 mb-3">{{ t('ac_hint') }}</p>
+    <div id="sensibo-status" class="mb-3 text-sm" hx-get="api/sensibo/status" hx-trigger="load, every 120s" hx-swap="innerHTML"></div>
+    {% if sb_last %}<div class="text-xs text-slate-500 mb-2">{{ t('meter_nt_last') }}: {{ sb_last }}</div>{% endif %}
+    <details {% if not sb_enabled %}open{% endif %}>
+      <summary class="text-xs text-slate-400 cursor-pointer">{{ t('charger_settings') }}</summary>
+      <form hx-post="api/sensibo/settings" hx-target="#sensibo-feedback" hx-swap="innerHTML" class="space-y-3 text-sm mt-3">
+        <label class="flex items-center gap-2">
+          <input type="checkbox" name="sensibo_enabled" value="1" class="accent-brand" {% if sb_enabled %}checked{% endif %}>
+          <span class="text-white">{{ t('ac_enable') }}</span>
+        </label>
+        <label class="block max-w-md"><span class="text-slate-400 text-xs">API key</span>
+          <input type="password" name="sensibo_api_key" value="" autocomplete="off"
+                 placeholder="{% if sb_has_key %}{{ t('meter_password_kept') }}{% endif %}"
+                 class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-white"></label>
+        <div class="flex items-center gap-3">
+          <button type="submit" class="rounded-lg bg-brand text-white px-3 py-1.5 text-sm">{{ t('save') }}</button>
+          <span id="sensibo-feedback"></span>
+        </div>
+        <p class="text-xs text-slate-500">{{ t('ac_key_help') }}</p>
       </form>
     </details>
   </div>

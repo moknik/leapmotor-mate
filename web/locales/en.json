@@ -1886,7 +1886,27 @@
     "study_share": "reached the battery",
     "study_pack_kw": "into battery",
     "study_segments": "Last stretches",
-    "study_empty": "No charging stretch measured yet."
+    "study_empty": "No charging stretch measured yet.",
+    "ac_title": "Air conditioning",
+    "ac_hint": "The units connected to Sensibo: room temperature and humidity, state and control. Per unit, the high tariff can switch heating off or lower it, and the low tariff gives it back. On the meter its share is estimated from the quarter hours it ran, above what the house uses without it.",
+    "ac_estimate": "Air conditioning (estimate)",
+    "ac_cost": "of which air conditioning",
+    "ac_off": "Sensibo is not connected yet.",
+    "ac_mode_heat": "Heating",
+    "ac_mode_cool": "Cooling",
+    "ac_mode_fan": "Fan",
+    "ac_mode_dry": "Dry",
+    "ac_mode_auto": "Auto",
+    "ac_is_off": "Off",
+    "ac_turn_on": "Turn on",
+    "ac_turn_off": "Turn off",
+    "ac_in_vt": "In the high tariff:",
+    "ac_rule_keep": "leave it",
+    "ac_rule_off": "switch heating off",
+    "ac_rule_setback": "lower by",
+    "ac_enable": "Read and control the units",
+    "ac_need_key": "Enter the Sensibo API key first.",
+    "ac_key_help": "The key is made at home.sensibo.com → account → API. It is stored encrypted and sent only to Sensibo."
   },
   "months": {
     "full": [

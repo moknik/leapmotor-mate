@@ -1886,7 +1886,27 @@
     "study_share": "do baterii",
     "study_pack_kw": "do baterii",
     "study_segments": "Ostatnie odcinki",
-    "study_empty": "Brak zmierzonych odcinków."
+    "study_empty": "Brak zmierzonych odcinków.",
+    "ac_title": "Klimatyzacja",
+    "ac_hint": "Urządzenia podłączone do Sensibo: temperatura i wilgotność, stan i sterowanie. Dla każdego taryfa wysoka może wyłączyć lub obniżyć grzanie, a niska je przywraca. Na liczniku udział szacowany jest z kwadransów pracy.",
+    "ac_estimate": "Klimatyzacja (szacunek)",
+    "ac_cost": "w tym klimatyzacja",
+    "ac_off": "Sensibo nie jest jeszcze połączone.",
+    "ac_mode_heat": "Grzanie",
+    "ac_mode_cool": "Chłodzenie",
+    "ac_mode_fan": "Wentylacja",
+    "ac_mode_dry": "Osuszanie",
+    "ac_mode_auto": "Auto",
+    "ac_is_off": "Wyłączone",
+    "ac_turn_on": "Włącz",
+    "ac_turn_off": "Wyłącz",
+    "ac_in_vt": "W taryfie wysokiej:",
+    "ac_rule_keep": "zostaw",
+    "ac_rule_off": "wyłącz grzanie",
+    "ac_rule_setback": "obniż o",
+    "ac_enable": "Odczytuj i steruj urządzeniami",
+    "ac_need_key": "Najpierw wpisz klucz API Sensibo.",
+    "ac_key_help": "Klucz tworzysz na home.sensibo.com → konto → API. Jest szyfrowany i wysyłany tylko do Sensibo."
   },
   "months": {
     "full": [

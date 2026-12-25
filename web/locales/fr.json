@@ -1886,7 +1886,27 @@
     "study_share": "dans la batterie",
     "study_pack_kw": "dans batterie",
     "study_segments": "Dernières tranches",
-    "study_empty": "Aucune tranche mesurée pour l'instant."
+    "study_empty": "Aucune tranche mesurée pour l'instant.",
+    "ac_title": "Climatisation",
+    "ac_hint": "Les unités reliées à Sensibo : température et humidité, état et commande. Par unité, les heures pleines peuvent couper ou baisser le chauffage, les heures creuses le rétablissent. Sur le compteur, sa part est estimée d'après les quarts d'heure où elle a tourné.",
+    "ac_estimate": "Climatisation (estimation)",
+    "ac_cost": "dont climatisation",
+    "ac_off": "Sensibo n'est pas encore connecté.",
+    "ac_mode_heat": "Chauffage",
+    "ac_mode_cool": "Refroidissement",
+    "ac_mode_fan": "Ventilation",
+    "ac_mode_dry": "Déshumidification",
+    "ac_mode_auto": "Auto",
+    "ac_is_off": "Arrêté",
+    "ac_turn_on": "Allumer",
+    "ac_turn_off": "Éteindre",
+    "ac_in_vt": "En heures pleines :",
+    "ac_rule_keep": "laisser",
+    "ac_rule_off": "couper le chauffage",
+    "ac_rule_setback": "baisser de",
+    "ac_enable": "Lire et piloter les unités",
+    "ac_need_key": "Saisissez d'abord la clé API Sensibo.",
+    "ac_key_help": "La clé se crée sur home.sensibo.com → compte → API. Elle est chiffrée et envoyée uniquement à Sensibo."
   },
   "months": {
     "full": [
