@@ -306,3 +306,18 @@ def test_the_page_shows_a_unit_known_only_from_a_test(home):
     db.close()
     r = TestClient(main.app).get("/climate")
     assert r.status_code == 200 and "1,50 kW" in r.text or "1.50 kW" in r.text
+
+
+def test_the_car_rule_works_without_a_plan_of_times(home, monkeypatch):
+    CP.save({"units": {"abc": {"enabled": False, "programs": {}, "car": {"enabled": True, "km": 20, "mode": "heat", "temp": 22}}}})
+    pdb = D.Database(db_reader.DB_PATH)
+    pdb._conn.execute("INSERT INTO vehicles (id, vin, car_type) VALUES (1, 'V', 'B10')")
+    pdb._conn.execute("INSERT INTO charges (id, vehicle_id, started_at, ended_at, location_type, latitude, longitude) "
+                      "VALUES (1, 1, '2026-12-20T18:00:00+00:00', '2026-12-20T20:00:00+00:00', 'HOME', 50.3, 15.9)")
+    pdb._conn.commit()
+    POD["acState"]["on"] = False
+    pos = iter([{"latitude": 50.5, "longitude": 15.9, "speed_kmh": 70}, {"latitude": 50.45, "longitude": 15.9, "speed_kmh": 70}])
+    monkeypatch.setattr(db_reader, "get_latest_status", lambda: next(pos))
+    assert CP.tick(datetime(2026, 12, 29, 17, 0, tzinfo=PRG), SB.poll_once()) == []          # first look: 22 km
+    out = CP.tick(datetime(2026, 12, 29, 17, 2, tzinfo=PRG), SB.poll_once())               # 16.7 km and closer
+    assert out and out[0].startswith("Obývák: on, the car is") and POD["acState"]["on"] is True

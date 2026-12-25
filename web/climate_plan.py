@@ -332,8 +332,9 @@ def approaching(prev_km, now_km, speed_kmh, km_limit) -> bool:
 
 
 def car_tick(p, ps, now_local, applied) -> list[str]:
+    # The car rule stands on its own: ticking it is enough, the unit needs no plan of times for it.
     rules = {pid: (u.get("car") or {}) for pid, u in (p.get("units") or {}).items()
-             if u.get("enabled") and (u.get("car") or {}).get("enabled")}
+             if (u.get("car") or {}).get("enabled")}
     if not rules:
         return []
     home = _home()
