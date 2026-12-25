@@ -1922,7 +1922,15 @@
     "acm_status_running": "in corso",
     "acm_status_waiting_data": "in attesa dei dati",
     "acm_status_void": "nessun dato",
-    "acm_status_done": "fatto"
+    "acm_status_done": "fatto",
+    "nav_climate": "Climatizzatore",
+    "climate_week": "Settimana",
+    "climate_avg": "media",
+    "climate_room_temp": "Temperatura ambiente",
+    "climate_target": "Impostata",
+    "climate_humidity": "Umidità",
+    "climate_running": "acceso",
+    "climate_no_history": "Ancora nessuna lettura per questo periodo."
   },
   "months": {
     "full": [

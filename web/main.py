@@ -4047,6 +4047,97 @@ def _ac_model_view():
             "fitted_at": m.get("fitted_at"), "pods": pods, "cal": cal}
 
 
+def _climate_chart(d: dict, start, end, tz, view: str) -> dict:
+    """SVG parts for one unit: temperature (left axis), humidity (right axis), target, running bands."""
+    from datetime import timedelta
+    pts = d["points"]
+    x0, x1, y0, y1 = 50.0, 950.0, 20.0, 220.0
+    span = (end - start).total_seconds() or 1
+    X = lambda t: x0 + (x1 - x0) * max(0.0, min(1.0, (t - start).total_seconds() / span))  # noqa: E731
+    temps = [p[k] for p in pts for k in ("temp_c", "target_c") if p.get(k) is not None]
+    hums = [p["humidity"] for p in pts if p.get("humidity") is not None]
+    tlo, thi = (min(temps) - 1, max(temps) + 1) if temps else (15, 25)
+    hlo, hhi = (max(0, min(hums) - 5), min(100, max(hums) + 5)) if hums else (30, 70)
+    YT = lambda v: y1 - (y1 - y0) * (v - tlo) / ((thi - tlo) or 1)  # noqa: E731
+    YH = lambda v: y1 - (y1 - y0) * (v - hlo) / ((hhi - hlo) or 1)  # noqa: E731
+
+    def line(key, Y):
+        segs, cur, prev = [], [], None
+        gap = timedelta(minutes=15 if view == "day" else 180)
+        for p in pts:
+            v = p.get(key)
+            if v is None or (prev is not None and p["t"] - prev > gap):
+                if len(cur) > 1:
+                    segs.append(" ".join(cur))
+                cur = []
+            if v is not None:
+                cur.append(f"{X(p['t']):.1f},{Y(v):.1f}")
+            prev = p["t"]
+        if len(cur) > 1:
+            segs.append(" ".join(cur))
+        return segs
+
+    bands = []
+    step = timedelta(minutes=2 if view == "day" else (30 if view == "week" else 120))
+    for p in pts:
+        if p["on"] > 0:
+            color = {"heat": "#f97316", "cool": "#38bdf8", "dry": "#a78bfa", "fan": "#94a3b8"}.get(p.get("mode"), "#22c55e")
+            bands.append({"x": X(p["t"]), "w": max(X(p["t"] + step) - X(p["t"]), 0.6), "o": round(0.15 + 0.35 * p["on"], 2), "c": color})
+    ticks = []
+    t = start
+    tick = timedelta(hours=3) if view == "day" else timedelta(days=1)
+    while t <= end:
+        lt = t.astimezone(tz)
+        lab = lt.strftime("%H:%M") if view == "day" else lt.strftime("%d.%m.")
+        if view != "month" or lt.day % 3 == 1:
+            ticks.append({"x": X(t), "label": lab})
+        t += tick
+    on_h = sum(p["on"] * step.total_seconds() for p in pts) / 3600.0
+    last = next((p for p in reversed(pts) if p.get("temp_c") is not None), None)
+    temps_only = [p["temp_c"] for p in pts if p.get("temp_c") is not None]
+    hum_only = hums
+    return {"room": d["room"], "temp": line("temp_c", YT), "target": line("target_c", YT), "hum": line("humidity", YH),
+            "bands": bands, "ticks": ticks, "tlo": tlo, "thi": thi, "hlo": hlo, "hhi": hhi, "on_h": on_h,
+            "now": last, "tmin": min(temps_only) if temps_only else None, "tmax": max(temps_only) if temps_only else None,
+            "tavg": sum(temps_only) / len(temps_only) if temps_only else None,
+            "havg": sum(hum_only) / len(hum_only) if hum_only else None,
+            "points": [{"x": round(X(p["t"]), 1), "when": p["t"].astimezone(tz).strftime("%d.%m. %H:%M"),
+                        "temp": p.get("temp_c"), "hum": p.get("humidity"), "target": p.get("target_c"),
+                        "on": round(p["on"] * 100), "mode": p.get("mode")} for p in pts[:: max(1, len(pts) // 400)]]}
+
+
+@app.get("/climate", response_class=HTMLResponse)
+async def climate_page(request: Request, view: str = "day", d: str = ""):
+    from datetime import date, datetime, timedelta as _td, timezone
+    vehicle, _ = db_reader.get_vehicle()
+    tz = db_reader._local_tz()
+    now = datetime.now(tz)
+    view = view if view in ("day", "week", "month") else "day"
+    try:
+        end_day = date.fromisoformat(d) if d else now.date()
+    except ValueError:
+        end_day = now.date()
+    if view == "day":
+        start = datetime(end_day.year, end_day.month, end_day.day, tzinfo=tz)
+        end, step, bucket = start + _td(days=1), _td(days=1), 0
+    elif view == "week":
+        end = datetime(end_day.year, end_day.month, end_day.day, tzinfo=tz) + _td(days=1)
+        start, step, bucket = end - _td(days=7), _td(days=7), 30
+    else:
+        end = datetime(end_day.year, end_day.month, end_day.day, tzinfo=tz) + _td(days=1)
+        start, step, bucket = end - _td(days=30), _td(days=30), 120
+    hist = await run_in_threadpool(sensibo.history, start.astimezone(timezone.utc), end.astimezone(timezone.utc), bucket)
+    charts = [_climate_chart(v, start.astimezone(timezone.utc), end.astimezone(timezone.utc), tz, view)
+              for _, v in sorted(hist.items(), key=lambda kv: kv[1]["room"] or "")]
+    return templates.TemplateResponse(request, "climate.html", _ctx(
+        page="climate", vehicle=vehicle, charts=charts, view=view,
+        day=end_day, prev=(end_day - step), next=(end_day + step),
+        range_label=(start.strftime("%d.%m.%Y") if view == "day" else
+                     f"{start.strftime('%d.%m.')}–{(end - _td(days=1)).strftime('%d.%m.%Y')}"),
+        sb_enabled=sensibo.enabled(), sb_has_key=bool(db_reader.get_setting("sensibo_api_key", "")),
+        sb_last=db_reader.get_setting("sensibo_tariff_last", ""), acm=_ac_model_view()))
+
+
 @app.post("/api/sensibo/calibration", response_class=HTMLResponse)
 async def sensibo_calibration(request: Request):
     form = await request.form()

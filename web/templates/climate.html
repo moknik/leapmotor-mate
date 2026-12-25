@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block autorefresh %}0{% endblock %}
+{% block title %}{{ t('ac_title') }} — LeapMotor Mate{% endblock %}
+
+{% block content %}
+{# Fork: air conditioning through Sensibo — history charts, units, control, tariff, model #}
+<div class="max-w-5xl mx-auto space-y-6">
+  <div class="flex items-center justify-between gap-3 flex-wrap">
+    <h1 class="text-2xl font-semibold text-white">❄️ {{ t('ac_title') }}</h1>
+    <div class="flex items-center gap-2 text-sm">
+      {% for v, key in (('day', 'meter_view_day'), ('week', 'climate_week'), ('month', 'meter_view_month')) %}
+      <a href="climate?view={{ v }}&d={{ day.isoformat() }}" class="px-3 py-1 rounded-lg border {% if view == v %}border-brand text-white{% else %}border-slate-700 text-slate-400{% endif %}">{{ t(key) }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="flex items-center justify-between">
+    <a href="climate?view={{ view }}&d={{ prev.isoformat() }}" class="text-slate-400 hover:text-white px-2">◀</a>
+    <div class="text-white font-medium">{{ range_label }}</div>
+    <a href="climate?view={{ view }}&d={{ next.isoformat() }}" class="text-slate-400 hover:text-white px-2">▶</a>
+  </div>
+
+  {% for c in charts %}
+  <div class="card p-4">
+    <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+      <h2 class="text-white font-medium">{{ c.room }}</h2>
+      <div class="text-xs text-slate-300">
+        {% if c.tavg is not none %}🌡 {{ c.tmin|dec(1) }}–{{ c.tmax|dec(1) }} °C ({{ t('climate_avg') }} {{ c.tavg|dec(1) }}){% endif %}
+        {% if c.havg is not none %} · 💧 {{ c.havg|dec(0) }} %{% endif %}
+        · ⏻ {{ c.on_h|dec(1) }} h
+      </div>
+    </div>
+    <svg viewBox="0 0 1000 250" class="w-full h-auto climate-chart" data-idx="{{ loop.index0 }}">
+      {% for b in c.bands %}<rect x="{{ b.x|round(1) }}" y="20" width="{{ b.w|round(2) }}" height="200" fill="{{ b.c }}" opacity="{{ b.o }}"/>{% endfor %}
+      <line x1="50" y1="220" x2="950" y2="220" stroke="#475569"/>
+      <text x="4" y="26" fill="#fb923c" font-size="11">{{ c.thi|dec(1) }} °C</text>
+      <text x="4" y="222" fill="#fb923c" font-size="11">{{ c.tlo|dec(1) }} °C</text>
+      <text x="996" y="26" fill="#38bdf8" font-size="11" text-anchor="end">{{ c.hhi|dec(0) }} %</text>
+      <text x="996" y="222" fill="#38bdf8" font-size="11" text-anchor="end">{{ c.hlo|dec(0) }} %</text>
+      {% for s in c.hum %}<polyline points="{{ s }}" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.8"/>{% endfor %}
+      {% for s in c.target %}<polyline points="{{ s }}" fill="none" stroke="#fde68a" stroke-width="1.2" stroke-dasharray="5 4"/>{% endfor %}
+      {% for s in c.temp %}<polyline points="{{ s }}" fill="none" stroke="#fb923c" stroke-width="2"/>{% endfor %}
+      {% for k in c.ticks %}<text x="{{ k.x|round(1) }}" y="238" fill="#94a3b8" font-size="11" text-anchor="middle">{{ k.label }}</text>{% endfor %}
+      <line class="climate-cursor" x1="0" y1="20" x2="0" y2="220" stroke="#f8fafc" stroke-width="1" opacity="0"/>
+      <rect x="50" y="20" width="900" height="200" fill="transparent" style="cursor:crosshair" class="climate-hit"/>
+    </svg>
+    <script type="application/json" class="climate-points">{{ c.points|tojson }}</script>
+    <div class="climate-pick mt-1 min-h-[1.25rem] text-xs text-slate-300">{{ t('meter_pick_hint') }}</div>
+    <div class="flex flex-wrap gap-4 text-xs text-slate-400 mt-1">
+      <span><span style="color:#fb923c">━</span> {{ t('climate_room_temp') }}</span>
+      <span><span style="color:#fde68a">┅</span> {{ t('climate_target') }}</span>
+      <span><span style="color:#38bdf8">━</span> {{ t('climate_humidity') }}</span>
+      <span><span style="color:#f97316">■</span> {{ t('ac_mode_heat') }}</span>
+      <span><span style="color:#38bdf8">■</span> {{ t('ac_mode_cool') }}</span>
+    </div>
+  </div>
+  {% else %}
+  <div class="card p-4 text-sm text-slate-400">{{ t('climate_no_history') }}</div>
+  {% endfor %}
+  <script>
+  document.querySelectorAll('.climate-chart').forEach(function (svg) {
+    const card = svg.closest('.card');
+    const pts = JSON.parse(card.querySelector('.climate-points').textContent || '[]');
+    const pick = card.querySelector('.climate-pick'), cur = svg.querySelector('.climate-cursor');
+    const L = {temp: {{ t('climate_room_temp')|tojson }}, hum: {{ t('climate_humidity')|tojson }},
+               target: {{ t('climate_target')|tojson }}, on: {{ t('climate_running')|tojson }}};
+    svg.querySelector('.climate-hit').addEventListener('click', function (ev) {
+      if (!pts.length) return;
+      const r = svg.getBoundingClientRect(); const x = (ev.clientX - r.left) / r.width * 1000;
+      let best = pts[0]; for (const p of pts) if (Math.abs(p.x - x) < Math.abs(best.x - x)) best = p;
+      cur.setAttribute('x1', best.x); cur.setAttribute('x2', best.x); cur.setAttribute('opacity', '0.8');
+      const f = (v, d) => v === null || v === undefined ? '—' : Number(v).toFixed(d).replace('.', ',');
+      pick.textContent = best.when + ' · ' + L.temp + ' ' + f(best.temp, 1) + ' °C · ' + L.hum + ' ' + f(best.hum, 0) + ' %'
+        + (best.on ? ' · ' + L.on + ' ' + best.on + ' % (' + (best.mode || '') + ')' + (best.target !== null ? ' · ' + L.target + ' ' + f(best.target, 0) + ' °C' : '') : ' · ⏻ off');
+    });
+  });
+  </script>
+
+  <!-- Air conditioning through Sensibo (web/sensibo.py) -->
+  <div class="card p-4">
+    <h2 class="text-white font-medium mb-1">❄️ {{ t('ac_title') }} (Sensibo)</h2>
+    <p class="text-xs text-slate-400 mb-3">{{ t('ac_hint') }}</p>
+    <div id="sensibo-status" class="mb-3 text-sm" hx-get="api/sensibo/status" hx-trigger="load, every 120s" hx-swap="innerHTML"></div>
+    {% if sb_last %}<div class="text-xs text-slate-500 mb-2">{{ t('meter_nt_last') }}: {{ sb_last }}</div>{% endif %}
+    {% if sb_enabled %}
+    <div class="border-t border-slate-800 pt-3 mt-2 mb-3">
+      <div class="text-sm text-white font-medium mb-1">📐 {{ t('acm_title') }}</div>
+      <p class="text-xs text-slate-400 mb-2">{{ t('acm_hint') }}</p>
+      <div class="text-xs text-slate-300 mb-2">
+        {% if acm.r2 is not none %}{{ t('acm_fit') }}: R² {{ (acm.r2 * 100)|dec(0) }} % · {{ acm.days }} {{ t('acm_days') }}{% else %}{{ t('acm_learning') }}{% if acm.days %} ({{ acm.days }} {{ t('acm_days') }}){% endif %}{% endif %}
+      </div>
+      {% if acm.pods %}
+      <table class="w-full text-xs mb-2"><thead class="text-slate-400 text-left"><tr>
+        <th class="py-1">{{ t('acm_unit') }}</th><th class="text-right">{{ t('acm_reg') }}</th><th class="text-right">{{ t('acm_cal') }}</th><th class="text-right">{{ t('acm_used') }}</th></tr></thead>
+        <tbody>{% for p in acm.pods %}<tr class="border-t border-slate-800">
+          <td class="py-1 text-white">{{ p.room }}</td>
+          <td class="text-right">{% if p.reg_kw is not none %}{{ p.reg_kw|dec(2) }} kW{% else %}—{% endif %}</td>
+          <td class="text-right">{% if p.cal_kw is not none %}{{ p.cal_kw|dec(2) }} kW ({{ p.cal_n }}×{% if p.cal_spread is defined %}, ±{{ (p.cal_spread * 50)|dec(0) }} %{% endif %}){% else %}—{% endif %}</td>
+          <td class="text-right text-orange-300">{% if p.kw is not none %}{{ p.kw|dec(2) }} kW{% else %}—{% endif %}</td>
+        </tr>{% endfor %}</tbody></table>
+      {% endif %}
+      <form hx-post="api/sensibo/calibration" hx-target="#acm-feedback" hx-trigger="change" class="flex items-center gap-3 text-sm flex-wrap">
+        <label class="flex items-center gap-2">
+          <input type="checkbox" name="ac_calibration_enabled" value="1" class="accent-brand" {% if acm.enabled %}checked{% endif %}>
+          <span class="text-white">{{ t('acm_cal_switch') }}</span>
+        </label>
+        <button type="button" class="rounded-lg border border-slate-600 text-slate-200 px-2.5 py-1 text-xs" hx-post="api/sensibo/refit" hx-target="#acm-feedback">↻ {{ t('acm_refit') }}</button>
+        <span id="acm-feedback"></span>
+      </form>
+      {% if acm.cal %}
+      <table class="w-full text-xs mt-2"><tbody>{% for c in acm.cal %}<tr class="border-t border-slate-800">
+        <td class="py-1">{{ c.when }}</td><td>{{ c.room }}</td>
+        <td class="text-right">{% if c.delta_kw is not none %}{{ c.delta_kw|dec(2) }} kW{% else %}{{ t('acm_status_' ~ c.status) }}{% endif %}</td>
+      </tr>{% endfor %}</tbody></table>
+      {% endif %}
+    </div>
+    {% endif %}
+    <details {% if not sb_enabled %}open{% endif %}>
+      <summary class="text-xs text-slate-400 cursor-pointer">{{ t('charger_settings') }}</summary>
+      <form hx-post="api/sensibo/settings" hx-target="#sensibo-feedback" hx-swap="innerHTML" class="space-y-3 text-sm mt-3">
+        <label class="flex items-center gap-2">
+          <input type="checkbox" name="sensibo_enabled" value="1" class="accent-brand" {% if sb_enabled %}checked{% endif %}>
+          <span class="text-white">{{ t('ac_enable') }}</span>
+        </label>
+        <label class="block max-w-md"><span class="text-slate-400 text-xs">API key</span>
+          <input type="password" name="sensibo_api_key" value="" autocomplete="off"
+                 placeholder="{% if sb_has_key %}{{ t('meter_password_kept') }}{% endif %}"
+                 class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-white"></label>
+        <div class="flex items-center gap-3">
+          <button type="submit" class="rounded-lg bg-brand text-white px-3 py-1.5 text-sm">{{ t('save') }}</button>
+          <span id="sensibo-feedback"></span>
+        </div>
+        <p class="text-xs text-slate-500">{{ t('ac_key_help') }}</p>
+      </form>
+    </details>
+  </div>
+
+</div>
+{% endblock %}

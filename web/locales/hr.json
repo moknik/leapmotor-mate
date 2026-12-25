@@ -1922,7 +1922,15 @@
     "acm_status_running": "u tijeku",
     "acm_status_waiting_data": "čeka podatke",
     "acm_status_void": "nema podataka",
-    "acm_status_done": "gotovo"
+    "acm_status_done": "gotovo",
+    "nav_climate": "Klima",
+    "climate_week": "Tjedan",
+    "climate_avg": "prosj.",
+    "climate_room_temp": "Temperatura prostorije",
+    "climate_target": "Zadana",
+    "climate_humidity": "Vlaga",
+    "climate_running": "radi",
+    "climate_no_history": "Još nema očitanja za ovo razdoblje."
   },
   "months": {
     "full": [

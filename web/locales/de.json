@@ -1922,7 +1922,15 @@
     "acm_status_running": "läuft",
     "acm_status_waiting_data": "wartet auf Zählerdaten",
     "acm_status_void": "keine Daten",
-    "acm_status_done": "fertig"
+    "acm_status_done": "fertig",
+    "nav_climate": "Klimaanlage",
+    "climate_week": "Woche",
+    "climate_avg": "Ø",
+    "climate_room_temp": "Raumtemperatur",
+    "climate_target": "Soll",
+    "climate_humidity": "Feuchte",
+    "climate_running": "an",
+    "climate_no_history": "Noch keine Messwerte für diesen Zeitraum."
   },
   "months": {
     "full": [

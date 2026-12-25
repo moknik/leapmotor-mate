@@ -214,6 +214,46 @@ def on_fraction_by_pod(start_utc, end_utc) -> dict:
     return {s: {p: n / tot for p, (n, tot) in v.items()} for s, v in acc.items()}
 
 
+def history(start_utc, end_utc, bucket_min: int = 0) -> dict:
+    """{pod_id: {"room", "points": [{t, on, mode, target_c, temp_c, humidity}]}} of the window.
+    With bucket_min the readings are averaged per bucket (temperature, humidity, target) and `on`
+    becomes the share of readings with the unit running — for weeks and months."""
+    db = _rw()
+    try:
+        rows = db.execute("SELECT ts, pod_id, room, ac_on, mode, target_c, temp_c, humidity FROM sensibo_samples "
+                          "WHERE ts >= ? AND ts < ? ORDER BY ts",
+                          (start_utc.strftime("%Y-%m-%dT%H:%M:%SZ"), end_utc.strftime("%Y-%m-%dT%H:%M:%SZ"))).fetchall()
+    finally:
+        db.close()
+    out = {}
+    for ts, pod, room, on, mode, target, temp, hum in rows:
+        t = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        if bucket_min:
+            t = t.replace(minute=t.minute - t.minute % bucket_min if bucket_min < 60 else 0, second=0)
+            if bucket_min >= 60:
+                t = t.replace(hour=t.hour - t.hour % (bucket_min // 60))
+        d = out.setdefault(pod, {"room": room, "points": {}})
+        d["room"] = room or d["room"]
+        b = d["points"].setdefault(t, {"t": t, "n": 0, "on": 0.0, "mode": mode, "target": [], "temp": [], "hum": []})
+        b["n"] += 1
+        b["on"] += 1 if on else 0
+        b["mode"] = mode or b["mode"]
+        if target is not None and on:
+            b["target"].append(target)
+        if temp is not None:
+            b["temp"].append(temp)
+        if hum is not None:
+            b["hum"].append(hum)
+    for d in out.values():
+        pts = []
+        for b in sorted(d["points"].values(), key=lambda x: x["t"]):
+            avg = (lambda v: sum(v) / len(v) if v else None)
+            pts.append({"t": b["t"], "on": b["on"] / b["n"], "mode": b["mode"], "target_c": avg(b["target"]),
+                        "temp_c": avg(b["temp"]), "humidity": avg(b["hum"])})
+        d["points"] = pts
+    return out
+
+
 def first_sample_at():
     db = _rw()
     try:

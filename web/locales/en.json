@@ -1922,7 +1922,15 @@
     "acm_status_running": "running",
     "acm_status_waiting_data": "waiting for meter data",
     "acm_status_void": "no data",
-    "acm_status_done": "done"
+    "acm_status_done": "done",
+    "nav_climate": "Air conditioning",
+    "climate_week": "Week",
+    "climate_avg": "avg",
+    "climate_room_temp": "Room temperature",
+    "climate_target": "Target",
+    "climate_humidity": "Humidity",
+    "climate_running": "running",
+    "climate_no_history": "No readings for this period yet."
   },
   "months": {
     "full": [

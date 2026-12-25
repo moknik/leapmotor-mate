@@ -1922,7 +1922,15 @@
     "acm_status_running": "probíhá",
     "acm_status_waiting_data": "čeká na data z ČEZ",
     "acm_status_void": "bez dat",
-    "acm_status_done": "hotovo"
+    "acm_status_done": "hotovo",
+    "nav_climate": "Klimatizace",
+    "climate_week": "Týden",
+    "climate_avg": "průměr",
+    "climate_room_temp": "Teplota v místnosti",
+    "climate_target": "Nastavená",
+    "climate_humidity": "Vlhkost",
+    "climate_running": "v chodu",
+    "climate_no_history": "Pro toto období zatím nejsou data."
   },
   "months": {
     "full": [

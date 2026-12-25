@@ -1922,7 +1922,15 @@
     "acm_status_running": "bezig",
     "acm_status_waiting_data": "wacht op meterdata",
     "acm_status_void": "geen data",
-    "acm_status_done": "klaar"
+    "acm_status_done": "klaar",
+    "nav_climate": "Airco",
+    "climate_week": "Week",
+    "climate_avg": "gem.",
+    "climate_room_temp": "Kamertemperatuur",
+    "climate_target": "Ingesteld",
+    "climate_humidity": "Vochtigheid",
+    "climate_running": "aan",
+    "climate_no_history": "Nog geen metingen voor deze periode."
   },
   "months": {
     "full": [

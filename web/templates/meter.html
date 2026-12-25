@@ -212,65 +212,6 @@
     </details>
   </div>
 
-  <!-- Air conditioning through Sensibo (web/sensibo.py) -->
-  <div class="card p-4">
-    <h2 class="text-white font-medium mb-1">❄️ {{ t('ac_title') }} (Sensibo)</h2>
-    <p class="text-xs text-slate-400 mb-3">{{ t('ac_hint') }}</p>
-    <div id="sensibo-status" class="mb-3 text-sm" hx-get="api/sensibo/status" hx-trigger="load, every 120s" hx-swap="innerHTML"></div>
-    {% if sb_last %}<div class="text-xs text-slate-500 mb-2">{{ t('meter_nt_last') }}: {{ sb_last }}</div>{% endif %}
-    {% if sb_enabled %}
-    <div class="border-t border-slate-800 pt-3 mt-2 mb-3">
-      <div class="text-sm text-white font-medium mb-1">📐 {{ t('acm_title') }}</div>
-      <p class="text-xs text-slate-400 mb-2">{{ t('acm_hint') }}</p>
-      <div class="text-xs text-slate-300 mb-2">
-        {% if acm.r2 is not none %}{{ t('acm_fit') }}: R² {{ (acm.r2 * 100)|dec(0) }} % · {{ acm.days }} {{ t('acm_days') }}{% else %}{{ t('acm_learning') }}{% if acm.days %} ({{ acm.days }} {{ t('acm_days') }}){% endif %}{% endif %}
-      </div>
-      {% if acm.pods %}
-      <table class="w-full text-xs mb-2"><thead class="text-slate-400 text-left"><tr>
-        <th class="py-1">{{ t('acm_unit') }}</th><th class="text-right">{{ t('acm_reg') }}</th><th class="text-right">{{ t('acm_cal') }}</th><th class="text-right">{{ t('acm_used') }}</th></tr></thead>
-        <tbody>{% for p in acm.pods %}<tr class="border-t border-slate-800">
-          <td class="py-1 text-white">{{ p.room }}</td>
-          <td class="text-right">{% if p.reg_kw is not none %}{{ p.reg_kw|dec(2) }} kW{% else %}—{% endif %}</td>
-          <td class="text-right">{% if p.cal_kw is not none %}{{ p.cal_kw|dec(2) }} kW ({{ p.cal_n }}×{% if p.cal_spread is defined %}, ±{{ (p.cal_spread * 50)|dec(0) }} %{% endif %}){% else %}—{% endif %}</td>
-          <td class="text-right text-orange-300">{% if p.kw is not none %}{{ p.kw|dec(2) }} kW{% else %}—{% endif %}</td>
-        </tr>{% endfor %}</tbody></table>
-      {% endif %}
-      <form hx-post="api/sensibo/calibration" hx-target="#acm-feedback" hx-trigger="change" class="flex items-center gap-3 text-sm flex-wrap">
-        <label class="flex items-center gap-2">
-          <input type="checkbox" name="ac_calibration_enabled" value="1" class="accent-brand" {% if acm.enabled %}checked{% endif %}>
-          <span class="text-white">{{ t('acm_cal_switch') }}</span>
-        </label>
-        <button type="button" class="rounded-lg border border-slate-600 text-slate-200 px-2.5 py-1 text-xs" hx-post="api/sensibo/refit" hx-target="#acm-feedback">↻ {{ t('acm_refit') }}</button>
-        <span id="acm-feedback"></span>
-      </form>
-      {% if acm.cal %}
-      <table class="w-full text-xs mt-2"><tbody>{% for c in acm.cal %}<tr class="border-t border-slate-800">
-        <td class="py-1">{{ c.when }}</td><td>{{ c.room }}</td>
-        <td class="text-right">{% if c.delta_kw is not none %}{{ c.delta_kw|dec(2) }} kW{% else %}{{ t('acm_status_' ~ c.status) }}{% endif %}</td>
-      </tr>{% endfor %}</tbody></table>
-      {% endif %}
-    </div>
-    {% endif %}
-    <details {% if not sb_enabled %}open{% endif %}>
-      <summary class="text-xs text-slate-400 cursor-pointer">{{ t('charger_settings') }}</summary>
-      <form hx-post="api/sensibo/settings" hx-target="#sensibo-feedback" hx-swap="innerHTML" class="space-y-3 text-sm mt-3">
-        <label class="flex items-center gap-2">
-          <input type="checkbox" name="sensibo_enabled" value="1" class="accent-brand" {% if sb_enabled %}checked{% endif %}>
-          <span class="text-white">{{ t('ac_enable') }}</span>
-        </label>
-        <label class="block max-w-md"><span class="text-slate-400 text-xs">API key</span>
-          <input type="password" name="sensibo_api_key" value="" autocomplete="off"
-                 placeholder="{% if sb_has_key %}{{ t('meter_password_kept') }}{% endif %}"
-                 class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-white"></label>
-        <div class="flex items-center gap-3">
-          <button type="submit" class="rounded-lg bg-brand text-white px-3 py-1.5 text-sm">{{ t('save') }}</button>
-          <span id="sensibo-feedback"></span>
-        </div>
-        <p class="text-xs text-slate-500">{{ t('ac_key_help') }}</p>
-      </form>
-    </details>
-  </div>
-
   <!-- 15 A or 16 A: the long-running comparison (web/charge_study.py) -->
   {% if ch_enabled %}
   <div class="card p-4 overflow-x-auto">

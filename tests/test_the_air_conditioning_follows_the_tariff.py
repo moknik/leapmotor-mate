@@ -160,3 +160,24 @@ def test_three_tests_take_over_from_the_regression(home):
     db_reader.set_setting("ac_model", '{"r2": 0.4, "pods": {"abc": {"reg_kw": 1.0}}}')
     p = M.model()["pods"]["abc"]
     assert (p["kw"], p["source"], p["cal_n"]) == (1.8, "calibration", 3)
+
+
+def test_the_climate_page_draws_the_history(home, monkeypatch):
+    pytest.importorskip("httpx")
+    from starlette.testclient import TestClient
+    import main
+    db_reader.set_setting("setup_complete", "1")
+    t0 = datetime(2026, 12, 25, 9, 0, tzinfo=timezone.utc)
+    for i in range(60):
+        POD["measurements"] = {"temperature": 20 + i * 0.05, "humidity": 50 + (i % 5)}
+        POD["acState"]["on"] = i % 20 < 12
+        SB.poll_once(t0 + timedelta(minutes=2 * i))
+    h = SB.history(t0, t0 + timedelta(hours=3))["abc"]
+    assert h["room"] == "Obývák" and len(h["points"]) == 60
+    week = SB.history(t0, t0 + timedelta(hours=3), 30)["abc"]["points"]
+    assert len(week) == 4 and 0 < week[0]["on"] < 1          # two hours in half-hour buckets
+    c = TestClient(main.app)
+    for view in ("day", "week", "month"):
+        r = c.get(f"/climate?view={view}&d=2026-12-25")
+        assert r.status_code == 200 and "Obývák" in r.text and "<polyline" in r.text, view
+    assert "sensibo-status" not in c.get("/meter").text          # the card moved to its own page

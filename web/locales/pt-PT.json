@@ -1922,7 +1922,15 @@
     "acm_status_running": "a decorrer",
     "acm_status_waiting_data": "à espera dos dados",
     "acm_status_void": "sem dados",
-    "acm_status_done": "feito"
+    "acm_status_done": "feito",
+    "nav_climate": "Ar condicionado",
+    "climate_week": "Semana",
+    "climate_avg": "média",
+    "climate_room_temp": "Temperatura da divisão",
+    "climate_target": "Definida",
+    "climate_humidity": "Humidade",
+    "climate_running": "ligado",
+    "climate_no_history": "Ainda sem leituras neste período."
   },
   "months": {
     "full": [
