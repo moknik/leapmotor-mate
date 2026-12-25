@@ -359,13 +359,21 @@ def breakdown(start_local: datetime, end_local: datetime, tz) -> dict:
     stored = hdo_days()
     ac_on = _ac_on_slots(s_utc, e_utc)
     base = ac_baseline(meter, car, ac_on) if ac_on else None
+    learned = None
+    if ac_on is not None:
+        try:
+            import ac_model
+            learned = ac_model.estimate_slots(s_utc, e_utc, meter, car)
+        except Exception:  # noqa: BLE001
+            learned = None
     slots, tot = [], {"kwh": 0.0, "car": 0.0, "nt": 0.0, "car_nt": 0.0, "ac": 0.0, "ac_nt": 0.0,
-                      "exact_hdo": True, "has_ac": ac_on is not None}
+                      "exact_hdo": True, "has_ac": ac_on is not None, "ac_learned": learned is not None}
     for ts in sorted(meter):
         local = ts.astimezone(tz)
         kwh = meter[ts] * 0.25
         c = min(car.get(ts, 0.0), kwh)
-        a = ac_share(kwh - c, ac_on.get(ts, 0) if ac_on else 0, base)
+        a = (learned.get(ts, 0.0) if learned is not None
+             else ac_share(kwh - c, ac_on.get(ts, 0) if ac_on else 0, base))
         ivs, exact = nt_schedule_for(local.date(), stored)
         nt = is_nt(local, ivs)
         tot["exact_hdo"] = tot["exact_hdo"] and exact

@@ -1906,7 +1906,23 @@
     "ac_rule_setback": "baixar",
     "ac_enable": "Ler e comandar as unidades",
     "ac_need_key": "Introduza primeiro a chave API Sensibo.",
-    "ac_key_help": "A chave cria-se em home.sensibo.com → conta → API. É guardada cifrada e enviada só à Sensibo."
+    "ac_key_help": "A chave cria-se em home.sensibo.com → conta → API. É guardada cifrada e enviada só à Sensibo.",
+    "acm_title": "Quanto consomem as unidades",
+    "acm_hint": "Aprendido de duas formas: regressão sobre o histórico e testes de calibração (uma vez por dia em tarifa baixa a unidade é desligada um quarto de hora e mede-se a descida). Três testes substituem a regressão.",
+    "acm_fit": "Regressão",
+    "acm_days": "dias de dados",
+    "acm_learning": "Ainda a aprender (precisa de cerca de 5 dias)",
+    "acm_unit": "Unidade",
+    "acm_reg": "regressão",
+    "acm_cal": "testes",
+    "acm_used": "usado",
+    "acm_cal_switch": "Testes de calibração (uma unidade desligada um quarto de hora por dia)",
+    "acm_refit": "Recalcular",
+    "acm_refitted": "Recalculado sobre {d} dias.",
+    "acm_status_running": "a decorrer",
+    "acm_status_waiting_data": "à espera dos dados",
+    "acm_status_void": "sem dados",
+    "acm_status_done": "feito"
   },
   "months": {
     "full": [

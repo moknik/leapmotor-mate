@@ -1906,7 +1906,23 @@
     "ac_rule_setback": "obniż o",
     "ac_enable": "Odczytuj i steruj urządzeniami",
     "ac_need_key": "Najpierw wpisz klucz API Sensibo.",
-    "ac_key_help": "Klucz tworzysz na home.sensibo.com → konto → API. Jest szyfrowany i wysyłany tylko do Sensibo."
+    "ac_key_help": "Klucz tworzysz na home.sensibo.com → konto → API. Jest szyfrowany i wysyłany tylko do Sensibo.",
+    "acm_title": "Ile pobierają urządzenia",
+    "acm_hint": "Uczone na dwa sposoby: regresja na historii i testy kalibracyjne (raz dziennie w taryfie niskiej urządzenie jest wyłączane na kwadrans i mierzy się spadek). Trzy testy zastępują regresję.",
+    "acm_fit": "Regresja",
+    "acm_days": "dni danych",
+    "acm_learning": "Wciąż się uczy (potrzeba ok. 5 dni)",
+    "acm_unit": "Urządzenie",
+    "acm_reg": "regresja",
+    "acm_cal": "testy",
+    "acm_used": "użyte",
+    "acm_cal_switch": "Testy kalibracyjne (urządzenie wyłączone na kwadrans dziennie)",
+    "acm_refit": "Przelicz",
+    "acm_refitted": "Przeliczono z {d} dni.",
+    "acm_status_running": "trwa",
+    "acm_status_waiting_data": "czeka na dane",
+    "acm_status_void": "brak danych",
+    "acm_status_done": "gotowe"
   },
   "months": {
     "full": [

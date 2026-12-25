@@ -1906,7 +1906,23 @@
     "ac_rule_setback": "lower by",
     "ac_enable": "Read and control the units",
     "ac_need_key": "Enter the Sensibo API key first.",
-    "ac_key_help": "The key is made at home.sensibo.com → account → API. It is stored encrypted and sent only to Sensibo."
+    "ac_key_help": "The key is made at home.sensibo.com → account → API. It is stored encrypted and sent only to Sensibo.",
+    "acm_title": "How much the units draw",
+    "acm_hint": "Learned two ways: a regression over the history (house energy per quarter hour against which units ran, the time of day and the outside temperature) and calibration tests (once a day in the low tariff a heating unit is switched off for one quarter hour, and the drop is measured when ČEZ publishes the data). Three tests replace the regression.",
+    "acm_fit": "Regression",
+    "acm_days": "days of data",
+    "acm_learning": "Still learning (needs about 5 days of readings)",
+    "acm_unit": "Unit",
+    "acm_reg": "regression",
+    "acm_cal": "tests",
+    "acm_used": "used",
+    "acm_cal_switch": "Calibration tests (one unit off for a quarter hour a day, low tariff, 10:00–15:30)",
+    "acm_refit": "Recompute",
+    "acm_refitted": "Recomputed over {d} days.",
+    "acm_status_running": "running",
+    "acm_status_waiting_data": "waiting for meter data",
+    "acm_status_void": "no data",
+    "acm_status_done": "done"
   },
   "months": {
     "full": [

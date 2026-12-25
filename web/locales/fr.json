@@ -1906,7 +1906,23 @@
     "ac_rule_setback": "baisser de",
     "ac_enable": "Lire et piloter les unités",
     "ac_need_key": "Saisissez d'abord la clé API Sensibo.",
-    "ac_key_help": "La clé se crée sur home.sensibo.com → compte → API. Elle est chiffrée et envoyée uniquement à Sensibo."
+    "ac_key_help": "La clé se crée sur home.sensibo.com → compte → API. Elle est chiffrée et envoyée uniquement à Sensibo.",
+    "acm_title": "Ce que consomment les unités",
+    "acm_hint": "Appris de deux façons : régression sur l'historique et tests d'étalonnage (une fois par jour en heures creuses une unité est coupée un quart d'heure et la baisse est mesurée). Trois tests remplacent la régression.",
+    "acm_fit": "Régression",
+    "acm_days": "jours de données",
+    "acm_learning": "Apprentissage en cours (environ 5 jours nécessaires)",
+    "acm_unit": "Unité",
+    "acm_reg": "régression",
+    "acm_cal": "tests",
+    "acm_used": "utilisé",
+    "acm_cal_switch": "Tests d'étalonnage (une unité coupée un quart d'heure par jour)",
+    "acm_refit": "Recalculer",
+    "acm_refitted": "Recalculé sur {d} jours.",
+    "acm_status_running": "en cours",
+    "acm_status_waiting_data": "en attente des données",
+    "acm_status_void": "pas de données",
+    "acm_status_done": "fait"
   },
   "months": {
     "full": [

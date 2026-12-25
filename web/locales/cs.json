@@ -1906,7 +1906,23 @@
     "ac_rule_setback": "stáhnout o",
     "ac_enable": "Číst a ovládat jednotky",
     "ac_need_key": "Nejdřív zadejte API klíč Sensibo.",
-    "ac_key_help": "Klíč vytvoříte na home.sensibo.com → účet → API. Ukládá se zašifrovaný a posílá se jen do Sensibo."
+    "ac_key_help": "Klíč vytvoříte na home.sensibo.com → účet → API. Ukládá se zašifrovaný a posílá se jen do Sensibo.",
+    "acm_title": "Kolik jednotky berou",
+    "acm_hint": "Učí se dvěma způsoby. Regrese z historie porovnává spotřebu domu po čtvrthodinách s tím, které jednotky běžely, s denní dobou a venkovní teplotou. Kalibrační test jednou denně v nízkém tarifu vypne topící jednotku na jednu čtvrthodinu a změří pokles, až ČEZ data zveřejní. Po třech testech nahradí regresi.",
+    "acm_fit": "Regrese",
+    "acm_days": "dní dat",
+    "acm_learning": "Zatím se učí (potřebuje asi 5 dní dat)",
+    "acm_unit": "Jednotka",
+    "acm_reg": "regrese",
+    "acm_cal": "testy",
+    "acm_used": "použito",
+    "acm_cal_switch": "Kalibrační testy (jedna jednotka denně na čtvrthodinu vypnutá, nízký tarif 10:00–15:30)",
+    "acm_refit": "Přepočítat",
+    "acm_refitted": "Přepočteno za {d} dní.",
+    "acm_status_running": "probíhá",
+    "acm_status_waiting_data": "čeká na data z ČEZ",
+    "acm_status_void": "bez dat",
+    "acm_status_done": "hotovo"
   },
   "months": {
     "full": [

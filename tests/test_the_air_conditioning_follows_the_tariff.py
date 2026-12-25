@@ -112,3 +112,51 @@ def test_every_language_has_the_ac_texts():
     for p in (pathlib.Path(__file__).parent.parent / "web" / "locales").glob("*.json"):
         tr = json.loads(p.read_text(encoding="utf-8"))["translations"]
         assert not [k for k in keys if not tr.get(k)], p.name
+
+
+# ── the learned model and the calibration tests ───────────────────────────────────────────────
+
+import ac_model as M
+
+
+def test_the_regression_finds_a_units_power():
+    import random
+    rnd = random.Random(1)
+    rows = []
+    t0 = datetime(2026, 12, 1, tzinfo=PRG)
+    for i in range(96 * 7):
+        t = t0 + timedelta(minutes=15 * i)
+        on = 1.0 if rnd.random() < 0.5 else 0.0
+        hdd = 10.0 + rnd.random() * 5
+        y = 0.1 + 0.01 * hdd + 0.5 * on + rnd.gauss(0, 0.02)      # 0.5 kWh / ¼ h = 2 kW
+        rows.append((M.features(t, hdd, {"a": on}, ["a"]), y))
+    beta, r2 = M.fit(rows)
+    assert beta[-1] * 4 == pytest.approx(2.0, abs=0.05) and r2 > 0.9
+
+
+def test_a_calibration_test_runs_restores_and_measures(home, monkeypatch):
+    HM.store_hdo([{"day": "2026-12-26", "intervals": [["00:00", "02:00"], ["03:00", "10:10"], ["11:10", "17:40"]]}])
+    db_reader.set_setting("ac_calibration_enabled", "1")
+    now = datetime(2026, 12, 26, 11, 50, tzinfo=PRG).astimezone(timezone.utc)
+    assert M.calibration_tick(now, SB.poll_once()) == ["Obývák: test started"]
+    assert POD["acState"]["on"] is False
+    c = M.calibrations()[0]
+    assert c["q_before"] == "2026-12-26T10:30:00Z" and c["q_off"] == "2026-12-26T11:00:00Z"
+    assert M.calibration_tick(now + timedelta(minutes=5), SB.poll_once()) == []          # still in its quarter
+    assert M.calibration_tick(now + timedelta(minutes=26), SB.poll_once()) == ["Obývák: test over, back on"]
+    assert POD["acState"]["on"] is True and POD["acState"]["targetTemperature"] == 22
+    # The meter arrives later: 3.0 kW in the quarter before, 1.2 kW with the unit off.
+    HM.store_profile([("2026-12-26T10:30:00Z", 3.0), ("2026-12-26T11:00:00Z", 1.2)])
+    assert M.calibration_tick(now + timedelta(hours=9), SB.poll_once()) == ["Obývák: measured 1.80 kW"]
+    assert M.calibration_tick(now + timedelta(days=1), SB.poll_once()) == []              # once a day: done today
+
+
+def test_three_tests_take_over_from_the_regression(home):
+    db = M._rw()
+    for kw in (1.6, 1.8, 2.0):
+        db.execute("INSERT INTO ac_calibration (pod_id, room, status, delta_kw) VALUES ('abc', 'Obývák', 'done', ?)", (kw,))
+    db.commit()
+    db.close()
+    db_reader.set_setting("ac_model", '{"r2": 0.4, "pods": {"abc": {"reg_kw": 1.0}}}')
+    p = M.model()["pods"]["abc"]
+    assert (p["kw"], p["source"], p["cal_n"]) == (1.8, "calibration", 3)

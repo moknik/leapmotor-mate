@@ -1906,7 +1906,23 @@
     "ac_rule_setback": "verlagen met",
     "ac_enable": "Units uitlezen en bedienen",
     "ac_need_key": "Vul eerst de Sensibo-API-sleutel in.",
-    "ac_key_help": "De sleutel maak je op home.sensibo.com → account → API. Hij wordt versleuteld bewaard en alleen naar Sensibo gestuurd."
+    "ac_key_help": "De sleutel maak je op home.sensibo.com → account → API. Hij wordt versleuteld bewaard en alleen naar Sensibo gestuurd.",
+    "acm_title": "Wat de units verbruiken",
+    "acm_hint": "Op twee manieren geleerd: regressie over de historie en kalibratietests (eenmaal per dag in het lage tarief gaat een unit een kwartier uit en wordt de daling gemeten). Drie tests vervangen de regressie.",
+    "acm_fit": "Regressie",
+    "acm_days": "dagen data",
+    "acm_learning": "Nog aan het leren (ongeveer 5 dagen nodig)",
+    "acm_unit": "Unit",
+    "acm_reg": "regressie",
+    "acm_cal": "tests",
+    "acm_used": "gebruikt",
+    "acm_cal_switch": "Kalibratietests (een unit dagelijks een kwartier uit)",
+    "acm_refit": "Herberekenen",
+    "acm_refitted": "Herberekend over {d} dagen.",
+    "acm_status_running": "bezig",
+    "acm_status_waiting_data": "wacht op meterdata",
+    "acm_status_void": "geen data",
+    "acm_status_done": "klaar"
   },
   "months": {
     "full": [

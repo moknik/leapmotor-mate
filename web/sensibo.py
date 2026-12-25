@@ -196,6 +196,24 @@ def on_slots(start_utc, end_utc) -> dict:
     return {k: sum(v.values()) for k, v in seen.items()}
 
 
+def on_fraction_by_pod(start_utc, end_utc) -> dict:
+    """{slot start UTC: {pod_id: share of the quarter hour it ran, 0–1}} from the readings."""
+    from home_meter import _floor_slot
+    db = _rw()
+    try:
+        rows = db.execute("SELECT ts, pod_id, ac_on FROM sensibo_samples WHERE ts >= ? AND ts < ? ORDER BY ts",
+                          (start_utc.strftime("%Y-%m-%dT%H:%M:%SZ"), end_utc.strftime("%Y-%m-%dT%H:%M:%SZ"))).fetchall()
+    finally:
+        db.close()
+    acc = {}
+    for ts, pod, on in rows:
+        slot = _floor_slot(datetime.fromisoformat(ts.replace("Z", "+00:00")))
+        a = acc.setdefault(slot, {}).setdefault(pod, [0, 0])
+        a[0] += 1 if on else 0
+        a[1] += 1
+    return {s: {p: n / tot for p, (n, tot) in v.items()} for s, v in acc.items()}
+
+
 def first_sample_at():
     db = _rw()
     try:
@@ -296,6 +314,13 @@ def start_background() -> None:
                 tariff_tick(pods_now=ps)
             except Exception as e:  # noqa: BLE001
                 log.debug("sensibo poll failed: %s", e)
+                continue
+            try:                   # learning how much each unit draws
+                import ac_model
+                ac_model.calibration_tick(pods_now=ps)
+                ac_model.maybe_refit()
+            except Exception as e:  # noqa: BLE001
+                log.debug("ac_model skipped: %s", e)
 
     threading.Thread(target=_loop, daemon=True).start()
     log.info("sensibo polling started (every %ss)", _POLL_S)

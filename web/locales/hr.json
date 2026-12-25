@@ -1906,7 +1906,23 @@
     "ac_rule_setback": "smanji za",
     "ac_enable": "Čitaj i upravljaj jedinicama",
     "ac_need_key": "Najprije unesite Sensibo API ključ.",
-    "ac_key_help": "Ključ se izrađuje na home.sensibo.com → račun → API. Sprema se šifriran i šalje samo Sensibu."
+    "ac_key_help": "Ključ se izrađuje na home.sensibo.com → račun → API. Sprema se šifriran i šalje samo Sensibu.",
+    "acm_title": "Koliko jedinice troše",
+    "acm_hint": "Uči se na dva načina: regresija nad poviješću i kalibracijski testovi (jednom dnevno u niskoj tarifi jedinica se isključi na četvrt sata i mjeri se pad). Tri testa zamjenjuju regresiju.",
+    "acm_fit": "Regresija",
+    "acm_days": "dana podataka",
+    "acm_learning": "Još uči (treba oko 5 dana)",
+    "acm_unit": "Jedinica",
+    "acm_reg": "regresija",
+    "acm_cal": "testovi",
+    "acm_used": "korišteno",
+    "acm_cal_switch": "Kalibracijski testovi (jedna jedinica dnevno četvrt sata isključena)",
+    "acm_refit": "Ponovno izračunaj",
+    "acm_refitted": "Izračunato za {d} dana.",
+    "acm_status_running": "u tijeku",
+    "acm_status_waiting_data": "čeka podatke",
+    "acm_status_void": "nema podataka",
+    "acm_status_done": "gotovo"
   },
   "months": {
     "full": [

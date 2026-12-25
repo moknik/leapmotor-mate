@@ -1906,7 +1906,23 @@
     "ac_rule_setback": "absenken um",
     "ac_enable": "Geräte lesen und steuern",
     "ac_need_key": "Zuerst den Sensibo-API-Schlüssel eingeben.",
-    "ac_key_help": "Der Schlüssel entsteht auf home.sensibo.com → Konto → API. Er wird verschlüsselt gespeichert und nur an Sensibo gesendet."
+    "ac_key_help": "Der Schlüssel entsteht auf home.sensibo.com → Konto → API. Er wird verschlüsselt gespeichert und nur an Sensibo gesendet.",
+    "acm_title": "Was die Geräte ziehen",
+    "acm_hint": "Auf zwei Wegen gelernt: Regression über die Historie und Kalibriertests (einmal täglich im Niedertarif wird ein Gerät eine Viertelstunde ausgeschaltet und der Rückgang gemessen). Drei Tests ersetzen die Regression.",
+    "acm_fit": "Regression",
+    "acm_days": "Tage Daten",
+    "acm_learning": "Lernt noch (braucht etwa 5 Tage)",
+    "acm_unit": "Gerät",
+    "acm_reg": "Regression",
+    "acm_cal": "Tests",
+    "acm_used": "verwendet",
+    "acm_cal_switch": "Kalibriertests (ein Gerät täglich eine Viertelstunde aus)",
+    "acm_refit": "Neu berechnen",
+    "acm_refitted": "Über {d} Tage neu berechnet.",
+    "acm_status_running": "läuft",
+    "acm_status_waiting_data": "wartet auf Zählerdaten",
+    "acm_status_void": "keine Daten",
+    "acm_status_done": "fertig"
   },
   "months": {
     "full": [

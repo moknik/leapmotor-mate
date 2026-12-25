@@ -52,6 +52,7 @@ import ev_charger
 import tuya_local
 import charge_study
 import sensibo
+import ac_model
 import place_lookup
 
 _IS_DEMO = demo.is_demo()
@@ -3890,6 +3891,7 @@ async def meter_page(request: Request, view: str = "day", d: str = ""):
         study=_study_view(),
         sb_enabled=sensibo.enabled(), sb_has_key=bool(db_reader.get_setting("sensibo_api_key", "")),
         sb_last=db_reader.get_setting("sensibo_tariff_last", ""),
+        acm=_ac_model_view(),
         nt_last=db_reader.get_setting("nt_charging_last_action", "")))
 
 
@@ -4022,6 +4024,43 @@ def _sensibo_html(t) -> str:
     at = last["at"].astimezone(db_reader._local_tz()).strftime("%H:%M:%S") if last.get("at") else ""
     out.append(f"<div class='text-xs text-slate-500'>{t('charger_read_at')} {at}</div>")
     return "".join(out)
+
+
+def _ac_model_view():
+    from datetime import datetime
+    try:
+        m = ac_model.model()
+        cal = ac_model.calibrations(8)
+    except Exception as e:  # noqa: BLE001
+        log.debug("ac model view: %s", e)
+        return {"enabled": False, "pods": [], "cal": []}
+    rooms = {p["id"]: p["room"] for p in (sensibo.last().get("pods") or [])}
+    rooms.update({c["pod_id"]: c["room"] for c in cal})
+    tz = db_reader._local_tz()
+    for c in cal:
+        try:
+            c["when"] = datetime.fromisoformat(c["off_at"].replace("Z", "+00:00")).astimezone(tz).strftime("%d.%m. %H:%M")
+        except (ValueError, AttributeError):
+            c["when"] = ""
+    pods = [{"room": rooms.get(pid, pid), **v} for pid, v in (m.get("pods") or {}).items()]
+    return {"enabled": ac_model.calibration_enabled(), "r2": m.get("r2"), "days": m.get("days"),
+            "fitted_at": m.get("fitted_at"), "pods": pods, "cal": cal}
+
+
+@app.post("/api/sensibo/calibration", response_class=HTMLResponse)
+async def sensibo_calibration(request: Request):
+    form = await request.form()
+    t = i18n.get_t(db_reader.get_language())
+    on = form.get("ac_calibration_enabled") in ("1", "on", "true")
+    db_reader.set_setting("ac_calibration_enabled", "1" if on else "0")
+    return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('meter_nt_on') if on else t('meter_nt_off')}</span>")
+
+
+@app.post("/api/sensibo/refit", response_class=HTMLResponse)
+async def sensibo_refit(request: Request):
+    t = i18n.get_t(db_reader.get_language())
+    m = await run_in_threadpool(ac_model.refit)
+    return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('acm_refitted').replace('{d}', str(m.get('days')))}</span>")
 
 
 @app.get("/api/sensibo/status", response_class=HTMLResponse)
