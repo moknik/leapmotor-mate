@@ -37,6 +37,7 @@
       <text x="4" y="222" fill="#fb923c" font-size="11">{{ c.tlo|dec(1) }} °C</text>
       <text x="996" y="26" fill="#38bdf8" font-size="11" text-anchor="end">{{ c.hhi|dec(0) }} %</text>
       <text x="996" y="222" fill="#38bdf8" font-size="11" text-anchor="end">{{ c.hlo|dec(0) }} %</text>
+      {% for s in c.outside %}<polyline points="{{ s }}" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="2 3"/>{% endfor %}
       {% for s in c.hum %}<polyline points="{{ s }}" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.8"/>{% endfor %}
       {% for s in c.target %}<polyline points="{{ s }}" fill="none" stroke="#fde68a" stroke-width="1.2" stroke-dasharray="5 4"/>{% endfor %}
       {% for s in c.temp %}<polyline points="{{ s }}" fill="none" stroke="#fb923c" stroke-width="2"/>{% endfor %}
@@ -49,6 +50,7 @@
     <div class="flex flex-wrap gap-4 text-xs text-slate-400 mt-1">
       <span><span style="color:#fb923c">━</span> {{ t('climate_room_temp') }}</span>
       <span><span style="color:#fde68a">┅</span> {{ t('climate_target') }}</span>
+      {% if c.outside %}<span><span style="color:#94a3b8">┈</span> {{ t('climate_outside') }}{% if c.out_now is not none %} ({{ c.out_now|dec(1) }} °C){% endif %}</span>{% endif %}
       <span><span style="color:#38bdf8">━</span> {{ t('climate_humidity') }}</span>
       <span><span style="color:#f97316">■</span> {{ t('ac_mode_heat') }}</span>
       <span><span style="color:#38bdf8">■</span> {{ t('ac_mode_cool') }}</span>
@@ -75,6 +77,130 @@
     });
   });
   </script>
+
+  <!-- Schedules (web/climate_plan.py) -->
+  {% if sb_enabled %}
+  <div class="card p-4">
+    <h2 class="text-white font-medium mb-1">📅 {{ t('plan_title') }}</h2>
+    <p class="text-xs text-slate-400 mb-3">{{ t('plan_hint') }}</p>
+    {% if plan.next %}
+    <div class="text-xs mb-3"><div class="text-slate-400 mb-1">{{ t('plan_next') }}</div>
+      {% for e in plan.next %}<div class="text-slate-200">{{ e.at.strftime('%d.%m. %H:%M') }} · {{ e.room }} · {{ t('plan_act_' ~ e.action) }}{% if e.action != 'off' and e.temp is not none %} {{ e.temp }} °C{% endif %}{% if e.warm %} ({{ t('plan_warm_short') }}){% endif %}{% if e.holiday %} · 🎉 {{ e.holiday }}{% elif e.kind == 'vacation' %} · 🧳{% elif e.kind == 'exception' %} · ✳️{% endif %}</div>{% endfor %}
+    </div>
+    {% endif %}
+    {% if plan.holidays %}<div class="text-xs text-slate-500 mb-3">🎉 {{ t('plan_holidays') }}: {% for d, n in plan.holidays %}{{ d.strftime('%d.%m.') }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+    <div id="plan-editor" class="space-y-4 text-sm"></div>
+    <div class="flex items-center gap-3 mt-4">
+      <button type="button" id="plan-save" class="rounded-lg bg-brand text-white px-3 py-1.5 text-sm">{{ t('save') }}</button>
+      <span id="plan-feedback"></span>
+    </div>
+    <script type="application/json" id="plan-data">{{ plan.json|tojson }}</script>
+    <script type="application/json" id="plan-pods">{{ plan.pods|tojson }}</script>
+    <script>
+    (function () {
+      const T = {{ {
+        'workday': t('plan_workday'), 'weekend': t('plan_weekend'), 'holiday': t('plan_holiday'),
+        'like_weekend': t('plan_like_weekend'), 'add': t('plan_add'), 'enabled': t('plan_enabled'),
+        'on': t('plan_act_on'), 'off': t('plan_act_off'), 'set': t('plan_act_set'), 'warm': t('plan_warm'),
+        'car': t('plan_car'), 'car_km': t('plan_car_km'), 'vac': t('plan_vacations'), 'exc': t('plan_exceptions'),
+        'from': t('plan_from'), 'to': t('plan_to'), 'all': t('plan_all_units'), 'keep_temp': t('plan_keep_temp'),
+        'date': t('plan_date'), 'heat': t('ac_mode_heat'), 'cool': t('ac_mode_cool'), 'fan': t('ac_mode_fan'),
+        'dry': t('ac_mode_dry'), 'auto': t('ac_mode_auto'), 'del': t('plan_delete')} |tojson }};
+      const P = JSON.parse(document.getElementById('plan-data').textContent || '{}');
+      const PODS = JSON.parse(document.getElementById('plan-pods').textContent || '[]');
+      P.units = P.units || {}; P.vacations = P.vacations || []; P.exceptions = P.exceptions || [];
+      const root = document.getElementById('plan-editor');
+      const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+      const inp = 'bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white text-xs';
+      const modes = ['heat', 'cool', 'fan', 'dry', 'auto'];
+      const opt = (vals, cur, lab) => vals.map(v => `<option value="${v}" ${v == cur ? 'selected' : ''}>${esc(lab ? lab(v) : v)}</option>`).join('');
+      const podSel = (cur) => `<option value="*">${esc(T.all)}</option>` + PODS.map(p => `<option value="${esc(p.id)}" ${(Array.isArray(cur) && cur[0] === p.id) ? 'selected' : ''}>${esc(p.room)}</option>`).join('');
+      function evRows(list, path) {
+        return list.map((e, i) => `<div class="flex flex-wrap items-center gap-1.5 py-0.5">
+          <input type="time" class="${inp}" data-p="${path}.${i}.time" value="${esc(e.time || '06:00')}">
+          <select class="${inp}" data-p="${path}.${i}.action">${opt(['on', 'set', 'off'], e.action || 'on', v => T[v])}</select>
+          ${e.action === 'off' ? '' : `<select class="${inp}" data-p="${path}.${i}.mode">${opt(modes, e.mode || 'heat', v => T[v])}</select>
+          <input type="number" min="10" max="32" class="${inp} w-14" data-p="${path}.${i}.temp" value="${esc(e.temp == null ? 22 : e.temp)}"> °C
+          <label class="text-xs text-slate-300 flex items-center gap-1"><input type="checkbox" data-p="${path}.${i}.warm" ${e.warm ? 'checked' : ''}> ${esc(T.warm)}</label>`}
+          <button type="button" class="text-xs text-red-300 px-1" data-del="${path}.${i}">✕</button></div>`).join('')
+          + `<button type="button" class="text-xs text-sky-300 mt-1" data-add="${path}">+ ${esc(T.add)}</button>`;
+      }
+      function get(path) { return path.split('.').reduce((o, k) => o == null ? o : o[k], P); }
+      function set(path, v) { const ks = path.split('.'); const last = ks.pop(); const o = ks.reduce((o, k) => o[k], P); o[last] = v; }
+      function render() {
+        let h = '';
+        PODS.forEach(p => {
+          const u = P.units[p.id] = P.units[p.id] || {enabled: false, programs: {workday: [], weekend: [], holiday: 'weekend'}, car: {enabled: false, km: 10, mode: 'heat', temp: 22}};
+          u.programs = u.programs || {}; ['workday', 'weekend'].forEach(k => u.programs[k] = u.programs[k] || []);
+          if (u.programs.holiday === undefined) u.programs.holiday = 'weekend';
+          u.car = u.car || {enabled: false, km: 10, mode: 'heat', temp: 22};
+          const base = `units.${p.id}`;
+          h += `<div class="border border-slate-800 rounded-lg p-3">
+            <label class="flex items-center gap-2 mb-2"><input type="checkbox" data-p="${base}.enabled" ${u.enabled ? 'checked' : ''}>
+              <span class="text-white font-medium">${esc(p.room)}</span><span class="text-xs text-slate-400">${esc(T.enabled)}</span></label>
+            <div class="grid md:grid-cols-3 gap-3">
+              <div><div class="text-xs text-slate-400 mb-1">${esc(T.workday)}</div>${evRows(u.programs.workday, base + '.programs.workday')}</div>
+              <div><div class="text-xs text-slate-400 mb-1">${esc(T.weekend)}</div>${evRows(u.programs.weekend, base + '.programs.weekend')}</div>
+              <div><div class="text-xs text-slate-400 mb-1">${esc(T.holiday)}
+                <label class="ml-2"><input type="checkbox" data-like="${base}" ${u.programs.holiday === 'weekend' ? 'checked' : ''}> ${esc(T.like_weekend)}</label></div>
+                ${u.programs.holiday === 'weekend' ? '' : evRows(u.programs.holiday, base + '.programs.holiday')}</div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 mt-2 text-xs">
+              <label class="flex items-center gap-1 text-slate-300"><input type="checkbox" data-p="${base}.car.enabled" ${u.car.enabled ? 'checked' : ''}> 🚗 ${esc(T.car)}</label>
+              <input type="number" min="1" max="100" class="${inp} w-14" data-p="${base}.car.km" value="${esc(u.car.km)}"> ${esc(T.car_km)}
+              <select class="${inp}" data-p="${base}.car.mode">${opt(modes, u.car.mode, v => T[v])}</select>
+              <input type="number" min="10" max="32" class="${inp} w-14" data-p="${base}.car.temp" value="${esc(u.car.temp)}"> °C
+            </div></div>`;
+        });
+        h += `<div class="border border-slate-800 rounded-lg p-3"><div class="text-white font-medium mb-1">🧳 ${esc(T.vac)}</div>` +
+          P.vacations.map((v, i) => `<div class="flex flex-wrap items-center gap-1.5 py-0.5 text-xs">
+            ${esc(T.from)} <input type="date" class="${inp}" data-p="vacations.${i}.from" value="${esc(v.from)}">
+            ${esc(T.to)} <input type="date" class="${inp}" data-p="vacations.${i}.to" value="${esc(v.to)}">
+            <select class="${inp}" data-pods="vacations.${i}">${podSel(v.pods)}</select>
+            <select class="${inp}" data-p="vacations.${i}.action">${opt(['off', 'set'], v.action, x => x === 'off' ? T.off : T.keep_temp)}</select>
+            ${v.action === 'set' ? `<input type="number" min="5" max="30" class="${inp} w-14" data-p="vacations.${i}.temp" value="${esc(v.temp || 16)}"> °C` : ''}
+            <button type="button" class="text-red-300 px-1" data-del="vacations.${i}">✕</button></div>`).join('') +
+          `<button type="button" class="text-xs text-sky-300 mt-1" data-addvac="1">+ ${esc(T.add)}</button></div>`;
+        h += `<div class="border border-slate-800 rounded-lg p-3"><div class="text-white font-medium mb-1">✳️ ${esc(T.exc)}</div>` +
+          P.exceptions.map((x, i) => `<div class="py-1 border-t border-slate-800">
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">${esc(T.date)} <input type="date" class="${inp}" data-p="exceptions.${i}.date" value="${esc(x.date)}">
+            <select class="${inp}" data-pods="exceptions.${i}">${podSel(x.pods)}</select>
+            <button type="button" class="text-red-300 px-1" data-del="exceptions.${i}">✕</button></div>
+            ${evRows(x.events || (x.events = []), 'exceptions.' + i + '.events')}</div>`).join('') +
+          `<button type="button" class="text-xs text-sky-300 mt-1" data-addexc="1">+ ${esc(T.add)}</button></div>`;
+        root.innerHTML = h;
+      }
+      root.addEventListener('change', ev => {
+        const el = ev.target;
+        if (el.dataset.p) {
+          let v = el.type === 'checkbox' ? el.checked : el.value;
+          if (el.type === 'number') v = el.value === '' ? null : Number(el.value);
+          set(el.dataset.p, v);
+          if (/\.action$/.test(el.dataset.p)) render();
+        } else if (el.dataset.like) {
+          const u = get(el.dataset.like); u.programs.holiday = el.checked ? 'weekend' : JSON.parse(JSON.stringify(u.programs.weekend)); render();
+        } else if (el.dataset.pods) {
+          get(el.dataset.pods).pods = el.value === '*' ? '*' : [el.value];
+        }
+      });
+      root.addEventListener('click', ev => {
+        const el = ev.target;
+        if (el.dataset.add) { get(el.dataset.add).push({time: '06:00', action: 'on', mode: 'heat', temp: 22, warm: false}); render(); }
+        else if (el.dataset.del) { const ks = el.dataset.del.split('.'); const i = Number(ks.pop()); get(ks.join('.')).splice(i, 1); render(); }
+        else if (el.dataset.addvac) { const d = new Date().toISOString().slice(0, 10); P.vacations.push({from: d, to: d, pods: '*', action: 'off', temp: 16}); render(); }
+        else if (el.dataset.addexc) { const d = new Date().toISOString().slice(0, 10); P.exceptions.push({date: d, pods: '*', events: []}); render(); }
+      });
+      document.getElementById('plan-save').addEventListener('click', async () => {
+        const fb = document.getElementById('plan-feedback');
+        const r = await fetch('api/climate/plans', {method: 'POST', headers: {'HX-Request': 'true', 'Content-Type': 'application/x-www-form-urlencoded'},
+                                                    body: 'plans_json=' + encodeURIComponent(JSON.stringify(P))});
+        fb.innerHTML = await r.text();
+      });
+      render();
+    })();
+    </script>
+  </div>
+  {% endif %}
 
   <!-- Air conditioning through Sensibo (web/sensibo.py) -->
   <div class="card p-4">

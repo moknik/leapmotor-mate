@@ -53,6 +53,7 @@ import tuya_local
 import charge_study
 import sensibo
 import ac_model
+import climate_plan
 import place_lookup
 
 _IS_DEMO = demo.is_demo()
@@ -4047,14 +4048,15 @@ def _ac_model_view():
             "fitted_at": m.get("fitted_at"), "pods": pods, "cal": cal}
 
 
-def _climate_chart(d: dict, start, end, tz, view: str) -> dict:
+def _climate_chart(d: dict, start, end, tz, view: str, outside: dict | None = None) -> dict:
     """SVG parts for one unit: temperature (left axis), humidity (right axis), target, running bands."""
     from datetime import timedelta
     pts = d["points"]
     x0, x1, y0, y1 = 50.0, 950.0, 20.0, 220.0
     span = (end - start).total_seconds() or 1
     X = lambda t: x0 + (x1 - x0) * max(0.0, min(1.0, (t - start).total_seconds() / span))  # noqa: E731
-    temps = [p[k] for p in pts for k in ("temp_c", "target_c") if p.get(k) is not None]
+    outside = {t: v for t, v in (outside or {}).items() if start <= t <= end}
+    temps = [p[k] for p in pts for k in ("temp_c", "target_c") if p.get(k) is not None] + list(outside.values())
     hums = [p["humidity"] for p in pts if p.get("humidity") is not None]
     tlo, thi = (min(temps) - 1, max(temps) + 1) if temps else (15, 25)
     hlo, hhi = (max(0, min(hums) - 5), min(100, max(hums) + 5)) if hums else (30, 70)
@@ -4096,7 +4098,10 @@ def _climate_chart(d: dict, start, end, tz, view: str) -> dict:
     last = next((p for p in reversed(pts) if p.get("temp_c") is not None), None)
     temps_only = [p["temp_c"] for p in pts if p.get("temp_c") is not None]
     hum_only = hums
+    out_pts = sorted(outside.items())
+    out_line = [" ".join(f"{X(t):.1f},{YT(v):.1f}" for t, v in out_pts)] if len(out_pts) > 1 else []
     return {"room": d["room"], "temp": line("temp_c", YT), "target": line("target_c", YT), "hum": line("humidity", YH),
+            "outside": out_line, "out_now": out_pts[-1][1] if out_pts else None,
             "bands": bands, "ticks": ticks, "tlo": tlo, "thi": thi, "hlo": hlo, "hhi": hhi, "on_h": on_h,
             "now": last, "tmin": min(temps_only) if temps_only else None, "tmax": max(temps_only) if temps_only else None,
             "tavg": sum(temps_only) / len(temps_only) if temps_only else None,
@@ -4127,7 +4132,11 @@ async def climate_page(request: Request, view: str = "day", d: str = ""):
         end = datetime(end_day.year, end_day.month, end_day.day, tzinfo=tz) + _td(days=1)
         start, step, bucket = end - _td(days=30), _td(days=30), 120
     hist = await run_in_threadpool(sensibo.history, start.astimezone(timezone.utc), end.astimezone(timezone.utc), bucket)
-    charts = [_climate_chart(v, start.astimezone(timezone.utc), end.astimezone(timezone.utc), tz, view)
+    try:
+        outside = await run_in_threadpool(ac_model._hourly_outside, start.astimezone(timezone.utc), end.astimezone(timezone.utc))
+    except Exception:  # noqa: BLE001
+        outside = {}
+    charts = [_climate_chart(v, start.astimezone(timezone.utc), end.astimezone(timezone.utc), tz, view, outside)
               for _, v in sorted(hist.items(), key=lambda kv: kv[1]["room"] or "")]
     return templates.TemplateResponse(request, "climate.html", _ctx(
         page="climate", vehicle=vehicle, charts=charts, view=view,
@@ -4135,7 +4144,91 @@ async def climate_page(request: Request, view: str = "day", d: str = ""):
         range_label=(start.strftime("%d.%m.%Y") if view == "day" else
                      f"{start.strftime('%d.%m.')}–{(end - _td(days=1)).strftime('%d.%m.%Y')}"),
         sb_enabled=sensibo.enabled(), sb_has_key=bool(db_reader.get_setting("sensibo_api_key", "")),
-        sb_last=db_reader.get_setting("sensibo_tariff_last", ""), acm=_ac_model_view()))
+        sb_last=db_reader.get_setting("sensibo_tariff_last", ""), acm=_ac_model_view(),
+        plan=_plan_view(now)))
+
+
+def _plan_view(now_local):
+    from datetime import datetime, timedelta, timezone
+    p = climate_plan.plans()
+    pods = [{"id": x["id"], "room": x["room"]} for x in (sensibo.last().get("pods") or [])]
+    if not pods:   # Mate just started: the rooms from the stored readings
+        try:
+            h = sensibo.history(datetime.now(timezone.utc) - timedelta(days=2), datetime.now(timezone.utc))
+            pods = [{"id": k, "room": v["room"]} for k, v in h.items()]
+        except Exception:  # noqa: BLE001
+            pods = []
+    nxt = []
+    for x in pods:
+        for ev in climate_plan.upcoming(now_local, x["id"], p, 48)[:4]:
+            if (p["units"].get(x["id"]) or {}).get("enabled"):
+                nxt.append({"room": x["room"], **ev})
+    nxt.sort(key=lambda e: e["at"])
+    y = now_local.year
+    hol = sorted([(d, n) for yy in (y, y + 1) for d, n in climate_plan.cz_holidays(yy).items()
+                  if now_local.date() <= d <= now_local.date() + timedelta(days=60)])
+    return {"json": p, "pods": pods, "next": nxt[:10], "holidays": hol[:6]}
+
+
+@app.post("/api/climate/plans", response_class=HTMLResponse)
+async def climate_plans_save(request: Request):
+    from datetime import date
+    form = await request.form()
+    t = i18n.get_t(db_reader.get_language())
+    try:
+        p = json.loads(form.get("plans_json") or "{}")
+        if not isinstance(p, dict):
+            raise ValueError
+    except ValueError:
+        return HTMLResponse(f"<span class='text-red-400 text-xs'>⚠️ JSON</span>", status_code=400)
+    clean = {"units": {}, "vacations": [], "exceptions": []}
+
+    def ev_ok(ev):
+        if not isinstance(ev, dict) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(ev.get("time") or "")[:5]):
+            return None
+        a = ev.get("action") if ev.get("action") in ("on", "off", "set") else "on"
+        out = {"time": ev["time"][:5], "action": a}
+        if a != "off":
+            out["mode"] = ev.get("mode") if ev.get("mode") in sensibo.MODES else "heat"
+            try:
+                out["temp"] = int(round(float(ev.get("temp"))))
+            except (TypeError, ValueError):
+                pass
+            out["warm"] = bool(ev.get("warm"))
+        return out
+    for pid, u in (p.get("units") or {}).items():
+        progs = {}
+        for k in ("workday", "weekend"):
+            progs[k] = sorted([e for e in (ev_ok(x) for x in (u.get("programs") or {}).get(k) or []) if e],
+                              key=lambda e: e["time"])
+        h = (u.get("programs") or {}).get("holiday", "weekend")
+        progs["holiday"] = "weekend" if h == "weekend" else sorted(
+            [e for e in (ev_ok(x) for x in (h or [])) if e], key=lambda e: e["time"])
+        car = u.get("car") or {}
+        clean["units"][str(pid)] = {"enabled": bool(u.get("enabled")), "programs": progs,
+                                    "car": {"enabled": bool(car.get("enabled")),
+                                            "km": max(1, min(100, float(car.get("km") or 10))),
+                                            "mode": car.get("mode") if car.get("mode") in sensibo.MODES else "heat",
+                                            "temp": int(car.get("temp") or 22)}}
+    for v in p.get("vacations") or []:
+        try:
+            f, to = date.fromisoformat(v["from"]), date.fromisoformat(v["to"])
+        except (KeyError, ValueError):
+            continue
+        clean["vacations"].append({"from": f.isoformat(), "to": max(f, to).isoformat(),
+                                   "pods": v.get("pods") if isinstance(v.get("pods"), list) else "*",
+                                   "action": "set" if v.get("action") == "set" else "off",
+                                   "temp": int(v.get("temp") or 16), "mode": "heat"})
+    for x in p.get("exceptions") or []:
+        try:
+            dd = date.fromisoformat(x["date"])
+        except (KeyError, ValueError):
+            continue
+        clean["exceptions"].append({"date": dd.isoformat(), "pods": x.get("pods") if isinstance(x.get("pods"), list) else "*",
+                                    "events": sorted([e for e in (ev_ok(y) for y in x.get("events") or []) if e],
+                                                     key=lambda e: e["time"])})
+    climate_plan.save(clean)
+    return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('meter_saved')}</span>")
 
 
 @app.post("/api/sensibo/calibration", response_class=HTMLResponse)

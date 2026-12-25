@@ -355,6 +355,11 @@ def start_background() -> None:
             except Exception as e:  # noqa: BLE001
                 log.debug("sensibo poll failed: %s", e)
                 continue
+            try:                   # the owner's schedules
+                import climate_plan
+                climate_plan.tick(pods_now=ps)
+            except Exception as e:  # noqa: BLE001
+                log.debug("climate_plan skipped: %s", e)
             try:                   # learning how much each unit draws
                 import ac_model
                 ac_model.calibration_tick(pods_now=ps)

@@ -197,3 +197,97 @@ def test_a_unit_that_did_not_come_back_is_switched_on_again(home, monkeypatch):
     assert M.calibration_tick(now + timedelta(minutes=28), SB.poll_once()) == ["Obývák: test over, switching back on"]
     assert POD["acState"]["on"] is True
     assert M.calibration_tick(now + timedelta(minutes=30), SB.poll_once()) == ["Obývák: back on"]
+
+
+# ── schedules ─────────────────────────────────────────────────────────────────────────────────
+
+import climate_plan as CP
+from datetime import date
+
+
+def test_czech_holidays_with_easter():
+    h = CP.cz_holidays(2026)
+    assert CP.easter(2026) == date(2026, 4, 5)
+    assert h[date(2026, 4, 3)] == "Velký pátek" and h[date(2026, 4, 6)] == "Velikonoční pondělí"
+    assert date(2026, 12, 24) in h and date(2026, 11, 17) in h and len(h) == 13
+
+
+PLAN = {"units": {"abc": {"enabled": True, "programs": {
+    "workday": [{"time": "06:00", "action": "on", "mode": "heat", "temp": 22},
+                {"time": "22:00", "action": "set", "mode": "heat", "temp": 18}],
+    "weekend": [{"time": "08:00", "action": "on", "mode": "heat", "temp": 22, "warm": True}],
+    "holiday": "weekend"}}},
+    "vacations": [{"from": "2027-01-10", "to": "2027-01-12", "pods": "*", "action": "off"}],
+    "exceptions": [{"date": "2026-12-30", "pods": ["abc"], "events": [{"time": "10:00", "action": "off"}]}]}
+
+
+def test_which_events_a_day_has():
+    assert CP.day_events(date(2026, 12, 29), "abc", PLAN)[0] == "workday"
+    assert CP.day_events(date(2026, 12, 26), "abc", PLAN)[0] == "holiday"        # Saturday and 2nd Christmas day
+    assert CP.day_events(date(2027, 1, 1), "abc", PLAN)[1][0]["time"] == "08:00"  # New Year: like the weekend
+    assert CP.day_events(date(2026, 12, 30), "abc", PLAN) == ("exception", [{"time": "10:00", "action": "off"}])
+    assert CP.day_events(date(2027, 1, 10), "abc", PLAN)[1][0]["action"] == "off"   # first day of being away
+    assert CP.day_events(date(2027, 1, 11), "abc", PLAN) == ("vacation", [])
+
+
+def test_warm_by_then_starts_early_by_the_learned_rate():
+    assert CP.lead_minutes({"temp": 22}, 19.0, 2.0) == 90
+    assert CP.lead_minutes({"temp": 22}, 21.8, 2.0) == 15
+    now = datetime(2026, 12, 27, 6, 35, tzinfo=PRG)                              # Sunday
+    due = CP.due_events(now, "abc", PLAN, lambda ev: 90)
+    assert [e["time"] for e in due] == ["08:00"]
+
+
+def test_only_the_latest_event_is_sent_and_a_hand_change_stays(home, monkeypatch):
+    CP.save(PLAN)
+    monkeypatch.setattr(CP, "warm_rate", lambda pod, **k: 2.0)
+    ps = SB.poll_once()
+    done = CP.tick(datetime(2026, 12, 29, 22, 5, tzinfo=PRG), ps)               # 06:00 is too old, 22:00 is due
+    assert done == ["Obývák: 22:00 set 18 °C"] and POD["acState"]["targetTemperature"] == 18
+    SB.set_state("abc", targetTemperature=21)                                    # by hand
+    assert CP.tick(datetime(2026, 12, 29, 22, 15, tzinfo=PRG), SB.poll_once()) == []
+    assert POD["acState"]["targetTemperature"] == 21
+
+
+def test_a_scheduled_start_in_the_high_tariff_waits_for_the_low(home, monkeypatch):
+    CP.save(PLAN)
+    db_reader.set_setting("sensibo_tariff_saved", '{"abc": {"before": {"on": true, "targetTemperature": 20}, "left": {"on": false}}}')
+    POD["acState"]["on"] = False
+    n = len(home)
+    out = CP.tick(datetime(2026, 12, 29, 6, 1, tzinfo=PRG), SB.poll_once())
+    assert out == ["Obývák: 06:00 on (after the high tariff)"] and len(home) == n
+    import json as _j
+    assert _j.loads(db_reader.get_setting("sensibo_tariff_saved"))["abc"]["before"] == {"on": True, "targetTemperature": 22}
+
+
+def test_the_car_coming_home_switches_a_unit_on():
+    assert CP.approaching(12.0, 9.5, 60, 10)
+    assert not CP.approaching(9.0, 9.5, 60, 10)          # driving away
+    assert not CP.approaching(12.0, 9.5, 0, 10)          # parked
+    assert not CP.approaching(30.0, 25.0, 80, 10)        # too far yet
+
+
+def test_the_plans_are_saved_cleaned(home):
+    pytest.importorskip("httpx")
+    from starlette.testclient import TestClient
+    import json as _j
+    import main
+    db_reader.set_setting("setup_complete", "1")
+    SB.poll_once()
+    bad = {"units": {"abc": {"enabled": True, "programs": {"workday": [{"time": "25:99"}, {"time": "07:00", "action": "x", "temp": "21"}]}}},
+           "vacations": [{"from": "2027-01-10", "to": "2027-01-05"}], "exceptions": [{"date": "nope"}]}
+    c = TestClient(main.app)
+    assert c.post("/api/climate/plans", data={"plans_json": _j.dumps(bad)}).status_code == 200
+    p = CP.plans()
+    assert p["units"]["abc"]["programs"]["workday"] == [{"time": "07:00", "action": "on", "mode": "heat", "temp": 21, "warm": False}]
+    assert p["vacations"][0]["to"] == "2027-01-10" and p["exceptions"] == []
+    r = c.get("/climate")
+    assert r.status_code == 200 and "plan-editor" in r.text
+
+
+def test_a_colder_day_warms_slower_so_it_starts_earlier():
+    samples = [(3.0, 10.0), (2.8, 9.0), (2.0, 4.0), (1.8, 3.0), (1.2, -2.0), (1.0, -3.0)]
+    cold, mild = CP.fit_rate(samples, -5.0), CP.fit_rate(samples, 8.0)
+    assert cold < mild
+    assert CP.lead_minutes({"temp": 22}, 19.0, cold) > CP.lead_minutes({"temp": 22}, 19.0, mild)
+    assert CP.fit_rate(samples[:2], -5.0) == CP.DEFAULT_RATE            # too few
