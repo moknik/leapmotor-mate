@@ -2019,8 +2019,9 @@
     "brief_no_meter": "no meter data yet (ČEZ is 8–9 hours late)",
     "brief_on_cable": "on the cable",
     "day_card_title": "Today and yesterday",
-    "dep_once": "One-off departure",
-    "dep_once_warm": "always warm"
+    "dep_once": "One-off departures",
+    "dep_once_warm": "always warm",
+    "dep_once_hint": "Empty a row's date to delete it; past departures drop out on their own. Two empty rows are always there for new ones."
   },
   "months": {
     "full": [

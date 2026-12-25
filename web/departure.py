@@ -26,7 +26,7 @@ import db_reader
 log = logging.getLogger("departure")
 
 DEFAULT = {"enabled": False, "target_soc": 80, "workday": "", "weekend": "", "holiday": "weekend",
-           "once": None,              # {"at": "YYYY-MM-DDTHH:MM", "target": 100, "warm": true}: one departure
+           "once": [],                # [{"at": "YYYY-MM-DDTHH:MM", "target": 100, "warm": true}, …]: one-off departures
            "precondition": {"enabled": False, "minutes": 20, "below_c": 8, "cool_above_c": 26, "temp": 22,
                             "seats": True, "steering": True}}
 _DEFAULT_PACK_KW = 2.3
@@ -53,14 +53,28 @@ def _hm(s):
         return None
 
 
+def onces(s: dict) -> list:
+    """The one-off departures as a list (a single one saved before lists is read as one). Pure."""
+    o = s.get("once") or []
+    return [o] if isinstance(o, dict) else [x for x in o if isinstance(x, dict)]
+
+
+def _once_next(now_local: datetime, s: dict):
+    """(time, entry) of the nearest one-off departure still ahead, else (None, None). Pure."""
+    best = (None, None)
+    for o in onces(s):
+        try:
+            at = datetime.fromisoformat(str(o.get("at"))).replace(tzinfo=now_local.tzinfo)
+        except (TypeError, ValueError):
+            continue
+        if at > now_local and (best[0] is None or at < best[0]):
+            best = (at, o)
+    return best
+
+
 def once_at(now_local: datetime, s: dict):
-    """The one-off departure when it is still ahead, else None. Pure."""
-    o = s.get("once") or {}
-    try:
-        at = datetime.fromisoformat(str(o.get("at"))).replace(tzinfo=now_local.tzinfo)
-    except (TypeError, ValueError):
-        return None
-    return at if at > now_local else None
+    """The nearest one-off departure still ahead, else None. Pure."""
+    return _once_next(now_local, s)[0]
 
 
 def next_departure(now_local: datetime, s: dict):
@@ -74,9 +88,9 @@ def next_departure(now_local: datetime, s: dict):
 
 
 def target_for(dep, now_local, s) -> float:
-    one = once_at(now_local, s)
-    if one and dep == one and (s.get("once") or {}).get("target"):
-        return float(s["once"]["target"])
+    one, entry = _once_next(now_local, s)
+    if one and dep == one and (entry or {}).get("target"):
+        return float(entry["target"])
     return float(s["target_soc"])
 
 
@@ -223,8 +237,8 @@ def precondition_tick(now_local=None) -> str | None:
     tz = db_reader._local_tz()
     now_local = now_local or datetime.now(tz)
     dep = next_departure(now_local, s)
-    one = once_at(now_local, s)
-    forced = bool(one and dep == one and (s.get("once") or {}).get("warm"))
+    one, entry = _once_next(now_local, s)
+    forced = bool(one and dep == one and (entry or {}).get("warm"))
     if not (s["enabled"] and (p.get("enabled") or forced)):
         return None
     if not dep:

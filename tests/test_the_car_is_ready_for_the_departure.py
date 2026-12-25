@@ -140,3 +140,27 @@ def test_a_one_off_departure_is_warmed_whatever_the_weather(home, monkeypatch):
     monkeypatch.setattr(command_client, "prepare_car_now", lambda b: (sent.append(b) or (True, "")))
     assert DP.precondition_tick(at(27, 9, 12)) == "warming heat"
     assert sent and sent[0]["air_condition"]["mode"] == "hot" and "steeringWheelHeatCtrl" in sent[0]
+
+
+def test_several_one_off_departures_take_the_nearest():
+    s = {**DP.DEFAULT, "enabled": True,
+         "once": [{"at": "2026-12-31T14:00", "target": 90, "warm": False}, {"at": "2026-12-27T09:30", "target": 100, "warm": True}]}
+    assert DP.next_departure(at(25, 20), s) == at(27, 9, 30)
+    assert DP.target_for(at(27, 9, 30), at(25, 20), s) == 100
+    assert DP.next_departure(at(27, 10), s) == at(31, 14)
+    assert DP.target_for(at(31, 14), at(27, 10), s) == 90
+    assert DP.onces({"once": {"at": "2026-12-27T09:30"}}) == [{"at": "2026-12-27T09:30"}]     # the old single form
+
+
+def test_the_form_keeps_several_and_drops_past_ones(home):
+    pytest.importorskip("httpx")
+    from starlette.testclient import TestClient
+    import main
+    db_reader.set_setting("setup_complete", "1")
+    c = TestClient(main.app)
+    r = c.post("/api/departure/settings", data={"dep_enabled": "1", "dep_target": "80",
+                                               "once_at": ["2099-01-02T08:00", "2000-01-01T08:00", "2099-01-01T07:00", ""],
+                                               "once_target": ["100", "90", "85", "100"], "once_warm": ["0", "2"]})
+    assert r.status_code == 200
+    assert DP.settings()["once"] == [{"at": "2099-01-01T07:00", "target": 85, "warm": True},
+                                     {"at": "2099-01-02T08:00", "target": 100, "warm": True}]

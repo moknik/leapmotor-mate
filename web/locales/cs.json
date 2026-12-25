@@ -2019,8 +2019,9 @@
     "brief_no_meter": "zatím bez dat z elektroměru (ČEZ je 8–9 h pozadu)",
     "brief_on_cable": "na kabelu",
     "day_card_title": "Dnes a včera",
-    "dep_once": "Jednorázový odjezd",
-    "dep_once_warm": "vždy předehřát"
+    "dep_once": "Jednorázové odjezdy",
+    "dep_once_warm": "vždy předehřát",
+    "dep_once_hint": "Smazáním data řádek odstraníš, proběhlé odjezdy zmizí samy. Pro nové jsou vždy dva prázdné řádky."
   },
   "months": {
     "full": [

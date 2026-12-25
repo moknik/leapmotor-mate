@@ -3939,10 +3939,19 @@ async def departure_settings(request: Request):
             return float(str(form.get(k)).replace(",", "."))
         except (TypeError, ValueError):
             return d
-    once = None
-    oa = (form.get("once_at") or "").strip()
-    if re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", oa):
-        once = {"at": oa, "target": max(50, min(100, int(num("once_target", 100)))), "warm": form.get("once_warm") in ("1", "on")}
+    from datetime import datetime as _dt
+    now_iso = _dt.now(db_reader._local_tz()).strftime("%Y-%m-%dT%H:%M")
+    once = []
+    warm_rows = set(form.getlist("once_warm"))
+    for i, (oa, ot) in enumerate(zip(form.getlist("once_at"), form.getlist("once_target"))):
+        oa = (oa or "").strip()
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", oa) and oa > now_iso:      # past ones drop out
+            try:
+                tgt = max(50, min(100, int(float(str(ot).replace(",", ".")))))
+            except ValueError:
+                tgt = 100
+            once.append({"at": oa, "target": tgt, "warm": str(i) in warm_rows})
+    once.sort(key=lambda o: o["at"])
     s = {"enabled": form.get("dep_enabled") in ("1", "on"), "target_soc": max(50, min(100, int(num("dep_target", 80)))),
          "once": once,
          "workday": hm("dep_workday"), "weekend": hm("dep_weekend"),
