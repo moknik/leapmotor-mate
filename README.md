@@ -20,7 +20,19 @@
 > | Air conditioning | Sensibo units and a Sensibo API key |
 > | Today and yesterday, morning briefing | nothing; ntfy for the notification (its text is in Czech) |
 >
-> **Install:** clone this repository and run `docker compose up -d --build`, which builds it from the source.
+> I develop it for my own use; feedback and ideas are welcome in the
+> [issues](https://github.com/moknik/leapmotor-mate/issues). New versions of the original are merged in as they come.
+>
+> **Install** (needs Git and Docker with Compose; it is built from the source):
+>
+> ```bash
+> git clone https://github.com/moknik/leapmotor-mate.git
+> cd leapmotor-mate
+> docker compose up -d --build
+> ```
+>
+> Then open <http://localhost:4000> and follow the setup. In `docker-compose.yml`, set `TZ` to your time zone first.
+>
 > The prebuilt images, the Home Assistant add-on and MateDesktop described below are the original project's and do
 > **not** contain these add-ons. Installing an update from there replaces this version with the original.
 >
