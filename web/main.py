@@ -4047,15 +4047,18 @@ async def meter_compare_settings(request: Request):
         except (TypeError, ValueError):
             return d
     offers = []
-    for n_, nt_, vt_, fx_ in zip(form.getlist("o_name"), form.getlist("o_nt"), form.getlist("o_vt"), form.getlist("o_fixed")):
+    notes = form.getlist("o_note")
+    for i, (n_, nt_, vt_, fx_) in enumerate(zip(form.getlist("o_name"), form.getlist("o_nt"), form.getlist("o_vt"), form.getlist("o_fixed"))):
         try:
             if (n_ or "").strip():
-                offers.append({"name": n_.strip()[:40], "nt": float(nt_.replace(",", ".")),
-                               "vt": float(vt_.replace(",", ".")), "fixed": float((fx_ or "0").replace(",", "."))})
+                offers.append({"name": n_.strip()[:60], "nt": float(nt_.replace(",", ".")),
+                               "vt": float(vt_.replace(",", ".")), "fixed": float((fx_ or "0").replace(",", ".")),
+                               "note": (notes[i] if i < len(notes) else "").strip()[:120]})
         except ValueError:
             continue
     s = {"spot_margin": num("spot_margin", 0.40), "dist_vt": num("dist_vt", 1.15), "dist_nt": num("dist_nt", 0.38),
-         "spot_fixed": num("spot_fixed"), "offers": offers}
+         "dist_fixed": num("dist_fixed", 874.67), "spot_fixed": num("spot_fixed"),
+         "show_spot": form.get("show_spot") in ("1", "on"), "offers": offers}
     db_reader.set_setting("tariff_compare", json.dumps(s, ensure_ascii=False))
     await run_in_threadpool(tariff_compare.evaluate)
     return await meter_compare(request)

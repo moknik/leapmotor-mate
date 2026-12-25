@@ -1,10 +1,14 @@
-"""Would another tariff have been cheaper? (fork add-on) — the owner's own quarter hours priced three ways.
+"""Would another supplier have been cheaper? (fork add-on) — the owner's own quarter hours priced
+at the current tariff and at the offers of other suppliers in the same rate.
 
 * the current tariff: low/high tariff prices and the fixed monthly fees (tariff_prices);
-* a spot (dynamic) tariff: each quarter hour at the day-ahead market price of OTE (15-minute
-  results, EUR/MWh, at the ČNB rate of that month) plus the supplier's margin, VAT, and the
-  distribution and taxes of the same low/high tariff (they do not change with the supplier);
-* offers the owner enters: name, low/high tariff price, fixed monthly fees.
+* offers the owner enters as the SUPPLIER's part only (as price lists show them): low/high tariff
+  price of the energy and the supplier's monthly fee, all with VAT. The regulated part (distribution,
+  system services, renewables, OTE, tax and the circuit breaker fee) is the same whoever supplies,
+  so it is kept once in the settings and added to every offer;
+* optionally a spot (dynamic) tariff: each quarter hour at the day-ahead market price of OTE
+  (15-minute results, EUR/MWh, at the ČNB rate of that month) plus the supplier's margin and VAT.
+  Off by default: priced on consumption as it was, it says little.
 
 Evaluated once a month (or on the button) over the last twelve months of meter data and kept in a
 setting; OTE prices and ČNB rates are cached in the database so each day is downloaded once.
@@ -23,7 +27,8 @@ CNB = ("https://www.cnb.cz/cs/financni-trhy/devizovy-trh/kurzy-devizoveho-trhu/k
        "denni_kurz.txt?date={d}")
 VAT = 1.21
 _table_ready_for = None
-DEFAULTS = {"spot_margin": 0.40, "dist_vt": 1.15, "dist_nt": 0.38, "spot_fixed": None}
+DEFAULTS = {"spot_margin": 0.40, "dist_vt": 1.15, "dist_nt": 0.38, "dist_fixed": 874.67, "spot_fixed": None,
+            "show_spot": False}
 
 
 def _ensure(db):
@@ -174,21 +179,29 @@ def evaluate(now_local=None) -> dict:
     if not months_with:
         return {"ready": False, "reason": "no_months"}
     first = datetime(int(months_with[0][:4]), int(months_with[0][5:]), 1, tzinfo=tz)
-    ensure_prices(first.date(), (end - timedelta(days=1)).date())
     s = settings()
-    spot, rates = _prices(first.astimezone(timezone.utc), end.astimezone(timezone.utc))
+    if s["show_spot"]:
+        ensure_prices(first.date(), (end - timedelta(days=1)).date())
+        spot, rates = _prices(first.astimezone(timezone.utc), end.astimezone(timezone.utc))
+    else:
+        spot, rates = {}, {}
     b = home_meter.breakdown(first, end, tz)
     n_months = len(months_with)
     cur = {"kwh": 0.0, "cost": 0.0}
     sp = {"cost": 0.0, "covered": 0, "slots": 0}
-    offers = [{"name": o.get("name") or "?", "nt": float(o.get("nt") or 0), "vt": float(o.get("vt") or 0),
-               "fixed": float(o.get("fixed") or 0), "cost": 0.0} for o in s["offers"]]
+    # an offer is the supplier's part; the regulated part is added (same for every supplier)
+    offers = [{"name": o.get("name") or "?", "nt": float(o.get("nt") or 0) + s["dist_nt"],
+               "vt": float(o.get("vt") or 0) + s["dist_vt"],
+               "fixed": float(o.get("fixed") or 0) + (s["dist_fixed"] or 0), "note": o.get("note") or "",
+               "cost": 0.0} for o in s["offers"]]
     for slot in b["slots"]:
         kwh = slot["kwh"]
         cur["kwh"] += kwh
         cur["cost"] += kwh * (nt_p if slot["nt"] else vt_p)
         for o in offers:
             o["cost"] += kwh * (o["nt"] if slot["nt"] else o["vt"])
+        if not s["show_spot"]:
+            continue
         utc = slot["t"].astimezone(timezone.utc)
         eur = spot.get(utc)
         rate = rates.get(slot["t"].strftime("%Y-%m"))
@@ -202,9 +215,11 @@ def evaluate(now_local=None) -> dict:
     spot_fixed = s["spot_fixed"] if s["spot_fixed"] is not None else fixed
     scale = 12.0 / n_months
     rows = [{"name": "current", "energy": cur["cost"], "fixed": fixed * n_months}]
-    rows.append({"name": "spot", "energy": sp["cost"], "fixed": spot_fixed * n_months,
-                 "coverage": sp["covered"] / sp["slots"] if sp["slots"] else 0})
-    rows += [{"name": o["name"], "energy": o["cost"], "fixed": o["fixed"] * n_months} for o in offers]
+    if s["show_spot"]:
+        rows.append({"name": "spot", "energy": sp["cost"], "fixed": spot_fixed * n_months,
+                     "coverage": sp["covered"] / sp["slots"] if sp["slots"] else 0})
+    rows += [{"name": o["name"], "energy": o["cost"], "fixed": o["fixed"] * n_months, "note": o["note"],
+              "nt": o["nt"], "vt": o["vt"], "fixed_month": o["fixed"]} for o in offers]
     for r in rows:
         r["total"] = r["energy"] + r["fixed"]
         r["year"] = r["total"] * scale
@@ -212,6 +227,7 @@ def evaluate(now_local=None) -> dict:
     base = rows[0]["year"]
     for r in rows:
         r["vs_current"] = r["year"] - base
+    rows[1:] = sorted(rows[1:], key=lambda r: r["year"])                 # cheapest offer first
     out = {"ready": True, "computed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "from": first.date().isoformat(), "to": (end - timedelta(days=1)).date().isoformat(),
            "months": n_months, "kwh": cur["kwh"], "kwh_year": cur["kwh"] * scale, "rows": rows}

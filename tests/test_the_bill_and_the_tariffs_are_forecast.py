@@ -79,9 +79,24 @@ def test_spot_prices_are_read_in_real_time_from_midnight():
     assert TC.spot_price(100.0, 25.0, 0.40, 0.38) == pytest.approx((2.5 + 0.4) * 1.21 + 0.38)
 
 
+def test_offers_are_the_suppliers_part_and_spot_stays_off_by_default(house, monkeypatch):
+    db_reader.set_setting("tariff_compare", json.dumps({"dist_vt": 1.15, "dist_nt": 0.38, "dist_fixed": 874.67,
+                                                         "offers": [{"name": "Drahý", "nt": 3.5, "vt": 3.5, "fixed": 157},
+                                                                    {"name": "Levný", "nt": 2.0, "vt": 2.5, "fixed": 157}]}))
+    called = []
+    monkeypatch.setattr(TC, "ensure_prices", lambda a, b: called.append(1) or 0)
+    r = TC.evaluate(datetime(2026, 12, 5, tzinfo=PRG))
+    names = [x["name"] for x in r["rows"]]
+    assert names == ["current", "Levný", "Drahý"] and not called           # cheapest first, no OTE download
+    levny = r["rows"][1]
+    assert levny["nt"] == pytest.approx(2.38) and levny["vt"] == pytest.approx(3.65)
+    assert levny["fixed_month"] == pytest.approx(1031.67) and levny["vs_current"] < 0
+
+
 def test_the_comparison_prices_the_same_quarter_hours_three_ways(house, monkeypatch):
     db_reader.set_setting("tariff_compare", json.dumps({"spot_margin": 0.4, "dist_vt": 1.15, "dist_nt": 0.38,
-                                                         "offers": [{"name": "Levný", "nt": 3.0, "vt": 4.0, "fixed": 1031.67}]}))
+                                                         "dist_fixed": 874.67, "show_spot": True,
+                                                         "offers": [{"name": "Levný", "nt": 2.62, "vt": 2.85, "fixed": 157}]}))
     monkeypatch.setattr(TC, "ensure_prices", lambda a, b: 0)
     db = TC._rw()
     db.executemany("INSERT INTO ote_prices (ts, eur_mwh) VALUES (?, ?)",
