@@ -1,0 +1,44 @@
+{# Fork: the bill forecast (web/billing.py) #}
+{% if not b.ready %}
+<p class="text-sm text-slate-400">{{ t('bill_need_prices') }}</p>
+{% else %}
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm mb-3">
+  <div><div class="text-slate-400">{{ t('bill_total') }}</div><div class="text-white font-medium">{{ b.total|money }}</div><div class="text-xs text-slate-500">{{ b.kwh|dec(0) }} kWh</div></div>
+  <div><div class="text-slate-400">{{ t('bill_advances') }}</div><div class="text-white font-medium">{{ (b.paid + b.planned)|money }}</div><div class="text-xs text-slate-500">{{ t('bill_paid') }} {{ b.paid|money }}</div></div>
+  <div><div class="text-slate-400">{{ t('bill_result') }}</div>
+    <div class="font-medium {% if b.balance >= 0 %}text-emerald-300{% else %}text-red-300{% endif %}">{% if b.balance >= 0 %}{{ t('bill_overpay') }} {{ b.balance|money }}{% else %}{{ t('bill_underpay') }} {{ (-b.balance)|money }}{% endif %}</div></div>
+  <div><div class="text-slate-400">{{ t('bill_advance_needed') }}</div><div class="text-white font-medium">{% if b.advance_needed is not none %}{{ b.advance_needed|money }}{% else %}—{% endif %}</div></div>
+</div>
+{% if not b.complete %}<p class="text-xs text-amber-300 mb-2">{{ t('bill_incomplete') }}</p>{% endif %}
+<table class="w-full text-xs mb-2">
+  <thead class="text-slate-400 text-left"><tr><th class="py-1">{{ t('meter_month') }}</th><th class="text-right">kWh</th><th class="text-right">{{ t('bill_cost') }}</th><th class="text-right">{{ t('bill_advance') }}</th></tr></thead>
+  <tbody>
+  {% for r in b.months %}
+    <tr class="border-t border-slate-800 {% if not r.past and not r.current %}text-slate-400{% endif %}">
+      <td class="py-1">{{ r.month.strftime('%m/%Y') }}{% if r.current %} *{% elif not r.past %} ~{% endif %}</td>
+      <td class="text-right">{{ r.kwh|dec(0) }}</td>
+      <td class="text-right">{{ r.cost|money }}</td>
+      <td class="text-right">{{ r.advance|money }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="text-xs text-slate-500 mb-3">{{ t('bill_legend') }}
+  {% if b.model.base is not none %}{{ t('bill_model')|replace('{b}', b.model.base|dec(1))|replace('{k}', b.model.per_hdd|dec(2))|replace('{d}', b.model.days|string)|replace('{c}', b.model.car_day|dec(1))|replace('{n}', (b.model.nt_share * 100)|dec(0)) }}{% endif %}</p>
+{% endif %}
+<details>
+  <summary class="text-xs text-slate-400 cursor-pointer">{{ t('bill_settings') }}</summary>
+  <form hx-post="api/meter/billing/settings" hx-target="#billing-card" hx-swap="innerHTML" class="space-y-2 text-xs mt-2">
+    <div class="flex flex-wrap gap-3 items-end">
+      <label>{{ t('bill_start') }}<br><input type="date" name="billing_start" value="{{ cfg.start.isoformat() }}" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
+      <label>{{ t('bill_months') }}<br><input type="number" name="billing_months" min="1" max="24" value="{{ cfg.months }}" class="w-16 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
+      <label class="flex items-center gap-1"><input type="checkbox" name="billing_include_car" value="1" {% if cfg.include_car %}checked{% endif %}> {{ t('bill_include_car') }}</label>
+    </div>
+    <div class="text-slate-400">{{ t('bill_advances_from') }}</div>
+    {% for a in (cfg.advances + [{'from': '', 'amount': ''}, {'from': '', 'amount': ''}]) %}
+    <div class="flex gap-2"><input type="month" name="adv_from" value="{{ a.get('from', '') }}" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white">
+      <input type="text" inputmode="decimal" name="adv_amount" value="{{ a.get('amount', '') }}" placeholder="Kč" class="w-24 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></div>
+    {% endfor %}
+    <button type="submit" class="rounded-lg bg-brand text-white px-3 py-1 text-xs">{{ t('save') }}</button>
+  </form>
+</details>

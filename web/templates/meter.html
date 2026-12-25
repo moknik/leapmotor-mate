@@ -338,5 +338,19 @@
       {% endif %}
     </div>
   </div>
+
+  <!-- The bill forecast (web/billing.py) -->
+  <div class="card p-4">
+    <h2 class="text-white font-medium mb-1">🧾 {{ t('bill_title') }}</h2>
+    <p class="text-xs text-slate-400 mb-3">{{ t('bill_hint') }}</p>
+    <div id="billing-card" hx-get="api/meter/billing" hx-trigger="load" hx-swap="innerHTML"><span class="text-xs text-slate-500">…</span></div>
+  </div>
+
+  <!-- The tariff comparison (web/tariff_compare.py), evaluated once a month -->
+  <div class="card p-4">
+    <h2 class="text-white font-medium mb-1">⚖️ {{ t('cmp_title') }}</h2>
+    <p class="text-xs text-slate-400 mb-3">{{ t('cmp_hint') }}</p>
+    <div id="compare-card" hx-get="api/meter/compare" hx-trigger="load" hx-swap="innerHTML"><span class="text-xs text-slate-500">…</span></div>
+  </div>
 </div>
 {% endblock %}

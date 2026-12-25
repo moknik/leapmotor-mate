@@ -1,0 +1,40 @@
+{# Fork: the tariff comparison (web/tariff_compare.py) #}
+{% if r.ready %}
+<p class="text-xs text-slate-400 mb-2">{{ t('cmp_period')|replace('{f}', r['from'])|replace('{t}', r['to'])|replace('{m}', r.months|string) }} · {{ r.kwh|dec(0) }} kWh ({{ t('cmp_per_year') }} {{ r.kwh_year|dec(0) }} kWh)</p>
+<table class="w-full text-sm mb-2">
+  <thead class="text-slate-400 text-left text-xs"><tr><th class="py-1">{{ t('cmp_tariff') }}</th><th class="text-right">{{ t('cmp_avg') }}</th><th class="text-right">{{ t('cmp_year') }}</th><th class="text-right">{{ t('cmp_vs') }}</th></tr></thead>
+  <tbody>
+  {% for x in r.rows %}
+    <tr class="border-t border-slate-800">
+      <td class="py-1 text-white">{% if x.name == 'current' %}{{ t('cmp_current') }}{% elif x.name == 'spot' %}{{ t('cmp_spot') }}{% if x.coverage is defined and x.coverage < 0.98 %} <span class="text-xs text-amber-300">({{ (x.coverage * 100)|dec(0) }} %)</span>{% endif %}{% else %}{{ x.name }}{% endif %}</td>
+      <td class="text-right text-xs">{% if x.avg_kwh is not none %}{{ x.avg_kwh|dec(2) }} Kč/kWh{% endif %}</td>
+      <td class="text-right">{{ x.year|money }}</td>
+      <td class="text-right {% if x.vs_current < -1 %}text-emerald-300{% elif x.vs_current > 1 %}text-red-300{% endif %}">{% if x.name != 'current' %}{{ '%+.0f'|format(x.vs_current) }} Kč{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="text-xs text-slate-500 mb-2">{{ t('cmp_note') }}</p>
+{% else %}
+<p class="text-sm text-slate-400 mb-2">{{ t('cmp_none') }}</p>
+{% endif %}
+<details>
+  <summary class="text-xs text-slate-400 cursor-pointer">{{ t('bill_settings') }}</summary>
+  <form hx-post="api/meter/compare/settings" hx-target="#compare-card" hx-swap="innerHTML" class="space-y-2 text-xs mt-2">
+    <div class="flex flex-wrap gap-3">
+      <label>{{ t('cmp_margin') }}<br><input type="text" inputmode="decimal" name="spot_margin" value="{{ s.spot_margin }}" class="w-20 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
+      <label>{{ t('cmp_dist_vt') }}<br><input type="text" inputmode="decimal" name="dist_vt" value="{{ s.dist_vt }}" class="w-20 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
+      <label>{{ t('cmp_dist_nt') }}<br><input type="text" inputmode="decimal" name="dist_nt" value="{{ s.dist_nt }}" class="w-20 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
+      <label>{{ t('cmp_spot_fixed') }}<br><input type="text" inputmode="decimal" name="spot_fixed" value="{{ s.spot_fixed if s.spot_fixed is not none else '' }}" placeholder="= {{ t('cmp_current') }}" class="w-24 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
+    </div>
+    <div class="text-slate-400">{{ t('cmp_offers') }}</div>
+    {% for o in (s.offers + [{}, {}]) %}
+    <div class="flex flex-wrap gap-2"><input type="text" name="o_name" value="{{ o.get('name', '') }}" placeholder="{{ t('cmp_offer_name') }}" class="w-36 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white">
+      <input type="text" inputmode="decimal" name="o_nt" value="{{ o.get('nt', '') }}" placeholder="NT Kč/kWh" class="w-24 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white">
+      <input type="text" inputmode="decimal" name="o_vt" value="{{ o.get('vt', '') }}" placeholder="VT Kč/kWh" class="w-24 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white">
+      <input type="text" inputmode="decimal" name="o_fixed" value="{{ o.get('fixed', '') }}" placeholder="{{ t('meter_fixed_month') }}" class="w-28 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></div>
+    {% endfor %}
+    <div class="flex gap-2"><button type="submit" class="rounded-lg bg-brand text-white px-3 py-1 text-xs">{{ t('save') }}</button>
+      <button type="button" class="rounded-lg border border-slate-600 text-slate-200 px-3 py-1 text-xs" hx-post="api/meter/compare/run" hx-target="#compare-card" hx-swap="innerHTML">↻ {{ t('acm_refit') }}</button></div>
+  </form>
+</details>

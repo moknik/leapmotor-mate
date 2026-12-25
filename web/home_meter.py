@@ -140,12 +140,29 @@ def hdo_days() -> dict:
 
 
 def months_with_data() -> list[str]:
+    """Local months (YYYY-MM) with readings. The stored stamps are UTC, so a local month starts a
+    hour or two before its UTC one — reading the month off the stamp made the evening of the last
+    day count as a month of its own."""
     db = _rw()
     try:
-        rows = db.execute("SELECT DISTINCT substr(ts, 1, 7) FROM home_meter ORDER BY 1").fetchall()
+        r = db.execute("SELECT MIN(ts), MAX(ts) FROM home_meter").fetchone()
+        rows = db.execute("SELECT DISTINCT substr(ts, 1, 7) FROM home_meter").fetchall()
     finally:
         db.close()
-    return [r[0] for r in rows]
+    if not r or not r[0]:
+        return []
+    tz = db_reader._local_tz()
+    lo = _parse_utc(r[0]).astimezone(tz)
+    hi = _parse_utc(r[1]).astimezone(tz)
+    utc_months = {x[0] for x in rows}
+    out, y, m = [], lo.year, lo.month
+    while (y, m) <= (hi.year, hi.month):
+        key = f"{y:04d}-{m:02d}"
+        nxt = f"{y + (m == 12):04d}-{m % 12 + 1:02d}"
+        if key in utc_months or nxt in utc_months:
+            out.append(key)
+        y, m = y + (m == 12), m % 12 + 1
+    return out
 
 
 def _iso(dt: datetime) -> str:
@@ -582,6 +599,11 @@ def sync_now() -> dict:
     db_reader.set_setting("home_meter_last_result", json.dumps(result))
     if not result["error"]:
         db_reader.set_setting("home_meter_last_ok", datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        try:                       # the tariff comparison, once a month
+            import tariff_compare
+            tariff_compare.maybe_monthly()
+        except Exception as e:  # noqa: BLE001
+            log.warning("home_meter: tariff comparison skipped: %s", e)
     log.info("home_meter sync: %s", result)
     return result
 

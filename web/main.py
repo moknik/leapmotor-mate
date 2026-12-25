@@ -54,6 +54,8 @@ import charge_study
 import sensibo
 import ac_model
 import climate_plan
+import billing
+import tariff_compare
 import place_lookup
 
 _IS_DEMO = demo.is_demo()
@@ -3894,6 +3896,72 @@ async def meter_page(request: Request, view: str = "day", d: str = ""):
         sb_last=db_reader.get_setting("sensibo_tariff_last", ""),
         acm=_ac_model_view(),
         nt_last=db_reader.get_setting("nt_charging_last_action", "")))
+
+
+@app.get("/api/meter/billing", response_class=HTMLResponse)
+async def meter_billing(request: Request):
+    f = await run_in_threadpool(billing.forecast)
+    return templates.TemplateResponse(request, "partials/billing.html", _ctx(b=f, cfg=billing.settings()))
+
+
+@app.post("/api/meter/billing/settings", response_class=HTMLResponse)
+async def meter_billing_settings(request: Request):
+    from datetime import date
+    form = await request.form()
+    try:
+        db_reader.set_setting("billing_start", date.fromisoformat(form.get("billing_start") or "").isoformat())
+    except ValueError:
+        pass
+    try:
+        db_reader.set_setting("billing_months", str(max(1, min(24, int(form.get("billing_months") or 12)))))
+    except ValueError:
+        pass
+    adv = []
+    for f_, a_ in zip(form.getlist("adv_from"), form.getlist("adv_amount")):
+        try:
+            if re.fullmatch(r"\d{4}-\d{2}", f_ or "") and float(str(a_).replace(",", ".")) >= 0:
+                adv.append({"from": f_, "amount": float(str(a_).replace(",", "."))})
+        except ValueError:
+            continue
+    db_reader.set_setting("billing_advances", json.dumps(sorted(adv, key=lambda a: a["from"])))
+    db_reader.set_setting("billing_include_car", "1" if form.get("billing_include_car") in ("1", "on") else "0")
+    return await meter_billing(request)
+
+
+@app.get("/api/meter/compare", response_class=HTMLResponse)
+async def meter_compare(request: Request):
+    return templates.TemplateResponse(request, "partials/tariff_compare.html",
+                                      _ctx(r=tariff_compare.result(), s=tariff_compare.settings()))
+
+
+@app.post("/api/meter/compare/settings", response_class=HTMLResponse)
+async def meter_compare_settings(request: Request):
+    form = await request.form()
+
+    def num(k, d=None):
+        try:
+            return float(str(form.get(k)).replace(",", "."))
+        except (TypeError, ValueError):
+            return d
+    offers = []
+    for n_, nt_, vt_, fx_ in zip(form.getlist("o_name"), form.getlist("o_nt"), form.getlist("o_vt"), form.getlist("o_fixed")):
+        try:
+            if (n_ or "").strip():
+                offers.append({"name": n_.strip()[:40], "nt": float(nt_.replace(",", ".")),
+                               "vt": float(vt_.replace(",", ".")), "fixed": float((fx_ or "0").replace(",", "."))})
+        except ValueError:
+            continue
+    s = {"spot_margin": num("spot_margin", 0.40), "dist_vt": num("dist_vt", 1.15), "dist_nt": num("dist_nt", 0.38),
+         "spot_fixed": num("spot_fixed"), "offers": offers}
+    db_reader.set_setting("tariff_compare", json.dumps(s, ensure_ascii=False))
+    await run_in_threadpool(tariff_compare.evaluate)
+    return await meter_compare(request)
+
+
+@app.post("/api/meter/compare/run", response_class=HTMLResponse)
+async def meter_compare_run(request: Request):
+    await run_in_threadpool(tariff_compare.evaluate)
+    return await meter_compare(request)
 
 
 @app.post("/api/meter/prices", response_class=HTMLResponse)
