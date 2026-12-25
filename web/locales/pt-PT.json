@@ -2017,7 +2017,8 @@
     "brief_yesterday": "Yesterday",
     "brief_until": "until",
     "brief_no_meter": "no meter data yet (ČEZ is 8–9 hours late)",
-    "brief_on_cable": "on the cable"
+    "brief_on_cable": "on the cable",
+    "day_card_title": "Today and yesterday"
   },
   "months": {
     "full": [

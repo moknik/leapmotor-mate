@@ -2017,7 +2017,8 @@
     "brief_yesterday": "Včera",
     "brief_until": "do",
     "brief_no_meter": "zatím bez dat z elektroměru (ČEZ je 8–9 h pozadu)",
-    "brief_on_cable": "na kabelu"
+    "brief_on_cable": "na kabelu",
+    "day_card_title": "Dnes a včera"
   },
   "months": {
     "full": [
