@@ -2018,7 +2018,9 @@
     "brief_until": "do",
     "brief_no_meter": "zatím bez dat z elektroměru (ČEZ je 8–9 h pozadu)",
     "brief_on_cable": "na kabelu",
-    "day_card_title": "Dnes a včera"
+    "day_card_title": "Dnes a včera",
+    "dep_once": "Jednorázový odjezd",
+    "dep_once_warm": "vždy předehřát"
   },
   "months": {
     "full": [

@@ -161,6 +161,7 @@ def tick(now_local: datetime | None = None) -> str:
     try:
         import departure
         departure.precondition_tick(now_local)
+        departure.limit_tick(now_local)
         dep_on = departure.settings()["enabled"]
     except Exception as e:  # noqa: BLE001
         log.warning("departure warming failed: %s", e)

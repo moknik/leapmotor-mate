@@ -26,6 +26,7 @@ import db_reader
 log = logging.getLogger("departure")
 
 DEFAULT = {"enabled": False, "target_soc": 80, "workday": "", "weekend": "", "holiday": "weekend",
+           "once": None,              # {"at": "YYYY-MM-DDTHH:MM", "target": 100, "warm": true}: one departure
            "precondition": {"enabled": False, "minutes": 20, "below_c": 8, "cool_above_c": 26, "temp": 22,
                             "seats": True, "steering": True}}
 _DEFAULT_PACK_KW = 2.3
@@ -52,8 +53,34 @@ def _hm(s):
         return None
 
 
+def once_at(now_local: datetime, s: dict):
+    """The one-off departure when it is still ahead, else None. Pure."""
+    o = s.get("once") or {}
+    try:
+        at = datetime.fromisoformat(str(o.get("at"))).replace(tzinfo=now_local.tzinfo)
+    except (TypeError, ValueError):
+        return None
+    return at if at > now_local else None
+
+
 def next_departure(now_local: datetime, s: dict):
-    """The next departure from now within 8 days, or None. Pure (holidays from climate_plan)."""
+    """The next departure from now within 8 days, or None — the one-off one when it comes first.
+    Pure (holidays from climate_plan)."""
+    regular = _next_regular(now_local, s)
+    one = once_at(now_local, s)
+    if one and (regular is None or one <= regular):
+        return one
+    return regular
+
+
+def target_for(dep, now_local, s) -> float:
+    one = once_at(now_local, s)
+    if one and dep == one and (s.get("once") or {}).get("target"):
+        return float(s["once"]["target"])
+    return float(s["target_soc"])
+
+
+def _next_regular(now_local: datetime, s: dict):
     import climate_plan
     for off in range(0, 8):
         d = (now_local + timedelta(days=off)).date()
@@ -134,19 +161,57 @@ def current_plan(now_local=None):
     soc = st.get("soc")
     if soc is None:
         return None
-    need = max(0.0, (float(s["target_soc"]) - float(soc)) / 100.0 * capacity_kwh())
+    target = target_for(dep, now_local, s)
+    need = max(0.0, (target - float(soc)) / 100.0 * capacity_kwh())
     kw = pack_kw_recent()
     hours = need / kw * _MARGIN if need > 0 else 0.0
     stored = home_meter.hdo_days()
     wins = nt_charging.windows(now_local, stored) if stored else []
     margin = timedelta(minutes=1)
     wins = [(a + margin, b - margin) for a, b in wins if b - a > 3 * margin]
-    return {"departure": dep, "target": s["target_soc"], "soc": soc, "need_kwh": need, "pack_kw": kw,
+    return {"departure": dep, "target": target, "soc": soc, "need_kwh": need, "pack_kw": kw,
             "hours": hours, "intervals": plan_charge(now_local, dep, hours, wins)}
 
 
 def should_charge(now_local, plan) -> bool:
     return bool(plan) and any(a <= now_local < b for a, b in plan["intervals"]) and plan["soc"] < plan["target"]
+
+
+# ── the car's own charge limit for a departure above it ──────────────────────────────────────────
+
+def limit_tick(now_local=None) -> str | None:
+    """The car stops at its own charge limit, so a departure target above it raises the limit for
+    the last day (from when the plan starts, 26 h before) and gives the old one back after the
+    departure. The rest of the time the car keeps charging to its usual limit."""
+    import command_client
+    tz = db_reader._local_tz()
+    now_local = now_local or datetime.now(tz)
+    raised = db_reader.get_setting("departure_limit_raised", "")
+    try:
+        raised = json.loads(raised) if raised else None
+    except ValueError:
+        raised = None
+    if raised:
+        if datetime.fromisoformat(raised["until"]) <= now_local:
+            ok, msg = command_client.set_charge_limit(int(raised["before"]))
+            db_reader.log_command(f"departure limit back to {raised['before']} %", "ok" if ok else f"failed: {msg}")
+            if ok:
+                db_reader.set_setting("departure_limit_raised", "")
+                return f"limit back to {raised['before']} %"
+        return None
+    plan = current_plan(now_local)
+    if not plan or plan["target"] <= 0:
+        return None
+    cur = (command_client.get_charge_plan() or {}).get("charge_limit_percent")
+    if cur is None or int(cur) >= plan["target"]:
+        return None
+    ok, msg = command_client.set_charge_limit(int(plan["target"]))
+    db_reader.log_command(f"departure limit {cur} → {int(plan['target'])} %", "ok" if ok else f"failed: {msg}")
+    if ok:
+        db_reader.set_setting("departure_limit_raised", json.dumps(
+            {"before": int(cur), "until": (plan["departure"] + timedelta(minutes=30)).isoformat()}))
+        return f"limit {cur} → {int(plan['target'])} %"
+    return f"limit failed: {msg}"
 
 
 # ── warming before the departure ─────────────────────────────────────────────────────────────────
@@ -155,11 +220,13 @@ def precondition_tick(now_local=None) -> str | None:
     import nt_charging
     s = settings()
     p = s["precondition"]
-    if not (s["enabled"] and p.get("enabled")):
-        return None
     tz = db_reader._local_tz()
     now_local = now_local or datetime.now(tz)
     dep = next_departure(now_local, s)
+    one = once_at(now_local, s)
+    forced = bool(one and dep == one and (s.get("once") or {}).get("warm"))
+    if not (s["enabled"] and (p.get("enabled") or forced)):
+        return None
     if not dep:
         return None
     start = dep - timedelta(minutes=int(p.get("minutes") or 20))
@@ -173,7 +240,7 @@ def precondition_tick(now_local=None) -> str | None:
     t = st.get("outside_temp")
     if t is None:
         return None
-    if t < float(p.get("below_c", 8)):
+    if t < float(p.get("below_c", 8)) or (forced and t <= float(p.get("cool_above_c", 26))):
         preset = "heat"
     elif t > float(p.get("cool_above_c", 26)):
         preset = "cool"

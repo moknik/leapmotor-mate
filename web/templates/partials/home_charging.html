@@ -124,6 +124,11 @@
         <label>{{ t('plan_weekend') }}<br><input type="time" name="dep_weekend" value="{{ dep.weekend }}" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
         <label class="flex items-center gap-1"><input type="checkbox" name="dep_holiday_like" value="1" {% if dep.holiday == 'weekend' %}checked{% endif %}> {{ t('plan_holiday') }} {{ t('plan_like_weekend') }}</label>
       </div>
+      <div class="border-t border-slate-800 pt-2 flex flex-wrap gap-3 items-end">
+        <label>✳️ {{ t('dep_once') }}<br><input type="datetime-local" name="once_at" value="{{ (dep.once or {}).get('at', '') }}" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
+        <label>{{ t('dep_target') }}<br><input type="number" name="once_target" min="50" max="100" value="{{ (dep.once or {}).get('target', 100) }}" class="w-16 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"> %</label>
+        <label class="flex items-center gap-1"><input type="checkbox" name="once_warm" value="1" {% if (dep.once or {}).get('warm') %}checked{% endif %}> {{ t('dep_once_warm') }}</label>
+      </div>
       <div class="border-t border-slate-800 pt-2">
         <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="pre_enabled" value="1" {% if dep.precondition.enabled %}checked{% endif %}> <span class="text-white">🔥 {{ t('pre_enable') }}</span></label>
         <div class="flex flex-wrap gap-3 items-end mt-1">

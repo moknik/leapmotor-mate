@@ -106,3 +106,37 @@ def test_the_overview_has_the_briefing_card(home, monkeypatch):
     monkeypatch.setattr(db_reader, "get_latest_status", lambda: {"soc": 80.0, "range_km": 230, "cable_connected": True, "outside_temp": 3.0})
     r = c.get("/api/briefing/card")
     assert r.status_code == 200 and "80 %" in r.text
+
+
+ONCE = {"enabled": True, "workday": "", "weekend": "", "once": {"at": "2026-12-27T09:30", "target": 100, "warm": True}}
+
+
+def test_a_one_off_departure_with_its_own_target():
+    s = {**DP.DEFAULT, **ONCE}
+    assert DP.next_departure(at(25, 20), s) == at(27, 9, 30)
+    assert DP.target_for(at(27, 9, 30), at(25, 20), s) == 100
+    assert DP.next_departure(at(27, 10), s) is None                   # gone after it
+
+
+def test_the_cars_limit_goes_up_for_the_departure_and_back_after(home, monkeypatch):
+    import command_client
+    db_reader.set_setting("departure", json.dumps(ONCE))
+    monkeypatch.setattr(db_reader, "get_latest_status", lambda: {"soc": 86.0})
+    limit = {"v": 90}
+    monkeypatch.setattr(command_client, "get_charge_plan", lambda: {"charge_limit_percent": limit["v"]})
+    monkeypatch.setattr(command_client, "set_charge_limit", lambda p: (limit.update(v=p) or (True, "")))
+    assert DP.limit_tick(at(25, 20)) is None                          # more than 26 h ahead: not yet
+    assert DP.limit_tick(at(26, 8)) == "limit 90 → 100 %" and limit["v"] == 100
+    assert DP.limit_tick(at(26, 9)) is None
+    assert DP.limit_tick(at(27, 10, 5)) == "limit back to 90 %" and limit["v"] == 90
+
+
+def test_a_one_off_departure_is_warmed_whatever_the_weather(home, monkeypatch):
+    import command_client
+    db_reader.set_setting("departure", json.dumps(ONCE))
+    monkeypatch.setattr(db_reader, "get_latest_status",
+                        lambda: {"latitude": 50.3, "longitude": 15.9, "cable_connected": True, "outside_temp": 14.0})
+    sent = []
+    monkeypatch.setattr(command_client, "prepare_car_now", lambda b: (sent.append(b) or (True, "")))
+    assert DP.precondition_tick(at(27, 9, 12)) == "warming heat"
+    assert sent and sent[0]["air_condition"]["mode"] == "hot" and "steeringWheelHeatCtrl" in sent[0]

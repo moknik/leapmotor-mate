@@ -3939,7 +3939,12 @@ async def departure_settings(request: Request):
             return float(str(form.get(k)).replace(",", "."))
         except (TypeError, ValueError):
             return d
+    once = None
+    oa = (form.get("once_at") or "").strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", oa):
+        once = {"at": oa, "target": max(50, min(100, int(num("once_target", 100)))), "warm": form.get("once_warm") in ("1", "on")}
     s = {"enabled": form.get("dep_enabled") in ("1", "on"), "target_soc": max(50, min(100, int(num("dep_target", 80)))),
+         "once": once,
          "workday": hm("dep_workday"), "weekend": hm("dep_weekend"),
          "holiday": "weekend" if form.get("dep_holiday_like") in ("1", "on") else hm("dep_holiday"),
          "precondition": {"enabled": form.get("pre_enabled") in ("1", "on"), "minutes": max(5, min(60, int(num("pre_minutes", 20)))),

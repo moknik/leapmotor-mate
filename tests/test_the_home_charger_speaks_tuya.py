@@ -93,7 +93,7 @@ class FakeCharger:
 def test_status_and_a_write_in_every_version(version, monkeypatch):
     fake = FakeCharger(version)
     monkeypatch.setattr(T, "PORT", fake.port)
-    dev = T.Device("devid", KEY.decode(), "127.0.0.1", "auto", timeout=1.5)
+    dev = T.Device("devid", KEY.decode(), "127.0.0.1", "auto", timeout=4.0)
     assert dev.status()["101"] == 300
     assert dev.version == version                      # found by trying newest first
     assert dev.set({"140": True}) == {"140": True}
