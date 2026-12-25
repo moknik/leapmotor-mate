@@ -14,10 +14,27 @@
     <div>⚡ {{ p.kwh|dec(1) }} kWh{% if p.cost is not none %} · {{ p.cost|money }}{% endif %}
       {% if p.until and p.until.hour != 0 %}<span class="text-xs text-slate-500">({{ t('brief_until') }} {{ p.until.strftime('%H:%M') }})</span>{% endif %}</div>
     <div class="text-xs text-slate-400">{{ t('meter_nt') }} {{ p.nt|dec(1) }} · {{ t('meter_vt') }} {{ p.vt|dec(1) }} kWh{% if p.car > 0.05 %} · 🚗 {{ p.car|dec(1) }} kWh{% endif %}{% if p.has_ac and p.ac > 0.05 %} · ❄️ {{ p.ac|dec(1) }} kWh{% endif %}</div>
-    {% else %}<div class="text-xs text-slate-500">⚡ {{ t('brief_no_meter') }}</div>{% endif %}
+    {% elif addon('meter') %}<div class="text-xs text-slate-500">⚡ {{ t('brief_no_meter') }}</div>{% endif %}
     {% if d.trips %}<div class="mt-1">🛣️ {{ d.trips.n }} × · {{ d.trips.km|dec(0) }} km</div>{% endif %}
     {% if d.outside_avg is defined %}<div class="mt-1">🌡️ {{ t('climate_avg') }} {{ d.outside_avg|dec(1) }} °C</div>{% endif %}
     {% for r in d.rooms or [] %}<div class="text-xs text-slate-300 mt-1">❄️ {{ r.room }}: {{ r.temp|dec(1) }} °C ({{ r.tmin|dec(1) }}–{{ r.tmax|dec(1) }}){% if r.hum is not none %} · 💧 {{ r.hum|dec(0) }} %{% endif %} · ⏻ {{ r.on_h|dec(1) }} h</div>{% endfor %}
   </div>
   {% endfor %}
 </div>
+<details class="mt-3">
+  <summary class="text-xs text-slate-400 cursor-pointer">☀️ {{ t('brief_title') }}</summary>
+  <div class="mt-2">
+    <p class="text-xs text-slate-400 mb-3">{{ t('brief_hint') }}</p>
+    <div id="brief-preview" class="mb-3 bg-slate-900/60 rounded p-2" hx-get="api/briefing/preview" hx-trigger="toggle once from:closest details" hx-swap="innerHTML"></div>
+    <form hx-post="api/briefing/settings" hx-target="#brief-feedback" hx-swap="innerHTML" class="flex flex-wrap items-end gap-3 text-xs">
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="brief_enabled" value="1" {% if brief.enabled %}checked{% endif %}> <span class="text-white">{{ t('brief_enable') }}</span></label>
+      <label><input type="time" name="brief_time" value="{{ brief.time }}" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
+      <select name="brief_days" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white">
+        <option value="daily" {% if brief.days == 'daily' %}selected{% endif %}>{{ t('brief_daily') }}</option>
+        <option value="workdays" {% if brief.days == 'workdays' %}selected{% endif %}>{{ t('plan_workday') }}</option></select>
+      <button type="submit" class="rounded-lg bg-brand text-white px-3 py-1 text-xs">{{ t('save') }}</button>
+      <button type="button" class="rounded-lg border border-slate-600 text-slate-200 px-3 py-1 text-xs" hx-post="api/briefing/send" hx-target="#brief-feedback">📨 {{ t('brief_send') }}</button>
+      <span id="brief-feedback"></span>
+    </form>
+  </div>
+</details>

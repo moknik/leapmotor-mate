@@ -75,7 +75,8 @@ def _rw():
 # ── API ──────────────────────────────────────────────────────────────────────────────────────────
 
 def enabled() -> bool:
-    return db_reader.get_setting("sensibo_enabled", "0") == "1"
+    import addons
+    return db_reader.get_setting("sensibo_enabled", "0") == "1" and addons.on("climate")
 
 
 def _key() -> str:

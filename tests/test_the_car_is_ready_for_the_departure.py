@@ -86,8 +86,10 @@ def test_the_cards_and_the_mcp_tool(home):
     import main
     import mcp_server
     db_reader.set_setting("setup_complete", "1")
+    db_reader.set_setting("addon_briefing", "1")
+    db_reader.set_setting("addon_smart_charging", "1")
     c = TestClient(main.app)
-    assert "brief-preview" in c.get("/meter").text
+    assert "brief-preview" in c.get("/api/briefing/card").text
     assert c.get("/api/briefing/preview").status_code == 200
     r = c.post("/api/departure/settings", data={"dep_enabled": "1", "dep_target": "85", "dep_workday": "07:15",
                                                "dep_weekend": "99:00", "dep_holiday_like": "1", "pre_enabled": "1"})
@@ -101,6 +103,8 @@ def test_the_overview_has_the_briefing_card(home, monkeypatch):
     from starlette.testclient import TestClient
     import main
     db_reader.set_setting("setup_complete", "1")
+    db_reader.set_setting("addon_briefing", "1")
+    db_reader.set_setting("addon_smart_charging", "1")
     c = TestClient(main.app)
     assert "api/briefing/card" in c.get("/").text
     monkeypatch.setattr(db_reader, "get_latest_status", lambda: {"soc": 80.0, "range_km": 230, "cable_connected": True, "outside_temp": 3.0})
@@ -157,6 +161,8 @@ def test_the_form_keeps_several_and_drops_past_ones(home):
     from starlette.testclient import TestClient
     import main
     db_reader.set_setting("setup_complete", "1")
+    db_reader.set_setting("addon_briefing", "1")
+    db_reader.set_setting("addon_smart_charging", "1")
     c = TestClient(main.app)
     r = c.post("/api/departure/settings", data={"dep_enabled": "1", "dep_target": "80",
                                                "once_at": ["2099-01-02T08:00", "2000-01-01T08:00", "2099-01-01T07:00", ""],

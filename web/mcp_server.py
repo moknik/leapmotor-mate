@@ -267,7 +267,7 @@ def tool_home_control(args, env):
         label = f"charger {action}" + (f" {value} A" if action == "current" else "")
     else:
         import sensibo
-        ps = sensibo.last().get("pods") or []
+        ps = (sensibo.last().get("pods") or []) if sensibo.enabled() else []
         p = next((x for x in ps if x["id"] == device or (x["room"] or "").lower() == device.lower()), None)
         if not p:
             return {"sent": False, "error": "device: 'charger' or an AC unit's room name",
@@ -867,9 +867,27 @@ except ImportError:
     TOOLS.pop("petrol_comparison", None)
 
 
+_ADDON_TOOLS = {"home_meter": ("meter", "charger", "climate"), "home_control": ("charger", "climate"),
+                "briefing": ("briefing",)}
+
+
+def tool_offered(name: str) -> bool:
+    """Fork: a tool of the optional add-ons is offered while one of them is on (web/addons.py)."""
+    import addons
+    needs = _ADDON_TOOLS.get(name)
+    if name not in TOOLS or not needs:
+        return name in TOOLS
+    try:
+        return any(addons.on(a) for a in needs)
+    except Exception:  # noqa: BLE001 — no database yet: nothing was switched on
+        return False
+
+
 def tools_list() -> list[dict]:
     out = []
     for name, (_, desc, params, read_only) in TOOLS.items():
+        if not tool_offered(name):
+            continue
         props = {}
         for p, hint in params.items():
             kind = ("integer" if p in ("limit", "level") else "number" if p in ("percent", "temperature", "amps")
@@ -913,7 +931,7 @@ def handle(message: dict, env: dict, version: str):
         return {"jsonrpc": "2.0", "id": mid, "result": {"tools": tools_list()}}
     if method == "tools/call":
         name = params.get("name")
-        if name not in TOOLS:
+        if not tool_offered(name):
             return _err(mid, -32602, f"Unknown tool: {name}")
         try:
             data = TOOLS[name][0](params.get("arguments") or {}, env)

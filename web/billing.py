@@ -5,7 +5,7 @@ Actual: every quarter hour of the meter priced at the low/high tariff (tariff_pr
 monthly fees. Forecast for the months to come, from the house's own behaviour:
   day kWh (car taken out) = base + k × degree-days
 fitted on the days Mate has (15-minute data and the outside temperature), with degree-days for the
-coming months taken from long-term normal temperatures of east Bohemia (monthly means; the spread
+coming months taken from long-term normal temperatures of the Czech lowlands (NORMALS) (monthly means; the spread
 of single days around them is counted, so a mild month still has cold days). The car is added at its
 last 30 days' rate, and the low-tariff share is the last 60 days'.
 
@@ -19,7 +19,7 @@ from datetime import date, datetime, timedelta, timezone
 import db_reader
 
 HDD_BASE = 15.5
-# Long-term monthly mean temperatures, °C (east Bohemian lowland, about 1991–2020).
+# Long-term monthly mean temperatures, °C (Czech lowlands, about 1991–2020).
 NORMALS = {1: -1.2, 2: 0.3, 3: 3.9, 4: 9.3, 5: 14.0, 6: 17.4, 7: 19.4, 8: 18.9, 9: 14.2, 10: 9.0, 11: 4.2, 12: 0.4}
 DAY_SPREAD = 4.0       # °C, how far single days scatter around the month's mean
 
@@ -30,9 +30,10 @@ def settings() -> dict:
     except ValueError:
         adv = []
     try:
-        start = date.fromisoformat(db_reader.get_setting("billing_start", "") or "2026-08-01")
-    except ValueError:
-        start = date(2026, 8, 1)
+        start = date.fromisoformat(db_reader.get_setting("billing_start", "") or "")
+    except ValueError:             # not set yet: from the first month the meter has data for
+        import home_meter
+        start = date.fromisoformat((home_meter.months_with_data() or [f"{date.today().year}-01"])[0] + "-01")
     try:
         months = max(1, min(24, int(db_reader.get_setting("billing_months", "12") or 12)))
     except ValueError:

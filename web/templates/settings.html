@@ -1152,6 +1152,24 @@
       </div>
     {% endcall %}
 
+    <!-- Fork: the optional add-ons (web/addons.py) -->
+    {% call scard('addons', '🧩 ' + t('addons_section'), card_open.get('addons'), new_badge=(t('badge_new') if 'addons' in new_sections else '')) %}
+      <p class="text-xs text-slate-400 mb-3">{{ t('addons_hint') }}</p>
+      <form hx-post="api/settings/addons" hx-target="#addons-feedback" hx-swap="innerHTML" class="space-y-3">
+        {% for a in addon_states %}
+        <label class="flex items-start gap-2 text-sm text-slate-200 cursor-pointer">
+          <input type="checkbox" name="addon" value="{{ a.id }}" class="accent-brand mt-1" {% if a.on %}checked{% endif %}>
+          <span>{{ a.icon }} {{ t('addon_' ~ a.id) }}
+            <span class="block text-[11px] text-slate-500">{{ t('addon_' ~ a.id ~ '_hint') }}{% if a.needs %} {{ t('addons_needs') }}: {% for n in a.needs %}{{ t('addon_' ~ n) }}{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %}</span></span>
+        </label>
+        {% endfor %}
+        <div class="flex items-center justify-between gap-3">
+          <div id="addons-feedback" class="text-xs"></div>
+          <button type="submit" class="bg-brand text-white text-sm font-semibold rounded-lg px-4 py-2 flex-shrink-0">{{ t('retention_save') }}</button>
+        </div>
+      </form>
+    {% endcall %}
+
     <!-- Petrol car comparison (opt-in): web/ice_compare.py, Statistics → Petrol car -->
     {% call scard('ice_compare', '⛽ ' + t('ice_section'), card_open.get('ice_compare'), new_badge=(t('badge_new') if 'ice_compare' in new_sections else '')) %}
       <p class="text-xs text-slate-400 mb-3">{{ t('ice_hint') }}</p>

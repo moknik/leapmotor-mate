@@ -99,6 +99,7 @@ def test_the_meter_page_renders(tmp_path, monkeypatch):
     import main
     _home(tmp_path, monkeypatch)
     db_reader.set_setting("setup_complete", "1")
+    db_reader.set_setting("addon_meter", "1")
     r = TestClient(main.app).get("/meter?view=day&d=2026-12-20")
     assert r.status_code == 200
     assert "cez_password" in r.text and "<svg" in r.text
@@ -180,6 +181,7 @@ def test_the_cost_of_a_day_and_a_month_with_the_fixed_fees(tmp_path, monkeypatch
     import main
     _home(tmp_path, monkeypatch)
     db_reader.set_setting("setup_complete", "1")
+    db_reader.set_setting("addon_meter", "1")
     db_reader.set_setting("tariff_price_nt", "3.49")
     db_reader.set_setting("tariff_price_vt", "4.00")
     db_reader.set_setting("tariff_fixed_month", "1031.67")

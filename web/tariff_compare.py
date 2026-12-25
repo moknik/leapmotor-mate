@@ -27,7 +27,7 @@ CNB = ("https://www.cnb.cz/cs/financni-trhy/devizovy-trh/kurzy-devizoveho-trhu/k
        "denni_kurz.txt?date={d}")
 VAT = 1.21
 _table_ready_for = None
-DEFAULTS = {"spot_margin": 0.40, "dist_vt": 1.15, "dist_nt": 0.38, "dist_fixed": 874.67, "spot_fixed": None,
+DEFAULTS = {"spot_margin": 0.40, "dist_vt": None, "dist_nt": None, "dist_fixed": None, "spot_fixed": None,
             "show_spot": False}
 
 
@@ -189,11 +189,12 @@ def evaluate(now_local=None) -> dict:
     n_months = len(months_with)
     cur = {"kwh": 0.0, "cost": 0.0}
     sp = {"cost": 0.0, "covered": 0, "slots": 0}
+    regulated = s["dist_nt"] is not None and s["dist_vt"] is not None
     # an offer is the supplier's part; the regulated part is added (same for every supplier)
     offers = [{"name": o.get("name") or "?", "nt": float(o.get("nt") or 0) + s["dist_nt"],
                "vt": float(o.get("vt") or 0) + s["dist_vt"],
                "fixed": float(o.get("fixed") or 0) + (s["dist_fixed"] or 0), "note": o.get("note") or "",
-               "cost": 0.0} for o in s["offers"]]
+               "cost": 0.0} for o in s["offers"]] if regulated else []
     for slot in b["slots"]:
         kwh = slot["kwh"]
         cur["kwh"] += kwh
@@ -205,7 +206,7 @@ def evaluate(now_local=None) -> dict:
         utc = slot["t"].astimezone(timezone.utc)
         eur = spot.get(utc)
         rate = rates.get(slot["t"].strftime("%Y-%m"))
-        dist = s["dist_nt"] if slot["nt"] else s["dist_vt"]
+        dist = (s["dist_nt"] if slot["nt"] else s["dist_vt"]) or 0.0
         sp["slots"] += 1
         if eur is not None and rate:
             sp["cost"] += kwh * spot_price(eur, rate, s["spot_margin"], dist)
@@ -230,7 +231,8 @@ def evaluate(now_local=None) -> dict:
     rows[1:] = sorted(rows[1:], key=lambda r: r["year"])                 # cheapest offer first
     out = {"ready": True, "computed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "from": first.date().isoformat(), "to": (end - timedelta(days=1)).date().isoformat(),
-           "months": n_months, "kwh": cur["kwh"], "kwh_year": cur["kwh"] * scale, "rows": rows}
+           "months": n_months, "kwh": cur["kwh"], "kwh_year": cur["kwh"] * scale, "rows": rows,
+           "need_regulated": bool(s["offers"]) and not regulated}
     db_reader.set_setting("tariff_compare_result", json.dumps(out))
     return out
 
@@ -244,6 +246,9 @@ def result() -> dict:
 
 def maybe_monthly() -> None:
     """Re-evaluate when the last result is from an earlier month (called from the meter sync)."""
+    import addons
+    if not addons.on("tariffs"):
+        return
     r = result()
     this = datetime.now(db_reader._local_tz()).strftime("%Y-%m")
     if r.get("computed_at", "")[:7] == this and r.get("ready"):

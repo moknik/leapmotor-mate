@@ -44,6 +44,7 @@ import research
 import ec_enrich
 import efftemp_trend
 import elevation_enrich
+import addons
 import trip_weather
 import home_meter
 import nt_charging
@@ -408,6 +409,7 @@ templates.env.filters["eff"] = units.efficiency
 
 # Settings → Petrol car comparison is opt-in: the Statistics tab only exists while it is on.
 import ice_compare as _ice_compare
+templates.env.globals["addon"] = addons.on                       # fork: Settings → Add-ons
 templates.env.globals["ice_compare_on"] = lambda: _ice_compare.enabled(db_reader.get_setting)
 def _eff_cls(e) -> str:
     """Efficiency → pill colour class — shared by trip_row.html wherever a trip is rendered
@@ -1342,6 +1344,8 @@ async def charge_curve_svg(charge_id: int, w: int = Query(84, ge=60, le=240)):
 
 def _trip_weather_view(trip_id: int):
     """Fork: the trip's wind and weather for trip_detail.html, or None (never breaks the page)."""
+    if not addons.on("weather"):
+        return None
     try:
         w = trip_weather.for_trips([trip_id]).get(trip_id)
     except Exception as e:  # noqa: BLE001
@@ -3749,7 +3753,7 @@ async def settings_page(request: Request):
                     if db_reader.get_setting(f"card_seen_{k}", "") != "1"}
     return templates.TemplateResponse(request, "settings.html", _ctx(
         page="settings", vehicle=vehicle, settings=settings, card_open=card_open, ice_price_lines=_ice_compare.price_lines(db_reader.get_setting),
-        new_sections=new_sections,
+        new_sections=new_sections, addon_states=addons.states(),
         charge_types=db_reader.charge_types_localised(),
         ha_url=db_reader.get_setting("ha_url", ""),
         ha_has_token=bool(db_reader.get_setting("ha_token", "")),
@@ -3878,6 +3882,8 @@ def _meter_view(view: str, day: str):
 
 @app.get("/meter", response_class=HTMLResponse)
 async def meter_page(request: Request, view: str = "day", d: str = ""):
+    if not addons.on("meter"):
+        return RedirectResponse(request.headers.get("x-ingress-path", "") + "/settings")
     vehicle, _ = db_reader.get_vehicle()
     data = await run_in_threadpool(_meter_view, view, d)
     status = home_meter.last_result()
@@ -3981,10 +3987,25 @@ async def briefing_settings(request: Request):
     return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('meter_saved')}</span>")
 
 
+@app.post("/api/settings/addons", response_class=HTMLResponse)
+async def save_addons(request: Request):
+    """Fork: Settings → Add-ons — every switch at once (web/addons.py)."""
+    form = await request.form()
+    t = i18n.get_t(db_reader.get_language())
+    res = await run_in_threadpool(addons.save, set(form.getlist("addon")))
+    names = lambda ids: ", ".join(t("addon_" + a) for a in addons.ADDONS if a in ids)  # noqa: E731
+    if res["failed"]:
+        return HTMLResponse(f"<span class='text-red-400 text-xs'>⚠️ {t('addons_failed')}: {names(res['failed'])}</span>")
+    # The menu is outside the card, so the page is loaded again.
+    return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('meter_saved')}"
+                        + (f" · {t('addons_added')}: {names(res['added'])}" if res["added"] else "") + "</span>"
+                        + "<script>setTimeout(function(){location.reload()}, " + ("3000" if res["added"] else "700") + ")</script>")
+
+
 @app.get("/api/briefing/card", response_class=HTMLResponse)
 async def briefing_card(request: Request):
     data = await run_in_threadpool(briefing.card)
-    return templates.TemplateResponse(request, "partials/briefing_card.html", _ctx(c=data))
+    return templates.TemplateResponse(request, "partials/briefing_card.html", _ctx(c=data, brief=briefing.settings()))
 
 
 @app.get("/api/briefing/preview", response_class=HTMLResponse)
@@ -4056,8 +4077,8 @@ async def meter_compare_settings(request: Request):
                                "note": (notes[i] if i < len(notes) else "").strip()[:120]})
         except ValueError:
             continue
-    s = {"spot_margin": num("spot_margin", 0.40), "dist_vt": num("dist_vt", 1.15), "dist_nt": num("dist_nt", 0.38),
-         "dist_fixed": num("dist_fixed", 874.67), "spot_fixed": num("spot_fixed"),
+    s = {"spot_margin": num("spot_margin", 0.40), "dist_vt": num("dist_vt"), "dist_nt": num("dist_nt"),
+         "dist_fixed": num("dist_fixed"), "spot_fixed": num("spot_fixed"),
          "show_spot": form.get("show_spot") in ("1", "on"), "offers": offers}
     db_reader.set_setting("tariff_compare", json.dumps(s, ensure_ascii=False))
     await run_in_threadpool(tariff_compare.evaluate)
@@ -4287,6 +4308,8 @@ def _climate_chart(d: dict, start, end, tz, view: str, outside: dict | None = No
 
 @app.get("/climate", response_class=HTMLResponse)
 async def climate_page(request: Request, view: str = "day", d: str = ""):
+    if not addons.on("climate"):
+        return RedirectResponse(request.headers.get("x-ingress-path", "") + "/settings")
     from datetime import date, datetime, timedelta as _td, timezone
     vehicle, _ = db_reader.get_vehicle()
     tz = db_reader._local_tz()
@@ -6341,7 +6364,7 @@ _UI_CARD_KEYS = {"cloud_import", "locale", "vehicle", "battery", "polling", "cha
 # until the user OPENS it (card_seen_<key>=1, badge never returns — so a new feature isn't missed if
 # buried in the changelog). Maintenance: add a section's key here when you SHIP that new section,
 # then drop it a release or two later. Empty = no section is "new" right now (the mechanism is idle).
-_NEW_SETTINGS_SECTIONS: set[str] = {"trips", "ntfy", "auto_backup", "ice_compare", "mcp", "voice"}   # #119: trip drive-mode / One-Pedal defaults; D#515 ntfy
+_NEW_SETTINGS_SECTIONS: set[str] = {"trips", "ntfy", "auto_backup", "ice_compare", "mcp", "voice", "addons"}   # #119: trip drive-mode / One-Pedal defaults; D#515 ntfy
 
 
 def _card_open(key: str, default: bool) -> bool:
@@ -7304,7 +7327,7 @@ async def voice_endpoint(request: Request):
     env = _mcp_env(_own_port(request), voice=True)
 
     def run_tool(name, args):
-        if name not in mcp_server.TOOLS:
+        if not mcp_server.tool_offered(name):
             return {"error": f"unknown tool {name}"}, True
         try:
             data = mcp_server.TOOLS[name][0](args, env)

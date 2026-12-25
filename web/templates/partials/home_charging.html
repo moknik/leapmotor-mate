@@ -1,6 +1,7 @@
 {# Fork: home charging — the charger, 15 A vs 16 A, low-tariff charging, charging for the departure.
    Shown on the Charges page; context from main._home_charging_ctx(). #}
 <div class="space-y-4 mb-6">
+  {% if addon("charger") %}
   <!-- Home charger (dé EV Charger, Tuya on the LAN) -->
   <div class="card p-4">
     <h2 class="text-white font-medium mb-1">🔋 {{ t('charger_title') }}</h2>
@@ -21,7 +22,7 @@
         </label>
         <div class="grid sm:grid-cols-3 gap-3">
           <label class="block"><span class="text-slate-400 text-xs">{{ t('charger_host') }}</span>
-            <input type="text" name="charger_host" value="{{ ch_host }}" placeholder="192.168.1.112"
+            <input type="text" name="charger_host" value="{{ ch_host }}" placeholder="192.168.1.50"
                    class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-white"></label>
           <label class="block"><span class="text-slate-400 text-xs">Device ID</span>
             <input type="text" name="charger_dev_id" value="{{ ch_dev_id }}"
@@ -43,6 +44,7 @@
     </details>
   </div>
 
+  {% endif %}
   <!-- 15 A or 16 A: the long-running comparison (web/charge_study.py) -->
   {% if ch_enabled %}
   <div class="card p-4 overflow-x-auto">
@@ -94,6 +96,7 @@
   </div>
   {% endif %}
 
+  {% if addon("smart_charging") %}
   <!-- Charge only in the low tariff -->
   <div class="card p-4">
     <h2 class="text-white font-medium mb-1">🔌 {{ t('meter_nt_title') }}</h2>
@@ -109,7 +112,7 @@
   </div>
 
   <!-- Charge for the departure + warm from the grid (web/departure.py) -->
-  {% if ch_enabled %}
+  {% if ch_enabled or dep.enabled %}
   <div class="card p-4">
     <h2 class="text-white font-medium mb-1">🕖 {{ t('dep_title') }}</h2>
     <p class="text-xs text-slate-400 mb-3">{{ t('dep_hint') }}</p>
@@ -150,6 +153,7 @@
       <div class="flex items-center gap-3"><button type="submit" class="rounded-lg bg-brand text-white px-3 py-1 text-xs">{{ t('save') }}</button><span id="dep-feedback"></span></div>
     </form>
   </div>
+  {% endif %}
   {% endif %}
 
 </div>

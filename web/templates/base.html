@@ -434,12 +434,16 @@
         <span class="text-lg">🛢️</span> {{ t('nav_fuel') }}
       </a>
       {% endif %}
+      {% if addon("meter") %}
       <a href="meter"       class="nav-link {% if page=='meter'       %}active{% endif %}">
         <span class="text-lg">🏠</span> {{ t('nav_meter') }}
       </a>
+      {% endif %}
+      {% if addon("climate") %}
       <a href="climate"     class="nav-link {% if page=='climate'     %}active{% endif %}">
         <span class="text-lg">❄️</span> {{ t('nav_climate') }}
       </a>
+      {% endif %}
       <a href="costs"       class="nav-link {% if page=='costs'       %}active{% endif %}">
         <span class="text-lg">💰</span> {{ t('nav_costs') }}
       </a>

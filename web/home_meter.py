@@ -543,7 +543,8 @@ def _credentials():
 
 
 def enabled() -> bool:
-    return db_reader.get_setting("home_meter_enabled", "0") == "1"
+    import addons
+    return db_reader.get_setting("home_meter_enabled", "0") == "1" and addons.on("meter")
 
 
 def _month_chunks(start: datetime, end: datetime):

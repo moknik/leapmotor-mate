@@ -118,6 +118,8 @@ def test_the_cards_render(house):
     from starlette.testclient import TestClient
     import main
     db_reader.set_setting("setup_complete", "1")
+    db_reader.set_setting("addon_meter", "1")
+    db_reader.set_setting("addon_tariffs", "1")
     c = TestClient(main.app)
     assert "billing-card" in c.get("/meter").text
     assert c.get("/api/meter/billing").status_code == 200

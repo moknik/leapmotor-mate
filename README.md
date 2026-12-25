@@ -1,5 +1,33 @@
 # LeapMotor Mate
 
+> ## About this fork
+>
+> This is [moknik/leapmotor-mate](https://github.com/moknik/leapmotor-mate), LeapMotor Mate with optional add-ons
+> for the house around the car. The original project is
+> [ProtossBlaster/leapmotor-mate](https://github.com/ProtossBlaster/leapmotor-mate); please report problems with
+> the add-ons here, not there.
+>
+> Switch the add-ons on in **Settings → Add-ons**. Only the first one is on in a new install; the others are not in
+> the menu and do nothing until you switch them on.
+>
+> | Add-on | What you need |
+> |---|---|
+> | Weather and wind of trips | nothing (Open-Meteo, with the elevation lookup on) |
+> | Electricity meter | a ČEZ Distribuce account with an interval meter (Czech Republic only) |
+> | Bill forecast and tariff comparison | the electricity meter add-on; your prices, advances and regulated fees |
+> | Charging by tariff and departure | the electricity meter add-on (low-tariff times) |
+> | Home charger | a Tuya charger on the same network, its device ID and local key (tested with the dé EV Charger only) |
+> | Air conditioning | Sensibo units and a Sensibo API key |
+> | Today and yesterday, morning briefing | nothing; ntfy for the notification (its text is in Czech) |
+>
+> **Install:** clone this repository and run `docker compose up -d --build`, which builds it from the source.
+> The prebuilt images, the Home Assistant add-on and MateDesktop described below are the original project's and do
+> **not** contain these add-ons. Installing an update from there replaces this version with the original.
+>
+> **Update:** `git pull && docker compose up -d --build`. Back up the `data` folder, with its `secret.key`, first.
+>
+> Accounts, keys, prices and addresses are stored only in your own `data` folder, never in this repository.
+
 **v5.13.1:** the automatic backup keeps the good backups when the database is damaged (update if you turned it on in 5.13.0); a restore keeps Mate's password; Navigation shows the place found as text; an accented `MATE_AUTH_PASSWORD` works; the Home Assistant add-on's port 4000 can have a password.
 See [release notes and upgrade impact](docs/releases/v5.13.1.md).
 

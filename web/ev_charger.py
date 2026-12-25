@@ -64,7 +64,8 @@ def _rw():
 # ── settings ─────────────────────────────────────────────────────────────────────────────────────
 
 def enabled() -> bool:
-    return db_reader.get_setting("charger_enabled", "0") == "1"
+    import addons
+    return db_reader.get_setting("charger_enabled", "0") == "1" and addons.on("charger")
 
 
 def configured() -> bool:

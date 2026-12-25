@@ -30,7 +30,8 @@ _bg_started = False
 
 
 def enabled() -> bool:
-    return db_reader.get_setting("nt_charging_enabled", "0") == "1"
+    import addons
+    return db_reader.get_setting("nt_charging_enabled", "0") == "1" and addons.on("smart_charging")
 
 
 def windows(now_local: datetime, stored: dict) -> list[tuple[datetime, datetime]]:

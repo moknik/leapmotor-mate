@@ -23,7 +23,8 @@ def settings() -> dict:
         s = json.loads(db_reader.get_setting("briefing", "") or "{}")
     except ValueError:
         s = {}
-    return {"enabled": bool(s.get("enabled")), "time": s.get("time") or "06:30",
+    import addons
+    return {"enabled": bool(s.get("enabled")) and addons.on("briefing"), "time": s.get("time") or "06:30",
             "days": s.get("days") if s.get("days") in ("daily", "workdays") else "daily"}
 
 
@@ -66,8 +67,11 @@ def compose(now_local=None) -> str:
         lines.append(f"🌡️ Venku {st['outside_temp']:.0f} °C")
     # ── the house yesterday (the meter is 8–9 hours late, so up to when it reaches)
     try:
+        import addons
         import home_meter
         import tariff_prices
+        if not addons.on("meter"):
+            raise LookupError("add-on off")
         y0 = (now_local - timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
         b = home_meter.breakdown(y0, y0 + timedelta(days=1), tz)
         tot = b["totals"]
@@ -86,8 +90,11 @@ def compose(now_local=None) -> str:
         log.debug("briefing meter: %s", e)
     # ── the air conditioning
     try:
+        import addons
         import climate_plan
         import sensibo
+        if not addons.on("climate"):
+            raise LookupError("add-on off")
         pods = sensibo.last().get("pods") or []
         if pods:
             lines.append("❄️ " + ", ".join(
@@ -112,7 +119,7 @@ def compose(now_local=None) -> str:
     try:
         import home_meter
         r = home_meter.last_result()
-        if r.get("error"):
+        if r.get("error") and home_meter.enabled():
             lines.append("⚠️ ČEZ: " + str(r["error"])[:80])
     except Exception:  # noqa: BLE001
         pass
@@ -125,8 +132,11 @@ def day_summary(day_start, tz) -> dict:
     out = {"date": day_start.date()}
     end = day_start + timedelta(days=1)
     try:
+        import addons
         import home_meter
         import tariff_prices
+        if not addons.on("meter"):
+            raise LookupError("add-on off")
         b = home_meter.breakdown(day_start, end, tz)
         t = b["totals"]
         if t["kwh"] > 0:
@@ -149,7 +159,10 @@ def day_summary(day_start, tz) -> dict:
     except Exception as e:  # noqa: BLE001
         log.debug("day outside: %s", e)
     try:
+        import addons
         import sensibo
+        if not addons.on("climate"):
+            raise LookupError("add-on off")
         h = sensibo.history(day_start.astimezone(timezone.utc), end.astimezone(timezone.utc))
         rooms = []
         for v in h.values():
@@ -172,7 +185,7 @@ def card(now_local=None) -> dict:
     tz = db_reader._local_tz()
     now_local = now_local or datetime.now(tz)
     today0 = now_local.replace(hour=0, minute=0, second=0, microsecond=0)
-    out = {"now": now_local, "status": db_reader.get_latest_status() or {},
+    out = {"now": now_local, "status": {"soc": None, "range_km": None, "outside_temp": None, **(db_reader.get_latest_status() or {})},
            "today": day_summary(today0, tz), "yesterday": day_summary(today0 - timedelta(days=1), tz)}
     try:
         import departure
@@ -180,8 +193,11 @@ def card(now_local=None) -> dict:
     except Exception:  # noqa: BLE001
         out["departure"] = None
     try:
+        import addons
         import climate_plan
         import sensibo
+        if not addons.on("climate"):
+            raise LookupError("add-on off")
         p = climate_plan.plans()
         nxt = []
         for x in sensibo.last().get("pods") or []:

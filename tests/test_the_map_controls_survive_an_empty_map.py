@@ -46,6 +46,7 @@ def _render(track=(), trips_shown=0, stations_top_n=15, places=(), stations=()):
     """The REAL page, base.html and all — a version of this test that read the template as text
     would pass over a row moved into a branch that never renders."""
     env = jinja2.Environment(loader=jinja2.FileSystemLoader(str(TEMPLATES)), autoescape=True)
+    env.globals["addon"] = lambda _id: False           # fork: Settings → Add-ons
     env.filters["dec"] = lambda v, n=1: f"{v:.{n}f}"
     env.filters["money"] = lambda v: f"€{v:.2f}"
     return env.get_template("map.html").render(

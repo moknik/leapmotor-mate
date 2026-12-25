@@ -41,6 +41,8 @@ def settings() -> dict:
     out = json.loads(json.dumps(DEFAULT))
     out.update({k: v for k, v in s.items() if k in DEFAULT and k != "precondition"})
     out["precondition"].update((s.get("precondition") or {}))
+    import addons
+    out["enabled"] = bool(out["enabled"]) and addons.on("smart_charging")
     return out
 
 

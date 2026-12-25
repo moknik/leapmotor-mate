@@ -15,7 +15,7 @@
   {% endfor %}
   </tbody>
 </table>
-{% if r.rows|length < 2 %}<p class="text-xs text-amber-300 mb-2">{{ t('cmp_no_offers') }}</p>{% endif %}
+{% if r.need_regulated %}<p class="text-xs text-amber-300 mb-2">{{ t('cmp_need_regulated') }}</p>{% elif r.rows|length < 2 %}<p class="text-xs text-amber-300 mb-2">{{ t('cmp_no_offers') }}</p>{% endif %}
 <p class="text-xs text-slate-500 mb-2">{{ t('cmp_note') }}</p>
 {% else %}
 <p class="text-sm text-slate-400 mb-2">{{ t('cmp_none') }}</p>
@@ -34,9 +34,9 @@
     {% endfor %}
     <div class="text-slate-400 pt-1">{{ t('cmp_regulated') }}</div>
     <div class="flex flex-wrap gap-3">
-      <label>{{ t('cmp_dist_vt') }}<br><input type="text" inputmode="decimal" name="dist_vt" value="{{ s.dist_vt }}" class="w-20 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
-      <label>{{ t('cmp_dist_nt') }}<br><input type="text" inputmode="decimal" name="dist_nt" value="{{ s.dist_nt }}" class="w-20 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
-      <label>{{ t('cmp_dist_fixed') }}<br><input type="text" inputmode="decimal" name="dist_fixed" value="{{ s.dist_fixed }}" class="w-24 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
+      <label>{{ t('cmp_dist_vt') }}<br><input type="text" inputmode="decimal" name="dist_vt" value="{{ s.dist_vt if s.dist_vt is not none else '' }}" class="w-20 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
+      <label>{{ t('cmp_dist_nt') }}<br><input type="text" inputmode="decimal" name="dist_nt" value="{{ s.dist_nt if s.dist_nt is not none else '' }}" class="w-20 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
+      <label>{{ t('cmp_dist_fixed') }}<br><input type="text" inputmode="decimal" name="dist_fixed" value="{{ s.dist_fixed if s.dist_fixed is not none else '' }}" class="w-24 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
     </div>
     <label class="flex items-center gap-2 pt-1"><input type="checkbox" name="show_spot" value="1" {% if s.show_spot %}checked{% endif %}> {{ t('cmp_show_spot') }}</label>
     {% if s.show_spot %}

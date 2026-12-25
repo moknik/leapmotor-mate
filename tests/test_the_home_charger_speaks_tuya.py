@@ -248,6 +248,7 @@ def test_the_home_charging_cards_are_on_the_charges_page(tmp_path, monkeypatch):
     monkeypatch.setattr(db_reader, "DB_PATH", str(tmp_path / "ch.db"))
     db_reader.set_setting("setup_complete", "1")
     db_reader.set_setting("charger_enabled", "1")
+    db_reader.set_setting("addon_smart_charging", "1")
     c = TestClient(main.app)
     page = c.get("/charges").text
     assert "charger-status" in page and "api/departure/settings" in page and "api/charger/ab-test" in page
