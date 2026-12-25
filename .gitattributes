@@ -9,3 +9,6 @@ poller/mate_api_runtime/application_certificate/* text eol=lf
 
 # Signed Apple shortcut (binary, must reach the phone byte for byte).
 *.shortcut binary
+
+# Runs inside the Linux image: with the CRLF a Windows checkout would give it, the container cannot start it.
+*.sh text eol=lf
