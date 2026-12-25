@@ -2035,7 +2035,7 @@
     "addons_added": "zapnuto také, protože je potřeba",
     "addons_failed": "Nevypnuto: Sensibo není dostupné, takže jednotky, které Mate utlumil, nešly vrátit zpět. Zkus to později",
     "addon_weather": "Počasí a vítr u jízd",
-    "addon_weather_hint": "Z Open-Meteo podle trasy jízdy. Musí být zapnuté i zjišťování převýšení (karta Jízdy).",
+    "addon_weather_hint": "Z Open-Meteo podle trasy jízdy. Musí být zapnuté i zjišťování převýšení (karta Výchozí hodnoty jízd).",
     "addon_meter": "Elektroměr (ČEZ Distribuce)",
     "addon_meter_hint": "Jen pro ČR: spotřeba po 15 minutách, podíl auta, časy nízkého tarifu a ceny podle tarifu.",
     "addon_tariffs": "Odhad vyúčtování a srovnání tarifů",
