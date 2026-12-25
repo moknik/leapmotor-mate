@@ -210,10 +210,49 @@ def last():
 # ── commands (from the owner's buttons, or the low-tariff automation) ───────────────────────────
 
 def start(current_a=None) -> dict:
-    dps = {"140": True}
-    if current_a:
-        dps["150"] = int(current_a)
-    return device().set(dps)
+    """Start charging. The charger's start flag is write-only and evcc's driver sends the current
+    with it; a bare start after a pause left a B10 waiting (state 200) on 25/12/2026, so the
+    current goes along: the one asked for, else the one the charger last reported."""
+    if not current_a:
+        current_a = (_last.get("parsed") or {}).get("current_a") or 16
+    return device().set({"140": True, "150": int(current_a)})
+
+
+_WAKE_AFTER_S = 45
+
+
+def wake_car_if_idle(delay_s: float = _WAKE_AFTER_S) -> str:
+    """After a start: a B10 that the charger paused falls asleep and does not take the current back
+    by itself (25/12/2026: the charger stood at 200 "connected" until the car was woken). So when
+    the charger still is not charging after `delay_s`, the car is woken with a command that changes
+    nothing — its own charge limit sent again — and it asks for the current."""
+    time.sleep(delay_s)
+    try:
+        p = poll_once()
+    except Exception as e:  # noqa: BLE001
+        return f"no reading: {e}"
+    if charging(p.get("state")) or not plugged(p.get("state")) or p.get("state") == 201:
+        return "charging" if charging(p.get("state")) else "not plugged or complete"
+    try:
+        import command_client
+        plan = command_client.get_charge_plan() or {}
+        limit = plan.get("charge_limit_percent")
+        if not limit:
+            return "car limit unknown"
+        ok, msg = command_client.set_charge_limit(int(limit))
+        db_reader.log_command(f"charger wake car (limit {limit} %)", "ok" if ok else f"failed: {msg}")
+        log.info("ev_charger: woke the car to take the current (%s)", "ok" if ok else msg)
+        return "woke the car" if ok else f"wake failed: {msg}"
+    except Exception as e:  # noqa: BLE001
+        log.warning("ev_charger: waking the car failed: %s", e)
+        return f"wake failed: {e}"
+
+
+def start_and_wake(current_a=None) -> dict:
+    """Start, then make sure the car takes the current (wake_car_if_idle, in the background)."""
+    res = start(current_a)
+    threading.Thread(target=wake_car_if_idle, daemon=True).start()
+    return res
 
 
 def stop() -> dict:

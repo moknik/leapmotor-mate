@@ -169,7 +169,7 @@ def test_the_low_tariff_runs_on_the_charger_when_there_is_one(tmp_path, monkeypa
                  ("charger_dev_id", "d"), ("charger_local_key", "k")):
         db_reader.set_setting(k, v)
     sent = []
-    monkeypatch.setattr(C, "start", lambda *a: sent.append("start"))
+    monkeypatch.setattr(C, "start_and_wake", lambda *a: sent.append("start"))
     monkeypatch.setattr(C, "stop", lambda: sent.append("stop"))
     monkeypatch.setattr(db_reader, "log_command", lambda *a, **k: None)
     prg = ZoneInfo("Europe/Prague")
@@ -180,3 +180,18 @@ def test_the_low_tariff_runs_on_the_charger_when_there_is_one(tmp_path, monkeypa
     C._last.update(parsed={"state": 300})
     assert NT.tick(datetime(2026, 12, 25, 10, 9, tzinfo=prg)) == "charger: stop"
     assert sent == ["start", "stop"]
+
+
+def test_a_paused_car_is_woken_to_take_the_current(monkeypatch):
+    import command_client
+    import db_reader
+    calls = []
+    monkeypatch.setattr(db_reader, "log_command", lambda *a, **k: None)
+    monkeypatch.setattr(command_client, "get_charge_plan", lambda: {"charge_limit_percent": 90})
+    monkeypatch.setattr(command_client, "set_charge_limit", lambda p: (calls.append(p) or (True, "")))
+    monkeypatch.setattr(C, "poll_once", lambda: {"state": 200})
+    assert C.wake_car_if_idle(0) == "woke the car" and calls == [90]
+    monkeypatch.setattr(C, "poll_once", lambda: {"state": 300})
+    assert C.wake_car_if_idle(0) == "charging" and calls == [90]
+    monkeypatch.setattr(C, "poll_once", lambda: {"state": 201})
+    assert C.wake_car_if_idle(0) == "not plugged or complete"

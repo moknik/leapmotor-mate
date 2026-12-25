@@ -128,7 +128,7 @@ def tick_charger(now_local: datetime) -> str:
         key = f"start {win.isoformat() if win else ''}"
         if ev_charger.plugged(state) and not ev_charger.charging(state) and state != 201 \
                 and db_reader.get_setting("nt_charging_charger_last", "") != key:
-            ev_charger.start()
+            ev_charger.start_and_wake()
             db_reader.set_setting("nt_charging_charger_last", key)
             db_reader.set_setting("nt_charging_last_action", f"{now_local.strftime('%d.%m. %H:%M')} → ▶ charger")
             db_reader.log_command("nt_charging charger start", "ok")

@@ -4010,7 +4010,7 @@ async def charger_cmd(request: Request, do: str = ""):
     t = i18n.get_t(db_reader.get_language())
     try:
         if do == "start":
-            await run_in_threadpool(ev_charger.start)
+            await run_in_threadpool(ev_charger.start_and_wake)
         elif do == "stop":
             await run_in_threadpool(ev_charger.stop)
         elif do == "current":
