@@ -80,6 +80,71 @@ def fit_line(xy: list[tuple[float, float]]):
     return my - b * mx, b
 
 
+_ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
+_FORECAST = "https://api.open-meteo.com/v1/forecast"
+
+
+def _ensure_outside(db):
+    db.execute("CREATE TABLE IF NOT EXISTS outside_daily (day TEXT PRIMARY KEY, temp_c REAL)")
+    db.commit()
+
+
+def home_point():
+    """Home, rounded to about a kilometre (it is all the weather needs), from the HOME charges."""
+    import climate_plan
+    h = climate_plan._home()
+    return (round(h[0], 2), round(h[1], 2)) if h else None
+
+
+def daily_outside(start: date, end: date) -> dict:
+    """{local date: daily mean °C} at home: the cached days, the missing ones fetched from Open-Meteo
+    (the ERA5 archive for older days, the forecast API's past days for the last week)."""
+    import urllib.parse
+    import urllib.request
+    db = db_reader._conn_rw()
+    try:
+        _ensure_outside(db)
+        have = dict(db.execute("SELECT day, temp_c FROM outside_daily WHERE day >= ? AND day <= ?",
+                               (start.isoformat(), end.isoformat())).fetchall())
+    finally:
+        db.close()
+    missing = [start + timedelta(days=i) for i in range((end - start).days + 1)
+               if (start + timedelta(days=i)).isoformat() not in have]
+    pt = home_point()
+    if missing and pt:
+        got = {}
+        today = date.today()
+        old = [d for d in missing if d <= today - timedelta(days=6)]
+        recent = [d for d in missing if d > today - timedelta(days=6)]
+        calls = []
+        if old:
+            calls.append((_ARCHIVE, {"start_date": min(old).isoformat(), "end_date": max(old).isoformat()}))
+        if recent:
+            calls.append((_FORECAST, {"past_days": 7, "forecast_days": 1}))
+        for url, extra in calls:
+            qs = urllib.parse.urlencode({"latitude": pt[0], "longitude": pt[1], "daily": "temperature_2m_mean",
+                                         "timezone": "Europe/Prague", **extra})
+            try:
+                req = urllib.request.Request(f"{url}?{qs}", headers={"User-Agent": "leapmotor-mate"})
+                with urllib.request.urlopen(req, timeout=25) as r:
+                    j = json.load(r)
+                for d, t in zip(j["daily"]["time"], j["daily"]["temperature_2m_mean"]):
+                    if t is not None and date.fromisoformat(d) < today:
+                        got[d] = t
+            except Exception:  # noqa: BLE001 — no weather: the forecast stays incomplete
+                continue
+        if got:
+            db = db_reader._conn_rw()
+            try:
+                _ensure_outside(db)
+                db.executemany("INSERT OR REPLACE INTO outside_daily (day, temp_c) VALUES (?, ?)", got.items())
+                db.commit()
+            finally:
+                db.close()
+            have.update(got)
+    return {date.fromisoformat(k): v for k, v in have.items()}
+
+
 def _daily(tz, start_local, end_local):
     """{local date: {"kwh", "car", "nt", "hdd"}} for complete days with readings."""
     import ac_model
@@ -92,6 +157,7 @@ def _daily(tz, start_local, end_local):
         d["car"] += s["car"]
         d["nt"] += s["kwh"] if s["nt"] else 0.0
         d["n"] += 1
+    outside = daily_outside(start_local.date(), (end_local - timedelta(days=1)).date())
     hourly = ac_model._hourly_outside(start_local.astimezone(timezone.utc), end_local.astimezone(timezone.utc))
     by_day = {}
     for t, v in hourly.items():
@@ -100,8 +166,11 @@ def _daily(tz, start_local, end_local):
     for d, v in days.items():
         if v["n"] < 90:
             continue
-        temps = by_day.get(d)
-        v["hdd"] = max(0.0, HDD_BASE - sum(temps) / len(temps)) if temps and len(temps) >= 12 else None
+        t = outside.get(d)
+        if t is None:
+            temps = by_day.get(d)
+            t = sum(temps) / len(temps) if temps and len(temps) >= 12 else None
+        v["hdd"] = max(0.0, HDD_BASE - t) if t is not None else None
         out[d] = v
     return out
 

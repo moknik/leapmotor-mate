@@ -5,9 +5,9 @@
 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm mb-3">
   <div><div class="text-slate-400">{{ t('bill_total') }}</div><div class="text-white font-medium">{{ b.total|money }}</div><div class="text-xs text-slate-500">{{ b.kwh|dec(0) }} kWh</div></div>
   <div><div class="text-slate-400">{{ t('bill_advances') }}</div><div class="text-white font-medium">{{ (b.paid + b.planned)|money }}</div><div class="text-xs text-slate-500">{{ t('bill_paid') }} {{ b.paid|money }}</div></div>
-  <div><div class="text-slate-400">{{ t('bill_result') }}</div>
+  {% if b.complete %}<div><div class="text-slate-400">{{ t('bill_result') }}</div>
     <div class="font-medium {% if b.balance >= 0 %}text-emerald-300{% else %}text-red-300{% endif %}">{% if b.balance >= 0 %}{{ t('bill_overpay') }} {{ b.balance|money }}{% else %}{{ t('bill_underpay') }} {{ (-b.balance)|money }}{% endif %}</div></div>
-  <div><div class="text-slate-400">{{ t('bill_advance_needed') }}</div><div class="text-white font-medium">{% if b.advance_needed is not none %}{{ b.advance_needed|money }}{% else %}—{% endif %}</div></div>
+  <div><div class="text-slate-400">{{ t('bill_advance_needed') }}</div><div class="text-white font-medium">{% if b.advance_needed is not none %}{{ b.advance_needed|money }}{% else %}—{% endif %}</div></div>{% endif %}
 </div>
 {% if not b.complete %}<p class="text-xs text-amber-300 mb-2">{{ t('bill_incomplete') }}</p>{% endif %}
 <table class="w-full text-xs mb-2">
