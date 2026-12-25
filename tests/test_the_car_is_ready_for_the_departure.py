@@ -94,3 +94,15 @@ def test_the_cards_and_the_mcp_tool(home):
     s = DP.settings()
     assert r.status_code == 200 and s["target_soc"] == 85 and s["workday"] == "07:15" and s["weekend"] == ""
     assert "briefing" in {t["name"] for t in mcp_server.tools_list()}
+
+
+def test_the_overview_has_the_briefing_card(home, monkeypatch):
+    pytest.importorskip("httpx")
+    from starlette.testclient import TestClient
+    import main
+    db_reader.set_setting("setup_complete", "1")
+    c = TestClient(main.app)
+    assert "api/briefing/card" in c.get("/").text
+    monkeypatch.setattr(db_reader, "get_latest_status", lambda: {"soc": 80.0, "range_km": 230, "cable_connected": True, "outside_temp": 3.0})
+    r = c.get("/api/briefing/card")
+    assert r.status_code == 200 and "80 %" in r.text

@@ -1,0 +1,23 @@
+{# Fork: the Overview's morning briefing card (web/briefing.card) #}
+{% set st = c.status %}
+<div class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-200 mb-3">
+  {% if st.soc is not none %}<span>🚗 {{ st.soc|dec(0) }} %{% if st.range_km is not none %} · {{ st.range_km|dec(0) }} km{% endif %}{% if st.charging %} · {{ t('charger_state_charging')|lower }}{% elif st.cable_connected %} · {{ t('brief_on_cable') }}{% endif %}</span>{% endif %}
+  {% if st.outside_temp is not none %}<span>🌡️ {{ t('climate_outside') }} {{ st.outside_temp|dec(0) }} °C</span>{% endif %}
+  {% if c.departure %}<span>🕖 {{ t('dep_next') }} {{ c.departure.departure.strftime('%a %H:%M') }} → {{ c.departure.target }} %{% if c.departure.intervals %} ({% for a, b in c.departure.intervals %}{{ a.strftime('%H:%M') }}–{{ b.strftime('%H:%M') }}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}</span>{% endif %}
+</div>
+{% if c.ac_next %}<div class="text-xs text-slate-400 mb-3">📅 {% for e in c.ac_next %}{{ e.at.strftime('%H:%M') }} {{ e.room }} {{ t('plan_act_' ~ e.action) }}{% if e.action != 'off' and e.temp is not none %} {{ e.temp }} °C{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+  {% for label, d in ((t('brief_today'), c.today), (t('brief_yesterday'), c.yesterday)) %}
+  <div class="rounded-lg border border-slate-800 p-3 text-sm">
+    <div class="text-white font-medium mb-2">{{ label }} <span class="text-xs text-slate-500">{{ d.date.strftime('%d.%m.') }}</span></div>
+    {% if d.power %}{% set p = d.power %}
+    <div>⚡ {{ p.kwh|dec(1) }} kWh{% if p.cost is not none %} · {{ p.cost|money }}{% endif %}
+      {% if p.until and p.until.hour != 0 %}<span class="text-xs text-slate-500">({{ t('brief_until') }} {{ p.until.strftime('%H:%M') }})</span>{% endif %}</div>
+    <div class="text-xs text-slate-400">{{ t('meter_nt') }} {{ p.nt|dec(1) }} · {{ t('meter_vt') }} {{ p.vt|dec(1) }} kWh{% if p.car > 0.05 %} · 🚗 {{ p.car|dec(1) }} kWh{% endif %}{% if p.has_ac and p.ac > 0.05 %} · ❄️ {{ p.ac|dec(1) }} kWh{% endif %}</div>
+    {% else %}<div class="text-xs text-slate-500">⚡ {{ t('brief_no_meter') }}</div>{% endif %}
+    {% if d.trips %}<div class="mt-1">🛣️ {{ d.trips.n }} × · {{ d.trips.km|dec(0) }} km</div>{% endif %}
+    {% if d.outside_avg is defined %}<div class="mt-1">🌡️ {{ t('climate_avg') }} {{ d.outside_avg|dec(1) }} °C</div>{% endif %}
+    {% for r in d.rooms or [] %}<div class="text-xs text-slate-300 mt-1">❄️ {{ r.room }}: {{ r.temp|dec(1) }} °C ({{ r.tmin|dec(1) }}–{{ r.tmax|dec(1) }}){% if r.hum is not none %} · 💧 {{ r.hum|dec(0) }} %{% endif %} · ⏻ {{ r.on_h|dec(1) }} h</div>{% endfor %}
+  </div>
+  {% endfor %}
+</div>

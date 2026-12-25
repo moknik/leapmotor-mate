@@ -119,6 +119,81 @@ def compose(now_local=None) -> str:
     return "\n".join(lines) or "Žádná data."
 
 
+def day_summary(day_start, tz) -> dict:
+    """One local day, best-effort per part: electricity (kWh, car, AC, NT/VT, cost, data until),
+    driving (trips, km), outside temperature, the rooms (average °C, humidity, hours running)."""
+    out = {"date": day_start.date()}
+    end = day_start + timedelta(days=1)
+    try:
+        import home_meter
+        import tariff_prices
+        b = home_meter.breakdown(day_start, end, tz)
+        t = b["totals"]
+        if t["kwh"] > 0:
+            out["power"] = {**t, **tariff_prices.costs(t),
+                            "until": (b["slots"][-1]["t"] + timedelta(minutes=15)) if b["slots"] else None}
+    except Exception as e:  # noqa: BLE001
+        log.debug("day power: %s", e)
+    try:
+        trips = db_reader.get_trips(limit=200, since=day_start.astimezone(timezone.utc).isoformat(),
+                                    until=end.astimezone(timezone.utc).isoformat())
+        if trips:
+            out["trips"] = {"n": len(trips), "km": sum(x.get("distance_km") or 0 for x in trips)}
+    except Exception as e:  # noqa: BLE001
+        log.debug("day trips: %s", e)
+    try:
+        import billing
+        t = billing.daily_outside(day_start.date(), day_start.date()).get(day_start.date())
+        if t is not None:
+            out["outside_avg"] = t
+    except Exception as e:  # noqa: BLE001
+        log.debug("day outside: %s", e)
+    try:
+        import sensibo
+        h = sensibo.history(day_start.astimezone(timezone.utc), end.astimezone(timezone.utc))
+        rooms = []
+        for v in h.values():
+            pts = v["points"]
+            temps = [p["temp_c"] for p in pts if p.get("temp_c") is not None]
+            hums = [p["humidity"] for p in pts if p.get("humidity") is not None]
+            if temps:
+                rooms.append({"room": v["room"], "temp": sum(temps) / len(temps), "tmin": min(temps), "tmax": max(temps),
+                              "hum": (sum(hums) / len(hums)) if hums else None,
+                              "on_h": sum(p["on"] for p in pts) * 2 / 60})
+        if rooms:
+            out["rooms"] = sorted(rooms, key=lambda r: r["room"] or "")
+    except Exception as e:  # noqa: BLE001
+        log.debug("day rooms: %s", e)
+    return out
+
+
+def card(now_local=None) -> dict:
+    """What the Overview's briefing card shows: the state now, today so far and yesterday."""
+    tz = db_reader._local_tz()
+    now_local = now_local or datetime.now(tz)
+    today0 = now_local.replace(hour=0, minute=0, second=0, microsecond=0)
+    out = {"now": now_local, "status": db_reader.get_latest_status() or {},
+           "today": day_summary(today0, tz), "yesterday": day_summary(today0 - timedelta(days=1), tz)}
+    try:
+        import departure
+        out["departure"] = departure.current_plan(now_local)
+    except Exception:  # noqa: BLE001
+        out["departure"] = None
+    try:
+        import climate_plan
+        import sensibo
+        p = climate_plan.plans()
+        nxt = []
+        for x in sensibo.last().get("pods") or []:
+            if (p["units"].get(x["id"]) or {}).get("enabled"):
+                for ev in climate_plan.upcoming(now_local, x["id"], p, 18)[:2]:
+                    nxt.append({"room": x["room"], **ev})
+        out["ac_next"] = sorted(nxt, key=lambda e: e["at"])[:4]
+    except Exception:  # noqa: BLE001
+        out["ac_next"] = []
+    return out
+
+
 def _ntfy():
     """poller/ntfy_push.py, Mate's one ntfy sender (loaded the way main._ntfy_push does)."""
     import sys

@@ -236,3 +236,19 @@ def test_the_ab_test_alternates_on_each_new_charge(tmp_path, monkeypatch):
     assert S.on_reading(300, 300) is None                    # same charge
     assert S.on_reading(204, 300) == "15 A"
     assert set_to == [16, 15]
+
+
+def test_the_home_charging_cards_are_on_the_charges_page(tmp_path, monkeypatch):
+    pytest.importorskip("httpx")
+    from starlette.testclient import TestClient
+    import db as D
+    import db_reader
+    import main
+    D.Database(str(tmp_path / "ch.db"))
+    monkeypatch.setattr(db_reader, "DB_PATH", str(tmp_path / "ch.db"))
+    db_reader.set_setting("setup_complete", "1")
+    db_reader.set_setting("charger_enabled", "1")
+    c = TestClient(main.app)
+    page = c.get("/charges").text
+    assert "charger-status" in page and "api/departure/settings" in page and "api/charger/ab-test" in page
+    assert "charger-status" not in c.get("/meter").text

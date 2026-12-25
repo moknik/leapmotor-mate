@@ -2012,7 +2012,12 @@
     "brief_hint": "A short message to your phone (Mate's ntfy push) at the time you set: the car, the departure plan, outside, yesterday's electricity, the rooms and today's AC plan. The voice assistant reads the same on request.",
     "brief_enable": "Send every morning at",
     "brief_daily": "every day",
-    "brief_send": "Send now"
+    "brief_send": "Send now",
+    "brief_today": "Today",
+    "brief_yesterday": "Yesterday",
+    "brief_until": "until",
+    "brief_no_meter": "no meter data yet (ČEZ is 8–9 hours late)",
+    "brief_on_cable": "on the cable"
   },
   "months": {
     "full": [

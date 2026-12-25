@@ -1657,7 +1657,7 @@ async def charges_page(request: Request, highlight: int = 0, station: str = "", 
         if hl_date:
             cal_year, cal_month, cal_open_day = hl_date.year, hl_date.month, hl_date.day
     return templates.TemplateResponse(request, "charges.html", _ctx(
-        page="charges", vehicle=vehicle,
+        page="charges", vehicle=vehicle, **_home_charging_ctx(),
         stats=stats, total=total, highlight=highlight, back_link=_back_link(back),
         charge_types=db_reader.charge_types_localised(), prices=prices,
         status=status, live=live, session=session, ac_dc=db_reader.get_ac_dc_stats(),
@@ -3904,6 +3904,19 @@ async def meter_page(request: Request, view: str = "day", d: str = ""):
         nt_last=db_reader.get_setting("nt_charging_last_action", "")))
 
 
+def _home_charging_ctx() -> dict:
+    """What the home-charging cards need (partials/home_charging.html, on the Charges page)."""
+    return dict(
+        ch_enabled=ev_charger.enabled(), ch_host=db_reader.get_setting("charger_host", ""),
+        ch_dev_id=db_reader.get_setting("charger_dev_id", ""),
+        ch_has_key=bool(db_reader.get_setting("charger_local_key", "")),
+        ch_version=db_reader.get_setting("charger_version", ""),
+        study=_study_view(), nt_enabled=nt_charging.enabled(),
+        nt_last=db_reader.get_setting("nt_charging_last_action", ""),
+        dep=departure.settings(), dep_plan=_safe(departure.current_plan),
+        dep_last=db_reader.get_setting("departure_last", ""))
+
+
 def _safe(fn):
     try:
         return fn()
@@ -3952,6 +3965,12 @@ async def briefing_settings(request: Request):
          "days": "workdays" if form.get("brief_days") == "workdays" else "daily"}
     db_reader.set_setting("briefing", json.dumps(s))
     return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('meter_saved')}</span>")
+
+
+@app.get("/api/briefing/card", response_class=HTMLResponse)
+async def briefing_card(request: Request):
+    data = await run_in_threadpool(briefing.card)
+    return templates.TemplateResponse(request, "partials/briefing_card.html", _ctx(c=data))
 
 
 @app.get("/api/briefing/preview", response_class=HTMLResponse)

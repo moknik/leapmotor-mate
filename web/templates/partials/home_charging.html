@@ -1,0 +1,143 @@
+{# Fork: home charging — the charger, 15 A vs 16 A, low-tariff charging, charging for the departure.
+   Shown on the Charges page; context from main._home_charging_ctx(). #}
+<div class="space-y-4 mb-6">
+  <!-- Home charger (dé EV Charger, Tuya on the LAN) -->
+  <div class="card p-4">
+    <h2 class="text-white font-medium mb-1">🔋 {{ t('charger_title') }}</h2>
+    <p class="text-xs text-slate-400 mb-3">{{ t('charger_hint') }}</p>
+    <div id="charger-status" class="mb-3 text-sm" hx-get="api/charger/status" hx-trigger="load, every 60s" hx-swap="innerHTML"></div>
+    {% if ch_enabled %}
+    <div class="flex gap-2 mb-4">
+      <button type="button" class="rounded-lg bg-emerald-600 text-white px-3 py-1.5 text-sm" hx-post="api/charger/cmd?do=start" hx-target="#charger-status">▶ {{ t('charger_start') }}</button>
+      <button type="button" class="rounded-lg bg-slate-700 text-white px-3 py-1.5 text-sm" hx-post="api/charger/cmd?do=stop" hx-target="#charger-status">■ {{ t('charger_stop') }}</button>
+    </div>
+    {% endif %}
+    <details {% if not ch_enabled %}open{% endif %}>
+      <summary class="text-xs text-slate-400 cursor-pointer">{{ t('charger_settings') }}</summary>
+      <form hx-post="api/charger/settings" hx-target="#charger-feedback" hx-swap="innerHTML" class="space-y-3 text-sm mt-3">
+        <label class="flex items-center gap-2">
+          <input type="checkbox" name="charger_enabled" value="1" class="accent-brand" {% if ch_enabled %}checked{% endif %}>
+          <span class="text-white">{{ t('charger_enable') }}</span>
+        </label>
+        <div class="grid sm:grid-cols-3 gap-3">
+          <label class="block"><span class="text-slate-400 text-xs">{{ t('charger_host') }}</span>
+            <input type="text" name="charger_host" value="{{ ch_host }}" placeholder="192.168.1.112"
+                   class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-white"></label>
+          <label class="block"><span class="text-slate-400 text-xs">Device ID</span>
+            <input type="text" name="charger_dev_id" value="{{ ch_dev_id }}"
+                   class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-white"></label>
+          <label class="block"><span class="text-slate-400 text-xs">Local Key</span>
+            <input type="password" name="charger_local_key" value="" autocomplete="off"
+                   placeholder="{% if ch_has_key %}{{ t('meter_password_kept') }}{% endif %}"
+                   class="w-full bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-white"></label>
+        </div>
+        <div class="flex items-center gap-3 flex-wrap">
+          <button type="submit" class="rounded-lg bg-brand text-white px-3 py-1.5 text-sm">{{ t('save') }}</button>
+          <button type="button" class="rounded-lg border border-slate-600 text-slate-200 px-3 py-1.5 text-sm"
+                  hx-post="api/charger/scan" hx-target="#charger-feedback" hx-swap="innerHTML">🔍 {{ t('charger_scan') }}</button>
+          <span id="charger-feedback"></span>
+          {% if ch_version %}<span class="text-xs text-slate-500">Tuya {{ ch_version }}</span>{% endif %}
+        </div>
+        <p class="text-xs text-slate-500">{{ t('charger_key_help') }}</p>
+      </form>
+    </details>
+  </div>
+
+  <!-- 15 A or 16 A: the long-running comparison (web/charge_study.py) -->
+  {% if ch_enabled %}
+  <div class="card p-4 overflow-x-auto">
+    <h2 class="text-white font-medium mb-1">🧪 {{ t('study_title') }}</h2>
+    <p class="text-xs text-slate-400 mb-3">{{ t('study_hint') }}</p>
+    <form hx-post="api/charger/ab-test" hx-target="#ab-feedback" hx-trigger="change" class="flex items-center gap-3 text-sm mb-3">
+      <label class="flex items-center gap-2">
+        <input type="checkbox" name="charger_ab_test" value="1" class="accent-brand" {% if study.ab %}checked{% endif %}>
+        <span class="text-white">{{ t('study_ab') }}</span>
+      </label>
+      <span id="ab-feedback"></span>
+    </form>
+    {% if study.summary %}
+    <table class="w-full text-sm mb-4">
+      <thead class="text-slate-400 text-left"><tr>
+        <th class="py-1">{{ t('study_band') }}</th><th class="text-right">{{ t('charger_current') }}</th>
+        <th class="text-right">{{ t('study_n') }}</th><th class="text-right">h</th>
+        <th class="text-right">{{ t('study_wall') }}</th><th class="text-right">{{ t('study_pack') }}</th>
+        <th class="text-right">{{ t('study_share') }}</th><th class="text-right">{{ t('study_pack_kw') }}</th></tr></thead>
+      <tbody>
+      {% for g in study.summary %}
+        <tr class="border-t border-slate-800">
+          <td class="py-1">{{ g.band }}</td><td class="text-right text-white">{{ g.current_a }} A</td>
+          <td class="text-right">{{ g.n }}</td><td class="text-right">{{ g.hours|dec(1) }}</td>
+          <td class="text-right">{{ g.wall_kwh|dec(1) }} kWh</td><td class="text-right">{{ g.pack_kwh|dec(1) }} kWh</td>
+          <td class="text-right {% if g.share is not none and g.share < 0.6 %}text-amber-300{% else %}text-emerald-300{% endif %}">{% if g.share is not none %}{{ (g.share * 100)|dec(0) }} %{% else %}—{% endif %}</td>
+          <td class="text-right">{% if g.pack_kw is not none %}{{ g.pack_kw|dec(2) }} kW{% else %}—{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="text-xs text-slate-400 mb-1">{{ t('study_segments') }}</div>
+    <table class="w-full text-xs">
+      <tbody>
+      {% for s in study.segments %}
+        <tr class="border-t border-slate-800">
+          <td class="py-1">{{ s.when }}</td><td class="text-right text-white">{{ s.current_a|int }} A</td>
+          <td class="text-right">{{ s.wall_kw|dec(2) }} → {{ s.pack_kw|dec(2) }} kW</td>
+          <td class="text-right">{% if s.share is not none %}{{ (s.share * 100)|dec(0) }} %{% endif %}</td>
+          <td class="text-right">{% if s.tmin_start is not none %}{{ s.tmin_start|dec(0) }}→{{ s.tmin_end|dec(0) }} °C{% endif %}</td>
+          <td class="text-right">{% if s.soc_start is not none %}{{ s.soc_start|dec(0) }}→{{ s.soc_end|dec(0) }} %{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="text-sm text-slate-400">{{ t('study_empty') }}</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- Charge only in the low tariff -->
+  <div class="card p-4">
+    <h2 class="text-white font-medium mb-1">🔌 {{ t('meter_nt_title') }}</h2>
+    <p class="text-xs text-slate-400 mb-3">{{ t('meter_nt_hint') }}</p>
+    <form hx-post="api/meter/nt-charging" hx-target="#nt-feedback" hx-swap="innerHTML" hx-trigger="change" class="flex items-center gap-3 flex-wrap text-sm">
+      <label class="flex items-center gap-2">
+        <input type="checkbox" name="nt_charging_enabled" value="1" class="accent-brand" {% if nt_enabled %}checked{% endif %}>
+        <span class="text-white">{{ t('meter_nt_switch') }}</span>
+      </label>
+      <span id="nt-feedback"></span>
+    </form>
+    {% if nt_last %}<div class="text-xs text-slate-500 mt-2">{{ t('meter_nt_last') }}: {{ nt_last }}</div>{% endif %}
+  </div>
+
+  <!-- Charge for the departure + warm from the grid (web/departure.py) -->
+  {% if ch_enabled %}
+  <div class="card p-4">
+    <h2 class="text-white font-medium mb-1">🕖 {{ t('dep_title') }}</h2>
+    <p class="text-xs text-slate-400 mb-3">{{ t('dep_hint') }}</p>
+    {% if dep_plan %}<div class="text-sm text-slate-200 mb-2">{{ t('dep_next') }} {{ dep_plan.departure.strftime('%d.%m. %H:%M') }} · {{ dep_plan.soc|dec(0) }} → {{ dep_plan.target }} % ({{ dep_plan.need_kwh|dec(1) }} kWh, {{ dep_plan.pack_kw|dec(1) }} kW) ·
+      {% if dep_plan.intervals %}{% for a, b in dep_plan.intervals %}{{ a.strftime('%H:%M') }}–{{ b.strftime('%H:%M') }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}{{ t('dep_charged') }}{% endif %}</div>{% endif %}
+    {% if dep_last %}<div class="text-xs text-slate-500 mb-2">{{ t('meter_nt_last') }}: {{ dep_last }}</div>{% endif %}
+    <form hx-post="api/departure/settings" hx-target="#dep-feedback" hx-swap="innerHTML" class="space-y-2 text-xs">
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="dep_enabled" value="1" {% if dep.enabled %}checked{% endif %}> <span class="text-white">{{ t('dep_enable') }}</span></label>
+      <div class="flex flex-wrap gap-3 items-end">
+        <label>{{ t('dep_target') }}<br><input type="number" name="dep_target" min="50" max="100" value="{{ dep.target_soc }}" class="w-16 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"> %</label>
+        <label>{{ t('plan_workday') }}<br><input type="time" name="dep_workday" value="{{ dep.workday }}" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
+        <label>{{ t('plan_weekend') }}<br><input type="time" name="dep_weekend" value="{{ dep.weekend }}" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
+        <label class="flex items-center gap-1"><input type="checkbox" name="dep_holiday_like" value="1" {% if dep.holiday == 'weekend' %}checked{% endif %}> {{ t('plan_holiday') }} {{ t('plan_like_weekend') }}</label>
+      </div>
+      <div class="border-t border-slate-800 pt-2">
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="pre_enabled" value="1" {% if dep.precondition.enabled %}checked{% endif %}> <span class="text-white">🔥 {{ t('pre_enable') }}</span></label>
+        <div class="flex flex-wrap gap-3 items-end mt-1">
+          <label><input type="number" name="pre_minutes" min="5" max="60" value="{{ dep.precondition.minutes }}" class="w-14 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"> {{ t('pre_minutes') }}</label>
+          <label>{{ t('pre_below') }} <input type="number" name="pre_below" step="1" value="{{ dep.precondition.below_c }}" class="w-14 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"> °C</label>
+          <label>{{ t('pre_above') }} <input type="number" name="pre_above" step="1" value="{{ dep.precondition.cool_above_c }}" class="w-14 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"> °C</label>
+          <label>{{ t('climate_target') }} <input type="number" name="pre_temp" min="18" max="32" value="{{ dep.precondition.temp }}" class="w-14 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"> °C</label>
+          <label class="flex items-center gap-1"><input type="checkbox" name="pre_seats" value="1" {% if dep.precondition.seats %}checked{% endif %}> {{ t('pre_seats') }}</label>
+          <label class="flex items-center gap-1"><input type="checkbox" name="pre_steering" value="1" {% if dep.precondition.steering %}checked{% endif %}> {{ t('pre_steering') }}</label>
+        </div>
+      </div>
+      <div class="flex items-center gap-3"><button type="submit" class="rounded-lg bg-brand text-white px-3 py-1 text-xs">{{ t('save') }}</button><span id="dep-feedback"></span></div>
+    </form>
+  </div>
+  {% endif %}
+
+</div>

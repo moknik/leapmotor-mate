@@ -2012,7 +2012,12 @@
     "brief_hint": "Krátká zpráva na telefon (push přes ntfy) v nastavený čas: auto, plán odjezdu, venkovní teplota, včerejší spotřeba elektřiny, teploty v místnostech a dnešní plán klimatizace. Totéž na požádání přečte i hlasový asistent.",
     "brief_enable": "Posílat ráno v",
     "brief_daily": "každý den",
-    "brief_send": "Poslat teď"
+    "brief_send": "Poslat teď",
+    "brief_today": "Dnes",
+    "brief_yesterday": "Včera",
+    "brief_until": "do",
+    "brief_no_meter": "zatím bez dat z elektroměru (ČEZ je 8–9 h pozadu)",
+    "brief_on_cable": "na kabelu"
   },
   "months": {
     "full": [
