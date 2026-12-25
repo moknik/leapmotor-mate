@@ -1930,7 +1930,8 @@
     "climate_target": "Ingesteld",
     "climate_humidity": "Vochtigheid",
     "climate_running": "aan",
-    "climate_no_history": "Nog geen metingen voor deze periode."
+    "climate_no_history": "Nog geen metingen voor deze periode.",
+    "climate_pick_hint": "Tik op de grafiek voor de meting op dat moment."
   },
   "months": {
     "full": [

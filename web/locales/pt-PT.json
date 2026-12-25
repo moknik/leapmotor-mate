@@ -1930,7 +1930,8 @@
     "climate_target": "Definida",
     "climate_humidity": "Humidade",
     "climate_running": "ligado",
-    "climate_no_history": "Ainda sem leituras neste período."
+    "climate_no_history": "Ainda sem leituras neste período.",
+    "climate_pick_hint": "Toque no gráfico para ver a leitura nesse momento."
   },
   "months": {
     "full": [

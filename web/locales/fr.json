@@ -1930,7 +1930,8 @@
     "climate_target": "Consigne",
     "climate_humidity": "Humidité",
     "climate_running": "en marche",
-    "climate_no_history": "Aucune lecture pour cette période."
+    "climate_no_history": "Aucune lecture pour cette période.",
+    "climate_pick_hint": "Touchez le graphique pour voir la mesure à ce moment."
   },
   "months": {
     "full": [

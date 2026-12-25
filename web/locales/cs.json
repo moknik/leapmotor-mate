@@ -1930,7 +1930,8 @@
     "climate_target": "Nastavená",
     "climate_humidity": "Vlhkost",
     "climate_running": "v chodu",
-    "climate_no_history": "Pro toto období zatím nejsou data."
+    "climate_no_history": "Pro toto období zatím nejsou data.",
+    "climate_pick_hint": "Klepnutím do grafu zobrazíte hodnoty v daném čase."
   },
   "months": {
     "full": [

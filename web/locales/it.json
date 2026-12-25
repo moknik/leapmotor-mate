@@ -1930,7 +1930,8 @@
     "climate_target": "Impostata",
     "climate_humidity": "Umidità",
     "climate_running": "acceso",
-    "climate_no_history": "Ancora nessuna lettura per questo periodo."
+    "climate_no_history": "Ancora nessuna lettura per questo periodo.",
+    "climate_pick_hint": "Tocca il grafico per vedere la lettura di quel momento."
   },
   "months": {
     "full": [

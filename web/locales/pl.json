@@ -1930,7 +1930,8 @@
     "climate_target": "Zadana",
     "climate_humidity": "Wilgotność",
     "climate_running": "włączona",
-    "climate_no_history": "Brak odczytów w tym okresie."
+    "climate_no_history": "Brak odczytów w tym okresie.",
+    "climate_pick_hint": "Dotknij wykresu, aby zobaczyć odczyt z tej chwili."
   },
   "months": {
     "full": [

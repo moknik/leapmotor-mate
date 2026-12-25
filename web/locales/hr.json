@@ -1930,7 +1930,8 @@
     "climate_target": "Zadana",
     "climate_humidity": "Vlaga",
     "climate_running": "radi",
-    "climate_no_history": "Još nema očitanja za ovo razdoblje."
+    "climate_no_history": "Još nema očitanja za ovo razdoblje.",
+    "climate_pick_hint": "Dodirnite grafikon za očitanje u tom trenutku."
   },
   "months": {
     "full": [

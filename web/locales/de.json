@@ -1930,7 +1930,8 @@
     "climate_target": "Soll",
     "climate_humidity": "Feuchte",
     "climate_running": "an",
-    "climate_no_history": "Noch keine Messwerte für diesen Zeitraum."
+    "climate_no_history": "Noch keine Messwerte für diesen Zeitraum.",
+    "climate_pick_hint": "Tippen Sie auf das Diagramm für den Messwert zu der Zeit."
   },
   "months": {
     "full": [

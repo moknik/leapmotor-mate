@@ -1930,7 +1930,8 @@
     "climate_target": "Target",
     "climate_humidity": "Humidity",
     "climate_running": "running",
-    "climate_no_history": "No readings for this period yet."
+    "climate_no_history": "No readings for this period yet.",
+    "climate_pick_hint": "Tap the chart to see the reading at that time."
   },
   "months": {
     "full": [
