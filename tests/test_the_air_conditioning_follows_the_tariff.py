@@ -143,8 +143,9 @@ def test_a_calibration_test_runs_restores_and_measures(home, monkeypatch):
     c = M.calibrations()[0]
     assert c["q_before"] == "2026-12-26T10:30:00Z" and c["q_off"] == "2026-12-26T11:00:00Z"
     assert M.calibration_tick(now + timedelta(minutes=5), SB.poll_once()) == []          # still in its quarter
-    assert M.calibration_tick(now + timedelta(minutes=26), SB.poll_once()) == ["Obývák: test over, back on"]
+    assert M.calibration_tick(now + timedelta(minutes=26), SB.poll_once()) == ["Obývák: test over, switching back on"]
     assert POD["acState"]["on"] is True and POD["acState"]["targetTemperature"] == 22
+    assert M.calibration_tick(now + timedelta(minutes=28), SB.poll_once()) == ["Obývák: back on"]
     # The meter arrives later: 3.0 kW in the quarter before, 1.2 kW with the unit off.
     HM.store_profile([("2026-12-26T10:30:00Z", 3.0), ("2026-12-26T11:00:00Z", 1.2)])
     assert M.calibration_tick(now + timedelta(hours=9), SB.poll_once()) == ["Obývák: measured 1.80 kW"]
@@ -181,3 +182,18 @@ def test_the_climate_page_draws_the_history(home, monkeypatch):
         r = c.get(f"/climate?view={view}&d=2026-12-25")
         assert r.status_code == 200 and "Obývák" in r.text and "<polyline" in r.text, view
     assert "sensibo-status" not in c.get("/meter").text          # the card moved to its own page
+
+
+def test_a_unit_that_did_not_come_back_is_switched_on_again(home, monkeypatch):
+    HM.store_hdo([{"day": "2026-12-26", "intervals": [["11:10", "17:40"]]}])
+    db_reader.set_setting("ac_calibration_enabled", "1")
+    now = datetime(2026, 12, 26, 11, 50, tzinfo=PRG).astimezone(timezone.utc)
+    M.calibration_tick(now, SB.poll_once())
+    real = SB.set_state
+    monkeypatch.setattr(SB, "set_state", lambda pod, **ch: None)      # the command is lost
+    M.calibration_tick(now + timedelta(minutes=26), SB.poll_once())
+    assert POD["acState"]["on"] is False and M.calibrations()[0]["status"] == "restoring"
+    monkeypatch.setattr(SB, "set_state", real)
+    assert M.calibration_tick(now + timedelta(minutes=28), SB.poll_once()) == ["Obývák: test over, switching back on"]
+    assert POD["acState"]["on"] is True
+    assert M.calibration_tick(now + timedelta(minutes=30), SB.poll_once()) == ["Obývák: back on"]

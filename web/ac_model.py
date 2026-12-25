@@ -286,22 +286,44 @@ def calibration_tick(now_utc=None, pods_now=None) -> list[str]:
     ps = {p["id"]: p for p in (pods_now if pods_now is not None else (sensibo.last().get("pods") or []))}
     done = []
     tests = calibrations(50)
-    # 1. end a running test once its quarter hour is over
+    # 1. end a running test once its quarter hour is over, and make sure the unit really came back:
+    #    on 25/12/2026 a test ended as "restored" with the unit still off. So the unit is switched
+    #    back on and the test stays "restoring" until a reading shows it running; the command is
+    #    repeated up to five times.
     for c in tests:
-        if c["status"] != "running" or c["restored"]:
+        if c["status"] not in ("running", "restoring"):
             continue
         q_off = datetime.fromisoformat(c["q_off"].replace("Z", "+00:00"))
         if now_utc < q_off + timedelta(minutes=15):
             continue
         p = ps.get(c["pod_id"])
         back = json.loads(c["restore"] or "{}")
-        if p and not p["on"]:
+        tries = int(c["restored"] or 0)
+        if p is None:
+            continue                                   # no fresh reading of it: next round
+        if c["status"] == "restoring" and p["on"]:
+            _update(c["id"], status="waiting_data")
+            _note(local, f"{c['room']}: back on after the test")
+            done.append(f"{c['room']}: back on")
+            continue
+        if c["status"] == "running" and p["on"]:
+            _update(c["id"], status="waiting_data", restored=1)
+            _note(local, f"{c['room']}: test over (was switched on by hand)")
+            done.append(f"{c['room']}: test over (changed by hand, left alone)")
+            continue
+        if tries >= 5:
+            _update(c["id"], status="void")
+            _note(local, f"{c['room']}: could not be switched back on after the test — check it")
+            done.append(f"{c['room']}: restore failed")
+            continue
+        try:
             sensibo.set_state(c["pod_id"], on=True, **({"targetTemperature": back["targetTemperature"]}
                                                        if back.get("targetTemperature") is not None else {}))
-            done.append(f"{c['room']}: test over, back on")
-        else:
-            done.append(f"{c['room']}: test over (changed by hand, left alone)")
-        _update(c["id"], restored=1, status="waiting_data")
+            done.append(f"{c['room']}: test over, switching back on")
+        except Exception as e:  # noqa: BLE001
+            log.warning("ac_model: switching %s back on failed: %s", c["room"], e)
+            done.append(f"{c['room']}: switch-on failed ({e})")
+        _update(c["id"], restored=tries + 1, status="restoring")
     # 2. evaluate tests whose meter data arrived
     for c in tests:
         if c["status"] != "waiting_data":
@@ -319,7 +341,7 @@ def calibration_tick(now_utc=None, pods_now=None) -> list[str]:
         _update(c["id"], before_kwh=round(b, 4), off_kwh=round(o, 4), delta_kw=round((b - o) * 4, 3), status="done")
         done.append(f"{c['room']}: measured {(b - o) * 4:.2f} kW")
     # 3. start a new test when due
-    if not calibration_enabled() or any(c["status"] == "running" for c in tests):
+    if not calibration_enabled() or any(c["status"] in ("running", "restoring") for c in tests):
         return done
     if not ((CAL_FROM <= (local.hour, local.minute) <= CAL_TO)):
         return done
@@ -359,6 +381,10 @@ def calibration_tick(now_utc=None, pods_now=None) -> list[str]:
         done.append(f"{p['room']}: test started")
         break                                  # one unit at a time
     return done
+
+
+def _note(local, text):
+    db_reader.set_setting("sensibo_tariff_last", local.strftime("%d.%m. %H:%M") + " → " + text)
 
 
 def _update(cid, **cols):
