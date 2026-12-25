@@ -312,6 +312,12 @@ def tool_home_control(args, env):
     return {"sent": True, "what": label}
 
 
+def tool_briefing(args, env):
+    """Fork: the morning briefing text (car, departure plan, outside, the house yesterday, AC)."""
+    import briefing
+    return {"briefing": briefing.compose()}
+
+
 def tool_list_charges(args, env):
     db = env["db_reader"]
     since, until = _date_arg(args, "from_date"), _date_arg(args, "to_date")
@@ -806,6 +812,9 @@ TOOLS = {
                      "user's explicit consent.",
                      {"device": "charger or the AC unit's room name", "action": "see description",
                       "value": "A, °C or mode", "confirmation_code": "from the first call"}, False),
+    "briefing": (tool_briefing, "A short Czech overview of the car and the house right now: battery, cable, "
+                 "departure plan and charging, outside temperature, yesterday's electricity and cost, rooms' "
+                 "temperature and today's air-conditioning plan. Good for 'how are things this morning'.", {}, True),
     "monthly_summary": (tool_monthly_summary, "Per-month totals: trips, km, consumption, regen.", {}, True),
     "battery_health": (tool_battery_health, "Estimated usable capacity / state of health from charges.", {}, True),
     "petrol_comparison": (tool_petrol_comparison, "What the same driving would have cost in a petrol "

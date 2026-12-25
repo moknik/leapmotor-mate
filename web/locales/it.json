@@ -1995,7 +1995,24 @@
     "cmp_dist_nt": "Distribution + taxes NT, Kč/kWh incl. VAT",
     "cmp_spot_fixed": "Spot fixed fees / month",
     "cmp_offers": "Other offers",
-    "cmp_offer_name": "name"
+    "cmp_offer_name": "name",
+    "dep_title": "Charge for the departure",
+    "dep_hint": "Set when you leave and how full the car should be. Mate puts the charge into the low tariff before it, as late as possible (a warm pack when you leave), and adds high-tariff time only when the low tariff is too short; it stops at the target. Optionally it warms the car from the grid before you leave.",
+    "dep_next": "Next departure",
+    "dep_charged": "already charged",
+    "dep_enable": "Charge for the departure (home charger)",
+    "dep_target": "Target",
+    "pre_enable": "Warm the car from the grid before leaving",
+    "pre_minutes": "min before",
+    "pre_below": "heat below",
+    "pre_above": "cool above",
+    "pre_seats": "driver's seat",
+    "pre_steering": "steering wheel",
+    "brief_title": "Morning briefing",
+    "brief_hint": "A short message to your phone (Mate's ntfy push) at the time you set: the car, the departure plan, outside, yesterday's electricity, the rooms and today's AC plan. The voice assistant reads the same on request.",
+    "brief_enable": "Send every morning at",
+    "brief_daily": "every day",
+    "brief_send": "Send now"
   },
   "months": {
     "full": [

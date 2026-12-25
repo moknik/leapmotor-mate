@@ -160,8 +160,14 @@ def evaluate(now_local=None) -> dict:
         return {"ready": False, "reason": "prices"}
     end = now_local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)          # whole months only
     start = (end - timedelta(days=366)).replace(day=1)
+    def _full(ym):                 # a month counts when at least 80 % of its quarter hours are there
+        y, mo = int(ym[:4]), int(ym[5:])
+        m0 = datetime(y, mo, 1, tzinfo=tz)
+        m1 = datetime(y + (mo == 12), mo % 12 + 1, 1, tzinfo=tz)
+        n = len(home_meter.profile(m0.astimezone(timezone.utc), m1.astimezone(timezone.utc)))
+        return n >= 0.8 * (m1 - m0).total_seconds() / 900
     months_with = [m for m in home_meter.months_with_data()
-                   if start.strftime("%Y-%m") <= m < end.strftime("%Y-%m")]
+                   if start.strftime("%Y-%m") <= m < end.strftime("%Y-%m") and _full(m)]
     if not months_with:
         return {"ready": False, "reason": "no_months"}
     first = datetime(int(months_with[0][:4]), int(months_with[0][5:]), 1, tzinfo=tz)

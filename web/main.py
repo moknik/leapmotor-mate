@@ -56,6 +56,8 @@ import ac_model
 import climate_plan
 import billing
 import tariff_compare
+import departure
+import briefing
 import place_lookup
 
 _IS_DEMO = demo.is_demo()
@@ -262,6 +264,8 @@ nt_charging.start_background()
 ev_charger.start_background()
 # …and the air conditioning through Sensibo (off until the owner enters an API key).
 sensibo.start_background()
+# …and the morning briefing (off until the owner sets a time).
+briefing.start_background()
 # …and for the addresses of the places recent trips started and ended at (place_lookup).
 place_lookup.start_background()
 # …and the consumption-vs-temperature trend each car's MQTT bridge publishes (D#498).
@@ -3886,6 +3890,8 @@ async def meter_page(request: Request, view: str = "day", d: str = ""):
         cez_ean=db_reader.get_setting("cez_ean", ""),
         nt_enabled=nt_charging.enabled(),
         tp_enabled=tariff_prices.enabled(), tp_prices=tariff_prices.prices(), tp_fixed=tariff_prices.fixed_month(),
+        dep=departure.settings(), dep_plan=_safe(departure.current_plan),
+        dep_last=db_reader.get_setting("departure_last", ""), brief=briefing.settings(),
         battery_price=tariff_prices.battery_price(),
         ch_enabled=ev_charger.enabled(), ch_host=db_reader.get_setting("charger_host", ""),
         ch_dev_id=db_reader.get_setting("charger_dev_id", ""),
@@ -3896,6 +3902,70 @@ async def meter_page(request: Request, view: str = "day", d: str = ""):
         sb_last=db_reader.get_setting("sensibo_tariff_last", ""),
         acm=_ac_model_view(),
         nt_last=db_reader.get_setting("nt_charging_last_action", "")))
+
+
+def _safe(fn):
+    try:
+        return fn()
+    except Exception as e:  # noqa: BLE001
+        log.debug("%s: %s", getattr(fn, "__name__", fn), e)
+        return None
+
+
+@app.post("/api/departure/settings", response_class=HTMLResponse)
+async def departure_settings(request: Request):
+    form = await request.form()
+    t = i18n.get_t(db_reader.get_language())
+
+    def hm(k):
+        v = (form.get(k) or "").strip()
+        return v if re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v) else ""
+
+    def num(k, d):
+        try:
+            return float(str(form.get(k)).replace(",", "."))
+        except (TypeError, ValueError):
+            return d
+    s = {"enabled": form.get("dep_enabled") in ("1", "on"), "target_soc": max(50, min(100, int(num("dep_target", 80)))),
+         "workday": hm("dep_workday"), "weekend": hm("dep_weekend"),
+         "holiday": "weekend" if form.get("dep_holiday_like") in ("1", "on") else hm("dep_holiday"),
+         "precondition": {"enabled": form.get("pre_enabled") in ("1", "on"), "minutes": max(5, min(60, int(num("pre_minutes", 20)))),
+                          "below_c": num("pre_below", 8), "cool_above_c": num("pre_above", 26),
+                          "temp": max(18, min(32, int(num("pre_temp", 22)))),
+                          "seats": form.get("pre_seats") in ("1", "on"), "steering": form.get("pre_steering") in ("1", "on")}}
+    db_reader.set_setting("departure", json.dumps(s))
+    p = _safe(departure.current_plan)
+    extra = ""
+    if p:
+        ivs = ", ".join(f"{a.strftime('%H:%M')}–{b.strftime('%H:%M')}" for a, b in p["intervals"]) or t("dep_charged")
+        extra = f" · {p['departure'].strftime('%d.%m. %H:%M')}: {ivs}"
+    return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('meter_saved')}{extra}</span>")
+
+
+@app.post("/api/briefing/settings", response_class=HTMLResponse)
+async def briefing_settings(request: Request):
+    form = await request.form()
+    t = i18n.get_t(db_reader.get_language())
+    tm = (form.get("brief_time") or "06:30").strip()
+    s = {"enabled": form.get("brief_enabled") in ("1", "on"),
+         "time": tm if re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", tm) else "06:30",
+         "days": "workdays" if form.get("brief_days") == "workdays" else "daily"}
+    db_reader.set_setting("briefing", json.dumps(s))
+    return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('meter_saved')}</span>")
+
+
+@app.get("/api/briefing/preview", response_class=HTMLResponse)
+async def briefing_preview():
+    import html as _h
+    txt = await run_in_threadpool(briefing.compose)
+    return HTMLResponse("<pre class='whitespace-pre-wrap text-xs text-slate-200'>" + _h.escape(txt) + "</pre>")
+
+
+@app.post("/api/briefing/send", response_class=HTMLResponse)
+async def briefing_send():
+    import html as _h
+    ok, msg = await run_in_threadpool(briefing.send)
+    return HTMLResponse(f"<span class='text-xs {'text-emerald-400' if ok else 'text-red-400'}'>{'✓' if ok else '⚠️ ' + _h.escape(msg)}</span>")
 
 
 @app.get("/api/meter/billing", response_class=HTMLResponse)

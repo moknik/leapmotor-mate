@@ -1,0 +1,199 @@
+"""Charge for the departure, and warm the car from the grid before it (fork add-on).
+
+Setting `departure` (JSON):
+  {"enabled": true, "target_soc": 80, "workday": "07:00", "weekend": "", "holiday": "weekend",
+   "precondition": {"enabled": true, "minutes": 20, "below_c": 8, "cool_above_c": 26, "temp": 22,
+                    "seats": true, "steering": true}}
+
+Charging: with the car at home on the home charger, Mate works out how long the charge to the target
+takes (the kWh missing in the pack over the pack power the charger has been giving lately) and puts
+that time into the low-tariff windows before the departure, as LATE as possible — the pack is
+warm when you leave, and nothing charges earlier than needed. Only when the low tariff is too
+short is high-tariff time before the departure added. The charger starts and stops itself on
+that plan (nt_charging uses it instead of "every low-tariff window"), and stops at the target.
+
+Warming: `minutes` before the departure, with the car at home on the cable and the outside below
+`below_c` (or above `cool_above_c` for cooling), Mate starts the car's one-touch preparation —
+climate at `temp`, the driver's seat and the wheel heated — once per departure, and makes sure the
+charger supplies it, so the energy comes from the grid and not from the pack.
+"""
+import json
+import logging
+from datetime import datetime, timedelta
+
+import db_reader
+
+log = logging.getLogger("departure")
+
+DEFAULT = {"enabled": False, "target_soc": 80, "workday": "", "weekend": "", "holiday": "weekend",
+           "precondition": {"enabled": False, "minutes": 20, "below_c": 8, "cool_above_c": 26, "temp": 22,
+                            "seats": True, "steering": True}}
+_DEFAULT_PACK_KW = 2.3
+_MARGIN = 1.15
+
+
+def settings() -> dict:
+    try:
+        s = json.loads(db_reader.get_setting("departure", "") or "{}")
+    except ValueError:
+        s = {}
+    out = json.loads(json.dumps(DEFAULT))
+    out.update({k: v for k, v in s.items() if k in DEFAULT and k != "precondition"})
+    out["precondition"].update((s.get("precondition") or {}))
+    return out
+
+
+def _hm(s):
+    try:
+        h, m = str(s).split(":")
+        h, m = int(h), int(m)
+        return (h, m) if 0 <= h < 24 and 0 <= m < 60 else None
+    except (ValueError, AttributeError):
+        return None
+
+
+def next_departure(now_local: datetime, s: dict):
+    """The next departure from now within 8 days, or None. Pure (holidays from climate_plan)."""
+    import climate_plan
+    for off in range(0, 8):
+        d = (now_local + timedelta(days=off)).date()
+        if climate_plan.holiday_name(d):
+            key = s.get("holiday") or "weekend"
+            hm = _hm(s.get("weekend")) if key == "weekend" else _hm(key)
+        else:
+            hm = _hm(s.get("weekend") if d.weekday() >= 5 else s.get("workday"))
+        if not hm:
+            continue
+        at = datetime(d.year, d.month, d.day, hm[0], hm[1], tzinfo=now_local.tzinfo)
+        if at > now_local:
+            return at
+    return None
+
+
+def plan_charge(now_local: datetime, departure: datetime, hours_needed: float, windows: list) -> list:
+    """Charging intervals before the departure: low-tariff windows filled from the latest backwards,
+    then high-tariff time right before the departure if that is not enough. Pure."""
+    left = timedelta(hours=max(0.0, hours_needed))
+    if left <= timedelta(0):
+        return []
+    out = []
+    for s, e in sorted(windows, key=lambda w: w[1], reverse=True):
+        s, e = max(s, now_local), min(e, departure)
+        if e <= s or left <= timedelta(0):
+            continue
+        take = min(left, e - s)
+        out.append((e - take, e))
+        left -= take
+    if left > timedelta(0):                       # not enough low tariff: the last free time before leaving
+        cur = departure
+        for s, e in sorted(out, key=lambda w: w[1], reverse=True):
+            if e < cur and left > timedelta(0):
+                take = min(left, cur - e)
+                out.append((cur - take, cur))
+                left -= take
+            cur = min(cur, s)
+        if left > timedelta(0) and cur > now_local:
+            take = min(left, cur - now_local)
+            out.append((cur - take, cur))
+    return sorted(out)
+
+
+def pack_kw_recent() -> float:
+    try:
+        import charge_study
+        segs = [s for s in charge_study.segments(30) if s.get("pack_kw")]
+        if segs:
+            vals = sorted(s["pack_kw"] for s in segs[-8:])
+            return max(0.8, vals[len(vals) // 2])
+    except Exception:  # noqa: BLE001
+        pass
+    return _DEFAULT_PACK_KW
+
+
+def capacity_kwh() -> float:
+    vehicle, _ = db_reader.get_vehicle()
+    try:
+        return float((vehicle or {}).get("battery_kwh") or 67.1)
+    except (TypeError, ValueError):
+        return 67.1
+
+
+def current_plan(now_local=None):
+    """{departure, target, soc, need_kwh, hours, intervals} or None when not planning."""
+    import home_meter
+    import nt_charging
+    s = settings()
+    if not s["enabled"]:
+        return None
+    tz = db_reader._local_tz()
+    now_local = now_local or datetime.now(tz)
+    dep = next_departure(now_local, s)
+    if not dep or dep - now_local > timedelta(hours=26):
+        return None
+    st = db_reader.get_latest_status() or {}
+    soc = st.get("soc")
+    if soc is None:
+        return None
+    need = max(0.0, (float(s["target_soc"]) - float(soc)) / 100.0 * capacity_kwh())
+    kw = pack_kw_recent()
+    hours = need / kw * _MARGIN if need > 0 else 0.0
+    stored = home_meter.hdo_days()
+    wins = nt_charging.windows(now_local, stored) if stored else []
+    margin = timedelta(minutes=1)
+    wins = [(a + margin, b - margin) for a, b in wins if b - a > 3 * margin]
+    return {"departure": dep, "target": s["target_soc"], "soc": soc, "need_kwh": need, "pack_kw": kw,
+            "hours": hours, "intervals": plan_charge(now_local, dep, hours, wins)}
+
+
+def should_charge(now_local, plan) -> bool:
+    return bool(plan) and any(a <= now_local < b for a, b in plan["intervals"]) and plan["soc"] < plan["target"]
+
+
+# ── warming before the departure ─────────────────────────────────────────────────────────────────
+
+def precondition_tick(now_local=None) -> str | None:
+    import nt_charging
+    s = settings()
+    p = s["precondition"]
+    if not (s["enabled"] and p.get("enabled")):
+        return None
+    tz = db_reader._local_tz()
+    now_local = now_local or datetime.now(tz)
+    dep = next_departure(now_local, s)
+    if not dep:
+        return None
+    start = dep - timedelta(minutes=int(p.get("minutes") or 20))
+    key = dep.isoformat()
+    if not (start <= now_local < dep) or db_reader.get_setting("departure_warmed", "") == key:
+        return None
+    st = db_reader.get_latest_status() or {}
+    if not (nt_charging._at_home(st) and st.get("cable_connected")):
+        db_reader.set_setting("departure_warmed", key)
+        return "not at home on the cable: no warming"
+    t = st.get("outside_temp")
+    if t is None:
+        return None
+    if t < float(p.get("below_c", 8)):
+        preset = "heat"
+    elif t > float(p.get("cool_above_c", 26)):
+        preset = "cool"
+    else:
+        db_reader.set_setting("departure_warmed", key)
+        return f"{t:.0f} °C outside: no warming needed"
+    import command_client
+    seats = {"driver": "heat"} if (preset == "heat" and p.get("seats")) else None
+    bundle = command_client.build_prepare_bundle(ac_preset=preset, ac_temperature=p.get("temp"),
+                                                 seats=seats, steering=bool(preset == "heat" and p.get("steering")))
+    try:
+        import ev_charger
+        if ev_charger.enabled() and ev_charger.configured() and \
+                not ev_charger.charging((ev_charger.last().get("parsed") or {}).get("state")):
+            ev_charger.start()                 # the charger supplies the warming, not the pack
+    except Exception as e:  # noqa: BLE001
+        log.warning("departure: charger start for warming failed: %s", e)
+    ok, msg = command_client.prepare_car_now(bundle)
+    db_reader.log_command(f"departure warming {preset} {p.get('temp')} °C", "ok" if ok else f"failed: {msg}")
+    db_reader.set_setting("departure_warmed", key)
+    db_reader.set_setting("departure_last", now_local.strftime("%d.%m. %H:%M") + f" → {preset} ({t:.0f} °C venku)"
+                          + ("" if ok else f" ✗ {msg}"))
+    return f"warming {preset}" if ok else f"warming failed: {msg}"

@@ -1995,7 +1995,24 @@
     "cmp_dist_nt": "Distribuce a daně NT Kč/kWh s DPH",
     "cmp_spot_fixed": "Pevné platby spotu / měsíc",
     "cmp_offers": "Další nabídky",
-    "cmp_offer_name": "název"
+    "cmp_offer_name": "název",
+    "dep_title": "Nabíjení k odjezdu",
+    "dep_hint": "Nastav, kdy odjíždíš a na kolik má být auto nabité. Mate nabíjení umístí do nízkého tarifu před odjezdem a co nejpozději, aby byla baterie při odjezdu teplá. Vysoký tarif přidá, jen když nízký nestačí, a na cíli nabíjení zastaví. Volitelně auto před odjezdem předehřeje ze sítě.",
+    "dep_next": "Další odjezd",
+    "dep_charged": "už nabito",
+    "dep_enable": "Nabíjet k odjezdu (domácí nabíječka)",
+    "dep_target": "Cíl",
+    "pre_enable": "Předehřát auto ze sítě před odjezdem",
+    "pre_minutes": "min předem",
+    "pre_below": "topit pod",
+    "pre_above": "chladit nad",
+    "pre_seats": "sedadlo řidiče",
+    "pre_steering": "volant",
+    "brief_title": "Ranní přehled",
+    "brief_hint": "Krátká zpráva na telefon (push přes ntfy) v nastavený čas: auto, plán odjezdu, venkovní teplota, včerejší spotřeba elektřiny, teploty v místnostech a dnešní plán klimatizace. Totéž na požádání přečte i hlasový asistent.",
+    "brief_enable": "Posílat ráno v",
+    "brief_daily": "každý den",
+    "brief_send": "Poslat teď"
   },
   "months": {
     "full": [

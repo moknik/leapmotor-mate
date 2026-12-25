@@ -1,0 +1,96 @@
+"""Fork: charging for the departure, warming from the grid (web/departure.py) and the morning
+briefing (web/briefing.py)."""
+import json
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+import pytest
+
+pytest.importorskip("fastapi", reason="web needs fastapi (absent in the minimal CI test env)")
+import briefing as BR
+import db as D
+import db_reader
+import departure as DP
+import home_meter as HM
+
+PRG = ZoneInfo("Europe/Prague")
+at = lambda d, h, m=0: datetime(2026, 12, d, h, m, tzinfo=PRG)  # noqa: E731
+
+
+def test_the_next_departure_knows_weekends_and_holidays():
+    s = {"workday": "07:00", "weekend": "", "holiday": "weekend"}
+    assert DP.next_departure(at(28, 20), s) == at(29, 7)                 # Monday evening → Tuesday
+    assert DP.next_departure(at(31, 20), s) == datetime(2027, 1, 4, 7, tzinfo=PRG)   # New Year + weekend skipped
+
+
+def test_the_charge_goes_into_the_latest_low_tariff():
+    wins = [(at(28, 18, 41), at(28, 21, 39)), (at(28, 22, 21), at(29, 6, 29))]
+    plan = DP.plan_charge(at(28, 18), at(29, 7), 3.0, wins)
+    assert plan == [(at(29, 3, 29), at(29, 6, 29))]
+    plan = DP.plan_charge(at(28, 18), at(29, 7), 12.0, wins)            # more than the low tariff gives
+    assert sum((b - a for a, b in plan), timedelta()) == timedelta(hours=12)
+    assert (at(29, 6, 29), at(29, 7)) in plan                            # the high-tariff half hour before leaving
+
+
+def test_charging_stops_at_the_target():
+    plan = {"intervals": [(at(29, 3), at(29, 6))], "soc": 79.0, "target": 80}
+    assert DP.should_charge(at(29, 4), plan)
+    assert not DP.should_charge(at(29, 4), dict(plan, soc=80.0))
+    assert not DP.should_charge(at(29, 2), plan)
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    pdb = D.Database(str(tmp_path / "d.db"))
+    monkeypatch.setattr(db_reader, "DB_PATH", str(tmp_path / "d.db"))
+    pdb._conn.execute("INSERT INTO vehicles (id, vin, car_type) VALUES (1, 'V', 'B10')")
+    pdb._conn.execute("INSERT INTO charges (id, vehicle_id, started_at, ended_at, location_type, latitude, longitude) "
+                      "VALUES (1, 1, '2026-12-20T18:00:00+00:00', '2026-12-20T20:00:00+00:00', 'HOME', 50.3, 15.9)")
+    pdb._conn.commit()
+    monkeypatch.setattr(db_reader, "log_command", lambda *a, **k: None)
+    return pdb
+
+
+def test_warming_from_the_grid_before_a_cold_departure(home, monkeypatch):
+    import command_client
+    db_reader.set_setting("departure", json.dumps({"enabled": True, "workday": "07:00",
+                                                    "precondition": {"enabled": True, "minutes": 20, "below_c": 8, "temp": 22,
+                                                                     "seats": True, "steering": True}}))
+    status = {"latitude": 50.3, "longitude": 15.9, "cable_connected": True, "outside_temp": -3.0, "soc": 80}
+    monkeypatch.setattr(db_reader, "get_latest_status", lambda: status)
+    sent = []
+    monkeypatch.setattr(command_client, "prepare_car_now", lambda b: (sent.append(b) or (True, "")))
+    assert DP.precondition_tick(at(29, 6, 30)) is None                 # too early
+    assert DP.precondition_tick(at(29, 6, 41)) == "warming heat"
+    assert sent[0]["air_condition"]["mode"] == "hot" and sent[0]["seat_setting"]["driver"] != "0"
+    assert "steeringWheelHeatCtrl" in sent[0]
+    assert DP.precondition_tick(at(29, 6, 45)) is None                 # once per departure
+    status["outside_temp"] = 12.0
+    assert DP.precondition_tick(at(30, 6, 45)) == "12 °C outside: no warming needed"
+
+
+def test_the_briefing_tells_the_morning(home, monkeypatch):
+    monkeypatch.setattr(db_reader, "get_latest_status",
+                        lambda: {"soc": 80.4, "range_km": 231, "cable_connected": True, "outside_temp": 2.0})
+    txt = BR.compose(at(29, 6, 30))
+    assert "🚗 Auto: 80 %, dojezd 231 km, na kabelu" in txt and "Venku 2 °C" in txt
+    s = {"enabled": True, "time": "06:30", "days": "workdays"}
+    assert BR.due(at(29, 6, 31), s, "")
+    assert not BR.due(at(29, 6, 31), s, "2026-12-29")                  # sent already
+    assert not BR.due(at(26, 6, 31), s, "")                            # Saturday (and a holiday)
+
+
+def test_the_cards_and_the_mcp_tool(home):
+    pytest.importorskip("httpx")
+    from starlette.testclient import TestClient
+    import main
+    import mcp_server
+    db_reader.set_setting("setup_complete", "1")
+    c = TestClient(main.app)
+    assert "brief-preview" in c.get("/meter").text
+    assert c.get("/api/briefing/preview").status_code == 200
+    r = c.post("/api/departure/settings", data={"dep_enabled": "1", "dep_target": "85", "dep_workday": "07:15",
+                                               "dep_weekend": "99:00", "dep_holiday_like": "1", "pre_enabled": "1"})
+    s = DP.settings()
+    assert r.status_code == 200 and s["target_soc"] == 85 and s["workday"] == "07:15" and s["weekend"] == ""
+    assert "briefing" in {t["name"] for t in mcp_server.tools_list()}

@@ -122,9 +122,19 @@ def tick_charger(now_local: datetime) -> str:
     stored = home_meter.hdo_days()
     if not stored:
         return "no switching times"
-    inside = in_window(now_local, stored)
-    if inside:
+    plan = None
+    try:                           # charging for the departure replaces "every low-tariff window"
+        import departure
+        plan = departure.current_plan(now_local)
+    except Exception as e:  # noqa: BLE001
+        log.warning("departure plan failed: %s", e)
+    if plan is not None:
+        inside = departure.should_charge(now_local, plan)
+        win = next((a for a, b in plan["intervals"] if a <= now_local < b), None)
+    else:
+        inside = in_window(now_local, stored)
         win = next((s for s, e in windows(now_local, stored) if s + _MARGIN <= now_local < e - _MARGIN), None)
+    if inside:
         key = f"start {win.isoformat() if win else ''}"
         if ev_charger.plugged(state) and not ev_charger.charging(state) and state != 201 \
                 and db_reader.get_setting("nt_charging_charger_last", "") != key:
@@ -148,7 +158,14 @@ def tick(now_local: datetime | None = None) -> str:
     tz = db_reader._local_tz()
     now_local = now_local or datetime.now(tz)
     last = db_reader.get_setting("nt_charging_last", "")
-    if enabled() and _via_charger():
+    try:
+        import departure
+        departure.precondition_tick(now_local)
+        dep_on = departure.settings()["enabled"]
+    except Exception as e:  # noqa: BLE001
+        log.warning("departure warming failed: %s", e)
+        dep_on = False
+    if (enabled() or dep_on) and _via_charger():
         # The charger runs it now: the car's own schedule must not block it, so switch that off once.
         if last and last != "off":
             ok, _msg = _send(False, None, None)
