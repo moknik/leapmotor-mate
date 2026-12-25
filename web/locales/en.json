@@ -1875,7 +1875,18 @@
     "charger_key_help": "Device ID and Local Key are read once from the Tuya IoT platform (iot.tuya.com, with the Smart Life account linked), e.g. with \"python -m tinytuya wizard\". The key is stored encrypted and only used on the home network.",
     "charger_key_len": "The Local Key has 16 characters.",
     "charger_need": "Fill in the IP address, Device ID and Local Key.",
-    "charger_connected": "Connected"
+    "charger_connected": "Connected",
+    "study_title": "15 A or 16 A?",
+    "study_hint": "Every charging stretch at one current: kW from the socket (charger) against kW into the battery (the car's pack voltage × current), with the pack's coldest cell. What is missing went to the car's own use while charging — battery heating, the on-board charger's loss.",
+    "study_ab": "Test: alternate 15 A / 16 A on each charge",
+    "study_band": "Battery at start",
+    "study_n": "stretches",
+    "study_wall": "socket",
+    "study_pack": "battery",
+    "study_share": "reached the battery",
+    "study_pack_kw": "into battery",
+    "study_segments": "Last stretches",
+    "study_empty": "No charging stretch measured yet."
   },
   "months": {
     "full": [

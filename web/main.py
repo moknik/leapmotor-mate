@@ -50,6 +50,7 @@ import nt_charging
 import tariff_prices
 import ev_charger
 import tuya_local
+import charge_study
 import place_lookup
 
 _IS_DEMO = demo.is_demo()
@@ -3882,6 +3883,7 @@ async def meter_page(request: Request, view: str = "day", d: str = ""):
         ch_dev_id=db_reader.get_setting("charger_dev_id", ""),
         ch_has_key=bool(db_reader.get_setting("charger_local_key", "")),
         ch_version=db_reader.get_setting("charger_version", ""),
+        study=_study_view(),
         nt_last=db_reader.get_setting("nt_charging_last_action", "")))
 
 
@@ -3954,6 +3956,27 @@ def _charger_status_html(t) -> str:
                     f"<select name='current' class='bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white' "
                     f"hx-post='api/charger/cmd?do=current' hx-trigger='change' hx-target='#charger-status' hx-include='this'>{opts}</select></div>")
     return "".join(rows)
+
+
+def _study_view():
+    try:
+        segs = charge_study.segments()
+    except Exception as e:  # noqa: BLE001
+        log.debug("charge study unavailable: %s", e)
+        segs = []
+    tz = db_reader._local_tz()
+    for s in segs:
+        s["when"] = s["start"].astimezone(tz).strftime("%d.%m. %H:%M") + "–" + s["end"].astimezone(tz).strftime("%H:%M")
+    return {"ab": charge_study.ab_enabled(), "summary": charge_study.summary(segs), "segments": segs[-12:][::-1]}
+
+
+@app.post("/api/charger/ab-test", response_class=HTMLResponse)
+async def charger_ab_test(request: Request):
+    form = await request.form()
+    t = i18n.get_t(db_reader.get_language())
+    on = form.get("charger_ab_test") in ("1", "on", "true")
+    db_reader.set_setting("charger_ab_test", "1" if on else "0")
+    return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('meter_nt_on') if on else t('meter_nt_off')}</span>")
 
 
 @app.get("/api/charger/status", response_class=HTMLResponse)

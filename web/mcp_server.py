@@ -210,6 +210,21 @@ def tool_home_meter(args, env):
                                    "error": last.get("error")}
     except Exception:  # noqa: BLE001
         pass
+    try:
+        import charge_study
+        segs = charge_study.segments()
+        out["charging_15a_vs_16a"] = {
+            "ab_test": charge_study.ab_enabled(),
+            "summary": [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in g.items()}
+                        for g in charge_study.summary(segs)],
+            "last_segments": [{"start": s["start"].isoformat(), "end": s["end"].isoformat(),
+                               "current_a": s["current_a"], "wall_kw": s["wall_kw"] and round(s["wall_kw"], 2),
+                               "pack_kw": s["pack_kw"] and round(s["pack_kw"], 2),
+                               "share": s["share"] and round(s["share"], 2), "tmin_start": s["tmin_start"],
+                               "tmin_end": s["tmin_end"], "soc_start": s["soc_start"], "soc_end": s["soc_end"]}
+                              for s in segs[-10:]]}
+    except Exception:  # noqa: BLE001
+        pass
     out["charge_only_in_low_tariff"] = {"enabled": nt_charging.enabled(),
                                         "last_change": db.get_setting("nt_charging_last_action", "")}
     return out

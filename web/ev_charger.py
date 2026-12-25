@@ -272,8 +272,14 @@ def poll_once(now=None) -> dict:
         dps = dev.status()
         if dev.version != db_reader.get_setting("charger_version", ""):
             db_reader.set_setting("charger_version", dev.version)
+        prev = (_last.get("parsed") or {}).get("state")
         p = store_sample(now, dps)
         _last.update(at=now, dps=dps, error=None, parsed=p)
+        try:                       # the 15 A / 16 A comparison picks the current of a new charge
+            import charge_study
+            charge_study.on_reading(prev, p.get("state"))
+        except Exception as e:  # noqa: BLE001
+            log.debug("charge_study skipped: %s", e)
         return p
     except Exception as e:  # noqa: BLE001
         _last.update(at=now, error=str(e)[:200])

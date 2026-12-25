@@ -1875,7 +1875,18 @@
     "charger_key_help": "Device ID a Local Key se jednou získají z platformy Tuya IoT (iot.tuya.com) s propojeným účtem Smart Life, například příkazem „python -m tinytuya wizard“. Klíč se ukládá zašifrovaný a používá se jen v domácí síti.",
     "charger_key_len": "Local Key má 16 znaků.",
     "charger_need": "Vyplňte IP adresu, Device ID a Local Key.",
-    "charger_connected": "Připojeno"
+    "charger_connected": "Připojeno",
+    "study_title": "15 A, nebo 16 A?",
+    "study_hint": "Každý úsek nabíjení při jednom proudu: kW ze zásuvky (nabíječka) proti kW do baterie (napětí × proud baterie z auta) a nejchladnější článek. Rozdíl spotřebuje auto během nabíjení, hlavně ohřev baterie a ztráty palubní nabíječky.",
+    "study_ab": "Test: střídat 15 A / 16 A po nabíjeních",
+    "study_band": "Baterie na začátku",
+    "study_n": "úseků",
+    "study_wall": "ze zásuvky",
+    "study_pack": "do baterie",
+    "study_share": "došlo do baterie",
+    "study_pack_kw": "výkon do baterie",
+    "study_segments": "Poslední úseky",
+    "study_empty": "Zatím není změřený žádný úsek."
   },
   "months": {
     "full": [

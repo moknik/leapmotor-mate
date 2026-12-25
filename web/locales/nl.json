@@ -1875,7 +1875,18 @@
     "charger_key_help": "Device ID en Local Key haal je één keer van het Tuya IoT-platform (iot.tuya.com, met gekoppeld Smart Life-account), bv. met \"python -m tinytuya wizard\". De sleutel wordt versleuteld bewaard en alleen lokaal gebruikt.",
     "charger_key_len": "De Local Key heeft 16 tekens.",
     "charger_need": "Vul IP-adres, Device ID en Local Key in.",
-    "charger_connected": "Verbonden"
+    "charger_connected": "Verbonden",
+    "study_title": "15 A of 16 A?",
+    "study_hint": "Elk laadstuk bij één stroom: kW uit het stopcontact tegen kW in de accu, met de koudste cel. Het verschil gaat naar het eigen verbruik tijdens laden (accuverwarming, laderverlies).",
+    "study_ab": "Test: elke laadbeurt 15 A / 16 A afwisselen",
+    "study_band": "Accu bij start",
+    "study_n": "stukken",
+    "study_wall": "stopcontact",
+    "study_pack": "accu",
+    "study_share": "in de accu",
+    "study_pack_kw": "in accu",
+    "study_segments": "Laatste stukken",
+    "study_empty": "Nog geen stuk gemeten."
   },
   "months": {
     "full": [

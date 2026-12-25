@@ -1875,7 +1875,18 @@
     "charger_key_help": "Device ID i Local Key jednom se dohvate s platforme Tuya IoT (iot.tuya.com, s povezanim Smart Life računom), npr. s „python -m tinytuya wizard”. Ključ se sprema šifriran i koristi samo u kućnoj mreži.",
     "charger_key_len": "Local Key ima 16 znakova.",
     "charger_need": "Unesite IP adresu, Device ID i Local Key.",
-    "charger_connected": "Povezano"
+    "charger_connected": "Povezano",
+    "study_title": "15 A ili 16 A?",
+    "study_hint": "Svaki dio punjenja pri jednoj struji: kW iz utičnice prema kW u bateriju, s najhladnijom ćelijom. Razlika ide na potrošnju auta tijekom punjenja (grijanje baterije, gubici punjača).",
+    "study_ab": "Test: izmjenjuj 15 A / 16 A po punjenju",
+    "study_band": "Baterija na početku",
+    "study_n": "dijelova",
+    "study_wall": "utičnica",
+    "study_pack": "baterija",
+    "study_share": "u bateriju",
+    "study_pack_kw": "u bateriju",
+    "study_segments": "Zadnji dijelovi",
+    "study_empty": "Još nema izmjerenih dijelova."
   },
   "months": {
     "full": [

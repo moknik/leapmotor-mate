@@ -206,6 +206,57 @@
     </details>
   </div>
 
+  <!-- 15 A or 16 A: the long-running comparison (web/charge_study.py) -->
+  {% if ch_enabled %}
+  <div class="card p-4 overflow-x-auto">
+    <h2 class="text-white font-medium mb-1">🧪 {{ t('study_title') }}</h2>
+    <p class="text-xs text-slate-400 mb-3">{{ t('study_hint') }}</p>
+    <form hx-post="api/charger/ab-test" hx-target="#ab-feedback" hx-trigger="change" class="flex items-center gap-3 text-sm mb-3">
+      <label class="flex items-center gap-2">
+        <input type="checkbox" name="charger_ab_test" value="1" class="accent-brand" {% if study.ab %}checked{% endif %}>
+        <span class="text-white">{{ t('study_ab') }}</span>
+      </label>
+      <span id="ab-feedback"></span>
+    </form>
+    {% if study.summary %}
+    <table class="w-full text-sm mb-4">
+      <thead class="text-slate-400 text-left"><tr>
+        <th class="py-1">{{ t('study_band') }}</th><th class="text-right">{{ t('charger_current') }}</th>
+        <th class="text-right">{{ t('study_n') }}</th><th class="text-right">h</th>
+        <th class="text-right">{{ t('study_wall') }}</th><th class="text-right">{{ t('study_pack') }}</th>
+        <th class="text-right">{{ t('study_share') }}</th><th class="text-right">{{ t('study_pack_kw') }}</th></tr></thead>
+      <tbody>
+      {% for g in study.summary %}
+        <tr class="border-t border-slate-800">
+          <td class="py-1">{{ g.band }}</td><td class="text-right text-white">{{ g.current_a }} A</td>
+          <td class="text-right">{{ g.n }}</td><td class="text-right">{{ g.hours|dec(1) }}</td>
+          <td class="text-right">{{ g.wall_kwh|dec(1) }} kWh</td><td class="text-right">{{ g.pack_kwh|dec(1) }} kWh</td>
+          <td class="text-right {% if g.share is not none and g.share < 0.6 %}text-amber-300{% else %}text-emerald-300{% endif %}">{% if g.share is not none %}{{ (g.share * 100)|dec(0) }} %{% else %}—{% endif %}</td>
+          <td class="text-right">{% if g.pack_kw is not none %}{{ g.pack_kw|dec(2) }} kW{% else %}—{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="text-xs text-slate-400 mb-1">{{ t('study_segments') }}</div>
+    <table class="w-full text-xs">
+      <tbody>
+      {% for s in study.segments %}
+        <tr class="border-t border-slate-800">
+          <td class="py-1">{{ s.when }}</td><td class="text-right text-white">{{ s.current_a|int }} A</td>
+          <td class="text-right">{{ s.wall_kw|dec(2) }} → {{ s.pack_kw|dec(2) }} kW</td>
+          <td class="text-right">{% if s.share is not none %}{{ (s.share * 100)|dec(0) }} %{% endif %}</td>
+          <td class="text-right">{% if s.tmin_start is not none %}{{ s.tmin_start|dec(0) }}→{{ s.tmin_end|dec(0) }} °C{% endif %}</td>
+          <td class="text-right">{% if s.soc_start is not none %}{{ s.soc_start|dec(0) }}→{{ s.soc_end|dec(0) }} %{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="text-sm text-slate-400">{{ t('study_empty') }}</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
   <!-- Charge only in the low tariff -->
   <div class="card p-4">
     <h2 class="text-white font-medium mb-1">🔌 {{ t('meter_nt_title') }}</h2>

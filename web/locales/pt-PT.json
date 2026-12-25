@@ -1875,7 +1875,18 @@
     "charger_key_help": "O Device ID e a Local Key obtêm-se uma vez na plataforma Tuya IoT (iot.tuya.com, com a conta Smart Life ligada), p. ex. com \"python -m tinytuya wizard\". A chave é guardada cifrada e usada só na rede local.",
     "charger_key_len": "A Local Key tem 16 caracteres.",
     "charger_need": "Preencha o IP, o Device ID e a Local Key.",
-    "charger_connected": "Ligado"
+    "charger_connected": "Ligado",
+    "study_title": "15 A ou 16 A?",
+    "study_hint": "Cada troço de carga a uma corrente: kW da tomada contra kW na bateria, com a célula mais fria. A diferença vai para o consumo do carro durante a carga (aquecimento, perdas do carregador).",
+    "study_ab": "Teste: alternar 15 A / 16 A em cada carga",
+    "study_band": "Bateria no início",
+    "study_n": "troços",
+    "study_wall": "tomada",
+    "study_pack": "bateria",
+    "study_share": "na bateria",
+    "study_pack_kw": "na bateria",
+    "study_segments": "Últimos troços",
+    "study_empty": "Ainda nenhum troço medido."
   },
   "months": {
     "full": [

@@ -195,3 +195,44 @@ def test_a_paused_car_is_woken_to_take_the_current(monkeypatch):
     assert C.wake_car_if_idle(0) == "charging" and calls == [90]
     monkeypatch.setattr(C, "poll_once", lambda: {"state": 201})
     assert C.wake_car_if_idle(0) == "not plugged or complete"
+
+
+# ── 15 A or 16 A: the comparison ─────────────────────────────────────────────────────────────
+
+import charge_study as S
+
+
+def test_a_change_of_current_starts_a_new_stretch():
+    t0 = datetime(2026, 12, 25, 11, 0, tzinfo=timezone.utc)
+    rows = [(t0 + timedelta(minutes=i), 300, 3.0, 16) for i in range(20)] + \
+           [(t0 + timedelta(minutes=20 + i), 300, 3.1, 15) for i in range(20)] + \
+           [(t0 + timedelta(minutes=40), 204, 0.0, 15)]
+    segs = S.cut_segments(rows)
+    assert [s["current_a"] for s in segs] == [16, 15]
+    assert segs[0]["wall_kwh"] == pytest.approx(3.0 * 20 / 60, rel=0.05)
+
+
+def test_the_summary_compares_per_current_and_battery_temperature():
+    segs = [{"current_a": 16, "tmin_start": 12, "hours": 1.0, "wall_kwh": 3.0, "pack_kwh": 0.9},
+            {"current_a": 15, "tmin_start": 12, "hours": 1.0, "wall_kwh": 3.1, "pack_kwh": 2.3},
+            {"current_a": 16, "tmin_start": 22, "hours": 1.0, "wall_kwh": 3.4, "pack_kwh": 3.0}]
+    rows = {(g["current_a"], g["band"]): g for g in S.summary(segs)}
+    assert rows[(16, "10–15 °C")]["share"] == pytest.approx(0.3)
+    assert rows[(15, "10–15 °C")]["pack_kw"] == pytest.approx(2.3)
+    assert (16, "≥ 20 °C") in rows
+
+
+def test_the_ab_test_alternates_on_each_new_charge(tmp_path, monkeypatch):
+    import db as D
+    import db_reader
+    D.Database(str(tmp_path / "ab.db"))
+    monkeypatch.setattr(db_reader, "DB_PATH", str(tmp_path / "ab.db"))
+    monkeypatch.setattr(db_reader, "log_command", lambda *a, **k: None)
+    set_to = []
+    monkeypatch.setattr(C, "set_current", lambda a: set_to.append(a))
+    assert S.on_reading(200, 300) is None                    # test off
+    db_reader.set_setting("charger_ab_test", "1")
+    assert S.on_reading(200, 300) == "16 A"
+    assert S.on_reading(300, 300) is None                    # same charge
+    assert S.on_reading(204, 300) == "15 A"
+    assert set_to == [16, 15]

@@ -1875,7 +1875,18 @@
     "charger_key_help": "Device ID und Local Key einmal von der Tuya-IoT-Plattform holen (iot.tuya.com, Smart-Life-Konto verknüpft), z. B. mit „python -m tinytuya wizard“. Der Schlüssel wird verschlüsselt gespeichert und nur im Heimnetz verwendet.",
     "charger_key_len": "Der Local Key hat 16 Zeichen.",
     "charger_need": "IP-Adresse, Device ID und Local Key eingeben.",
-    "charger_connected": "Verbunden"
+    "charger_connected": "Verbunden",
+    "study_title": "15 A oder 16 A?",
+    "study_hint": "Jeder Ladeabschnitt bei einem Strom: kW aus der Steckdose gegen kW in den Akku, mit der kältesten Zelle. Die Differenz verbraucht das Auto beim Laden (Akkuheizung, Ladegerätverluste).",
+    "study_ab": "Test: bei jeder Ladung 15 A / 16 A abwechseln",
+    "study_band": "Akku zu Beginn",
+    "study_n": "Abschnitte",
+    "study_wall": "Steckdose",
+    "study_pack": "Akku",
+    "study_share": "im Akku",
+    "study_pack_kw": "in Akku",
+    "study_segments": "Letzte Abschnitte",
+    "study_empty": "Noch kein Abschnitt gemessen."
   },
   "months": {
     "full": [

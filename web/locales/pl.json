@@ -1875,7 +1875,18 @@
     "charger_key_help": "Device ID i Local Key pobiera się raz z platformy Tuya IoT (iot.tuya.com, z połączonym kontem Smart Life), np. przez „python -m tinytuya wizard”. Klucz jest szyfrowany i używany tylko w sieci domowej.",
     "charger_key_len": "Local Key ma 16 znaków.",
     "charger_need": "Wpisz adres IP, Device ID i Local Key.",
-    "charger_connected": "Połączono"
+    "charger_connected": "Połączono",
+    "study_title": "15 A czy 16 A?",
+    "study_hint": "Każdy odcinek ładowania przy jednym prądzie: kW z gniazdka wobec kW do baterii, z najzimniejszą celą. Różnica to zużycie auta podczas ładowania (grzanie baterii, straty ładowarki).",
+    "study_ab": "Test: zmieniaj 15 A / 16 A przy każdym ładowaniu",
+    "study_band": "Bateria na starcie",
+    "study_n": "odcinki",
+    "study_wall": "gniazdko",
+    "study_pack": "bateria",
+    "study_share": "do baterii",
+    "study_pack_kw": "do baterii",
+    "study_segments": "Ostatnie odcinki",
+    "study_empty": "Brak zmierzonych odcinków."
   },
   "months": {
     "full": [
