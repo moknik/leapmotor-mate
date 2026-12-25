@@ -112,3 +112,12 @@ def test_the_cards_render(house):
                                                   "billing_include_car": "1"})
     assert r.status_code == 200
     assert json.loads(db_reader.get_setting("billing_advances")) == [{"from": "2026-08", "amount": 5860.0}, {"from": "2026-11", "amount": 9000.0}]
+
+
+def test_a_month_of_zeros_before_the_meter_started_is_not_compared(house, monkeypatch):
+    # The portal sends October as zeros, as it did the days before the owner's meter was activated.
+    HM.store_profile([(HM._iso((datetime(2026, 10, 1, tzinfo=PRG) + timedelta(minutes=15 * i)).astimezone(timezone.utc)), 0.0)
+                      for i in range(96 * 31)])
+    monkeypatch.setattr(TC, "ensure_prices", lambda a, b: 0)
+    r = TC.evaluate(datetime(2026, 12, 5, tzinfo=PRG))
+    assert r["months"] == 1 and r["from"] == "2026-11-01"

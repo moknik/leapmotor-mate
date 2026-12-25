@@ -160,12 +160,15 @@ def evaluate(now_local=None) -> dict:
         return {"ready": False, "reason": "prices"}
     end = now_local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)          # whole months only
     start = (end - timedelta(days=366)).replace(day=1)
-    def _full(ym):                 # a month counts when at least 80 % of its quarter hours are there
+    def _full(ym):
+        # A month counts when at least half of its quarter hours drew something. The measured-data
+        # portal sends the days before the meter's activation as zeros, so a count of rows alone
+        # took July 2026 (ten kWh on its last evening) for a whole month.
         y, mo = int(ym[:4]), int(ym[5:])
         m0 = datetime(y, mo, 1, tzinfo=tz)
         m1 = datetime(y + (mo == 12), mo % 12 + 1, 1, tzinfo=tz)
-        n = len(home_meter.profile(m0.astimezone(timezone.utc), m1.astimezone(timezone.utc)))
-        return n >= 0.8 * (m1 - m0).total_seconds() / 900
+        prof = home_meter.profile(m0.astimezone(timezone.utc), m1.astimezone(timezone.utc))
+        return sum(1 for v in prof.values() if v and v > 0) >= 0.5 * (m1 - m0).total_seconds() / 900
     months_with = [m for m in home_meter.months_with_data()
                    if start.strftime("%Y-%m") <= m < end.strftime("%Y-%m") and _full(m)]
     if not months_with:
