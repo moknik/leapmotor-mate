@@ -44,6 +44,7 @@ import research
 import ec_enrich
 import efftemp_trend
 import elevation_enrich
+import trip_weather
 import place_lookup
 
 _IS_DEMO = demo.is_demo()
@@ -240,6 +241,8 @@ ec_enrich.start_background()
 # Same background timer for per-trip elevation gain/loss + outside temperature (Open-Meteo lookup on
 # the GPS track); no-op unless the feature is enabled.
 elevation_enrich.start_background()
+# …and for the wind and weather of each trip (trip_weather, Open-Meteo).
+trip_weather.start_background()
 # …and for the addresses of the places recent trips started and ended at (place_lookup).
 place_lookup.start_background()
 # …and the consumption-vs-temperature trend each car's MQTT bridge publishes (D#498).
@@ -677,6 +680,7 @@ def _ctx(**kwargs):
     ec_enrich.maybe_sweep()
     # Same piggyback for per-trip elevation + outside temperature (Open-Meteo) — no-op unless due.
     elevation_enrich.maybe_sweep()
+    trip_weather.maybe_sweep()
     lang = db_reader.get_language()
     t = i18n.get_t(lang)
     def state_label(pos: dict) -> str:
@@ -1302,6 +1306,20 @@ async def charge_curve_svg(charge_id: int, w: int = Query(84, ge=60, le=240)):
                     headers={"Cache-Control": "public, max-age=86400" if keep else "no-store"})
 
 
+def _trip_weather_view(trip_id: int):
+    """The trip's wind and weather for trip_detail.html, or None (never breaks the page)."""
+    try:
+        w = trip_weather.for_trips([trip_id]).get(trip_id)
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger("trip_weather").debug("weather view skipped: %s", e)
+        return None
+    if w:
+        w["group"] = trip_weather.weather_group(w.get("weather_code"), w.get("cloud_pct"))
+        w["icon"] = trip_weather.WEATHER_ICON.get(w["group"] or "", "")
+        w["compass"] = trip_weather.compass(w.get("wind_dir_deg"))
+    return w
+
+
 @app.get("/trips/{trip_id}", response_class=HTMLResponse)
 async def trip_detail(request: Request, trip_id: int, back: str = ""):
     vehicle, _ = db_reader.get_vehicle()
@@ -1312,6 +1330,7 @@ async def trip_detail(request: Request, trip_id: int, back: str = ""):
     # map_page) — a bare .toFixed(2) in the map script would show "13.00" with no symbol.
     for c in trip["charges"]:
         c["cost_fmt"] = _money(c["cost"]) if c.get("cost") is not None else None
+    trip["weather"] = _trip_weather_view(trip["id"])
     adjacent = db_reader.get_adjacent_trips(trip_id)
     return templates.TemplateResponse(request, "trip_detail.html", _ctx(
         page="trips", vehicle=vehicle, trip=trip,
@@ -3897,12 +3916,16 @@ async def save_outside_temp(request: Request):
 
 @app.post("/api/settings/elevation", response_class=HTMLResponse)
 async def save_elevation(request: Request):
-    """The switch for the lookup of a trip's elevation and temperature (elevation_enrich): a few
-    minutes after a trip ends its GPS track goes to Open-Meteo. On unless switched off here; the
-    'Calculate elevation' button on a trip's page looks that one trip up either way."""
+    """The switches for what a trip's GPS track is sent to Open-Meteo for, a few minutes after it
+    ends: elevation and temperature (elevation_enrich), and with that on also wind and weather
+    (trip_weather). On unless switched off here; the 'Calculate elevation' button on a trip's page
+    looks that one trip up either way."""
     form = await request.form()
     val = "1" if form.get("elevation_enabled") in ("1", "on", "true") else "0"
     db_reader.set_setting("elevation_enabled", val)
+    if val == "1":      # with the track kept at home the weather box is greyed out and not submitted
+        db_reader.set_setting("trip_weather_enabled",
+                              "1" if form.get("trip_weather_enabled") in ("1", "on", "true") else "0")
     t = i18n.get_t(db_reader.get_language())
     return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("retention_saved")}</span>')
 
