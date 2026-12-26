@@ -262,7 +262,7 @@ def tool_home_control(args, env):
                 return {"sent": False, "error": "current needs value 6-32 (A)."}
             if not 6 <= value <= 32:
                 return {"sent": False, "error": "current needs value 6-32 (A)."}
-        run = {"start": lambda: ev_charger.start_and_wake(), "stop": ev_charger.stop,
+        run = {"start": ev_charger.start_by_hand, "stop": ev_charger.stop_by_hand,
                "current": lambda: ev_charger.set_current(value)}[action]
         label = f"charger {action}" + (f" {value} A" if action == "current" else "")
     else:

@@ -281,6 +281,40 @@ def stop() -> dict:
     return device().set({"140": False})
 
 
+_MANUAL_KEY = "charger_manual_start"
+_MANUAL_GRACE = timedelta(minutes=10)     # for the car to wake up and take the current
+
+
+def start_by_hand() -> dict:
+    """The owner's own start: it goes before the low tariff and the departure plan until they stop
+    it, the charge ends or the cable comes out (manual_running)."""
+    db_reader.set_setting(_MANUAL_KEY, datetime.now(timezone.utc).isoformat())
+    try:
+        return start_and_wake()
+    except Exception:
+        db_reader.set_setting(_MANUAL_KEY, "")
+        raise
+
+
+def stop_by_hand() -> dict:
+    db_reader.set_setting(_MANUAL_KEY, "")
+    return stop()
+
+
+def manual_running(state, now=None) -> bool:
+    """Whether a charge the owner started is still theirs; forgets it once it is over."""
+    since = db_reader.get_setting(_MANUAL_KEY, "")
+    if not since:
+        return False
+    if charging(state):
+        return True
+    age = (now or datetime.now(timezone.utc)) - _aware(since)
+    if plugged(state) and state != 201 and age < _MANUAL_GRACE:
+        return True
+    db_reader.set_setting(_MANUAL_KEY, "")
+    return False
+
+
 def set_current(a: int) -> dict:
     return device().set({"150": int(a)})
 

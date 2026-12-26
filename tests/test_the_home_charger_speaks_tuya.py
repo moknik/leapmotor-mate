@@ -224,6 +224,42 @@ def test_a_car_at_its_limit_is_left_asleep_until_the_limit_goes_up(tmp_path, mon
     assert NT.car_limit_reached(at(0)) is None
 
 
+def test_a_start_by_hand_goes_before_the_plan(tmp_path, monkeypatch):
+    """26/12/2026: with a departure planned, "Start charging" was stopped within a minute."""
+    import db as D
+    import db_reader
+    import home_meter as HM
+    import nt_charging as NT
+    D.Database(str(tmp_path / "m.db"))
+    monkeypatch.setattr(db_reader, "DB_PATH", str(tmp_path / "m.db"))
+    HM.store_hdo([{"day": "2020-01-01", "intervals": [["03:00", "03:20"]]}])
+    monkeypatch.setattr(NT, "in_window", lambda *a: False)                  # the high tariff
+    monkeypatch.setattr(NT, "windows", lambda *a: [])
+    sent = []
+    monkeypatch.setattr(C, "start_and_wake", lambda *a: sent.append("start") or {})
+    monkeypatch.setattr(C, "stop", lambda: sent.append("stop") or {})
+    monkeypatch.setattr(db_reader, "log_command", lambda *a, **k: None)
+    now = datetime.now(timezone.utc)
+
+    def tick(state, minutes=0):
+        monkeypatch.setitem(C._last, "parsed", {"state": state})
+        return NT.tick_charger(now + timedelta(minutes=minutes))
+    C.start_by_hand()
+    assert tick(200, 1) == "charger: started by hand"                       # the car is waking up
+    assert tick(300, 2) == tick(300, 300) == "charger: started by hand" and sent == ["start"]
+    assert tick(204, 301) == "charger: outside window"                      # over: the plan again
+    assert tick(300, 302) == "charger: stop"
+    C.start_by_hand()
+    C.stop_by_hand()                                                        # stopped by the owner
+    assert not C.manual_running(300)
+    C.start_by_hand()
+    assert not C.manual_running(101)                                        # the cable came out
+    monkeypatch.setattr(C, "start_and_wake", lambda *a: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        C.start_by_hand()
+    assert not C.manual_running(300)                                        # nothing was started
+
+
 def test_the_low_tariff_runs_on_the_charger_when_there_is_one(tmp_path, monkeypatch):
     import db as D
     import db_reader

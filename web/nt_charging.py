@@ -137,7 +137,8 @@ def car_limit_reached(now_local: datetime):
 def tick_charger(now_local: datetime) -> str:
     """The home charger does it: start a minute into the low tariff, stop a minute before it ends.
     A start is sent once per window, so a car that is full, or a charge the owner stopped, is left
-    alone; a stop whenever the charger is still charging outside the window."""
+    alone; a stop whenever the charger is still charging outside the window. A charge the owner
+    started by hand is left running, whatever the tariff or the plan says."""
     import ev_charger
     p = (ev_charger.last().get("parsed") or {})
     state = p.get("state")
@@ -158,6 +159,8 @@ def tick_charger(now_local: datetime) -> str:
     else:
         inside = in_window(now_local, stored)
         win = next((s for s, e in windows(now_local, stored) if s + _MARGIN <= now_local < e - _MARGIN), None)
+    if ev_charger.manual_running(state, now_local):
+        return "charger: started by hand"
     if inside:
         key = f"start {win.isoformat() if win else ''}"
         if ev_charger.plugged(state) and not ev_charger.charging(state) and state != 201 \
