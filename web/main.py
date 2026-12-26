@@ -35,7 +35,7 @@ import auth
 import security
 import update_check
 
-MATE_VERSION = "5.13.1"  # bump together with the git tag + add-on config.yaml at release
+MATE_VERSION = "5.14.0"  # bump together with the git tag + add-on config.yaml at release
 
 import diagnostics
 import demo
@@ -255,7 +255,7 @@ ec_enrich.start_background()
 # Same background timer for per-trip elevation gain/loss + outside temperature (Open-Meteo lookup on
 # the GPS track); no-op unless the feature is enabled.
 elevation_enrich.start_background()
-# Fork: wind and weather of each trip (Open-Meteo), same kind of background timer.
+# …and for the wind and weather of each trip (trip_weather, Open-Meteo).
 trip_weather.start_background()
 # Fork: the home electricity meter from ČEZ Distribuce (off until the owner signs in on its page).
 home_meter.start_background()
@@ -1343,9 +1343,7 @@ async def charge_curve_svg(charge_id: int, w: int = Query(84, ge=60, le=240)):
 
 
 def _trip_weather_view(trip_id: int):
-    """Fork: the trip's wind and weather for trip_detail.html, or None (never breaks the page)."""
-    if not addons.on("weather"):
-        return None
+    """The trip's wind and weather for trip_detail.html, or None (never breaks the page)."""
     try:
         w = trip_weather.for_trips([trip_id]).get(trip_id)
     except Exception as e:  # noqa: BLE001
@@ -4940,12 +4938,16 @@ async def save_outside_temp(request: Request):
 
 @app.post("/api/settings/elevation", response_class=HTMLResponse)
 async def save_elevation(request: Request):
-    """The switch for the lookup of a trip's elevation and temperature (elevation_enrich): a few
-    minutes after a trip ends its GPS track goes to Open-Meteo. On unless switched off here; the
-    'Calculate elevation' button on a trip's page looks that one trip up either way."""
+    """The switches for what a trip's GPS track is sent to Open-Meteo for, a few minutes after it
+    ends: elevation and temperature (elevation_enrich), and with that on also wind and weather
+    (trip_weather). On unless switched off here; the 'Calculate elevation' button on a trip's page
+    looks that one trip up either way."""
     form = await request.form()
     val = "1" if form.get("elevation_enabled") in ("1", "on", "true") else "0"
     db_reader.set_setting("elevation_enabled", val)
+    if val == "1":      # with the track kept at home the weather box is greyed out and not submitted
+        db_reader.set_setting("trip_weather_enabled",
+                              "1" if form.get("trip_weather_enabled") in ("1", "on", "true") else "0")
     t = i18n.get_t(db_reader.get_language())
     return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("retention_saved")}</span>')
 

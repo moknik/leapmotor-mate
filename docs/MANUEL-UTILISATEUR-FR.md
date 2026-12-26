@@ -1,8 +1,13 @@
 # LeapMotor Mate — Manuel utilisateur
 
-> **Version de Mate :** v5.13.1 · **Langue :** Français
+> **Version de Mate :** v5.14.0 · **Langue :** Français
 
-## Nouveautés de la version 5.13.1
+## Nouveautés de la version 5.14.0
+
+- **Trajets : vent et météo** (#554, @moknik) : la page d'un trajet montre la météo du trajet, le vent avec ses rafales, et la part qui soufflait de face ou de l'arrière le long du parcours. Les données viennent d'Open-Meteo, aussi pour les trajets déjà enregistrés : Mate les complète de lui-même, jusqu'à douze toutes les cinq minutes. Il utilise la même trace GPS que le dénivelé, donc il ne fonctionne que si cet interrupteur est activé ; *Paramètres → Valeurs par défaut des trajets → Vent et météo du trajet* désactive la météo seule.
+- **Paramètres → Sauvegarde automatique** (#555, @moknik) : un dossier qui n'est pas un chemin complet (`\\nas\partage` sous Linux, `smb://…`, un simple nom) reçoit un message qui dit quoi saisir, au lieu d'être refusé comme étant dans l'installation de Mate. `//nas/partage` est désormais refusé hors de Windows : il était pris pour un dossier local, si bien que dans Docker et dans l'add-on la sauvegarde était annoncée réussie et restait dans le conteneur. Si vous l'aviez enregistré, la prochaine sauvegarde échoue avec cette raison : saisissez un dossier monté ou, dans l'add-on, un dossier dans `/data`.
+
+### Nouveautés de la version 5.13.1
 
 - **Paramètres → Sauvegarde automatique** : une copie qui ne passe pas le contrôle d'intégrité n'est pas gardée, et aucune sauvegarde plus ancienne n'est supprimée pour elle. Dans la 5.13.0 elle était gardée, et les nouvelles tentatives de chaque heure sur une base endommagée pouvaient remplacer toutes les bonnes sauvegardes. Les fichiers déjà dans le dossier ne sont pas touchés : si dans la 5.13.0 la carte disait *integrity check*, les copies écrites à partir de ce moment sont endommagées.
 - **Restaurer la base de données** garde le mot de passe défini dans *Paramètres → Accès*. Avant, une sauvegarde plus ancienne que le mot de passe laissait Mate ouvert au réseau. Si aucun mot de passe n'est défini, celui de la sauvegarde revient.
@@ -1727,6 +1732,16 @@ journal. Avant, elle comptait pour 0 °C : sur une voiture sans capteur d'habita
   l'interrupteur de température extérieure est activé (voir *Aperçu*), les températures du trajet
   viennent des relevés pris **en route** ; cette recherche après coup reste le recours pour les
   trajets plus anciens 🆕.
+- **Vent et météo 🆕.** Avec la même trace GPS, Mate demande à Open-Meteo le temps qu'il faisait pendant
+  le trajet. *Météo* est la condition la plus marquante, avec la pluie moyenne par heure et la
+  couverture nuageuse ; *Vent* la vitesse moyenne à 10 m, d'où il soufflait (la flèche montre vers où)
+  et la plus forte rafale ; *Vent de face/arrière* la part qui soufflait contre la voiture ou derrière
+  elle, en moyenne sur le parcours : un aller-retour par vent constant donne un résultat proche de
+  zéro. Les valeurs sont horaires, donc un trajet court a celles de son heure. Les trajets déjà
+  enregistrés sont complétés aussi, jusqu'à douze toutes les cinq minutes ; un trajet sans trace GPS,
+  ou de 300 m ou moins, garde le tiret. Au plus cinq points du parcours et les jours du trajet sont
+  envoyés, seulement si l'interrupteur du dénivelé est activé ; *Paramètres → Valeurs par défaut des
+  trajets → Vent et météo du trajet* désactive la météo seule.
 - **En mouvement et à l'arrêt 🆕.** Sous la durée, le détail la partage entre le temps en mouvement
   et le temps à l'arrêt pendant le trajet (feux, bouchons), d'après les relevés de Mate espacés de
   quelques secondes. Une pause entre trajets fusionnés ne compte ni pour l'un ni pour l'autre, et un

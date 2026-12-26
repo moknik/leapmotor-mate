@@ -1,4 +1,4 @@
-"""Weather and wind for each trip, from Open-Meteo (fork add-on).
+"""Weather and wind for each trip, from Open-Meteo.
 
 Mate already stores a trip's outside temperature (elevation_enrich). This adds what else the sky did
 to the drive: wind speed, gusts and the direction it blew FROM, how much of it was head- or tailwind

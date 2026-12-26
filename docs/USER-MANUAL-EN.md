@@ -1,8 +1,13 @@
 # LeapMotor Mate — User Manual
 
-> **Mate version:** v5.13.1 · **Language:** English
+> **Mate version:** v5.14.0 · **Language:** English
 
-## New in 5.13.1
+## New in 5.14.0
+
+- **Trips: wind and weather** (#554, @moknik): a trip's page shows the weather of the drive, the wind with its gusts, and how much of it was headwind or tailwind along the route. It comes from Open-Meteo, and the trips already recorded get it too: Mate fills them in by itself, up to twelve every five minutes. It uses the same GPS track as the elevation, so it runs only while that switch is on; *Settings → Trip defaults → Wind and weather of a trip* turns off the weather alone.
+- **Settings → Automatic backup** (#555, @moknik): a folder that is not a full path (`\\nas\share` on Linux, `smb://…`, a name on its own) gets a message that says what to enter, instead of being refused as inside Mate's installation. `//nas/share` is now refused outside Windows: it was taken for a local folder, so in Docker and in the add-on the backup was reported as done and stayed inside the container. If you had saved it, the next backup fails with that reason: enter a mounted folder or, in the add-on, one inside `/data`.
+
+### New in 5.13.1
 
 - **Settings → Automatic backup**: a copy that fails the integrity check is not kept, and no older backup is removed for it. In 5.13.0 it was kept, and the hourly retries on a damaged database could replace every good backup. The files already in the folder are not touched: if the card said *integrity check* on 5.13.0, the copies written from then on are damaged.
 - **Restore database** keeps the password set in *Settings → Access*. Before, a backup older than the password left Mate open to the network. With no password set, the backup's returns.
@@ -1589,6 +1594,15 @@ duration, consumption (kWh/100 km), energy recovered** in braking and the estima
   climb shows the real drop. Between them they explain a good part of a drive's consumption: a climb
   costs energy, cold costs range. Trips recorded before this existed have a **Calculate elevation**
   button, and the automatic lookup can be switched off in *Settings → Trip defaults → Elevation and trip temperature*.
+- **Wind and weather 🆕.** From the same GPS track, Mate asks Open-Meteo what the sky did during the
+  drive. *Weather* is its most significant condition, with the mean rain per hour and the cloud cover;
+  *Wind* the mean speed at 10 m, where it blew from (the arrow shows where it blew to) and the
+  strongest gust; *Head/tailwind* the part of it blowing against the car or behind it, averaged over
+  the route: a round trip in a steady wind comes out near zero. The values are hourly, so a short
+  drive has those of its hour. The trips already recorded are filled in too, up to twelve every five
+  minutes; one without a GPS track, or of 300 m or less, keeps a dash. Up to five points of the route
+  and the days of the drive are sent, only while the elevation switch above is on; *Settings → Trip
+  defaults → Wind and weather of a trip* turns off the weather alone.
 - **Driving and stopped 🆕.** Under the duration, the detail splits it into the time driving and the
   time stopped — at a standstill inside the drive (lights, queues) — from Mate's readings several
   seconds apart. A stop between joined pieces counts as neither, and a hole in the readings shows as

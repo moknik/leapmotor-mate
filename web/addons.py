@@ -3,7 +3,7 @@
 Every add-on has one switch. Off means it is not in the menu, shows no card, offers no MCP tool and
 does nothing in the background; its data and settings stay in the database for the next time.
 
-Defaults: only the weather is on. An install that used an add-on before the switches existed keeps
+Defaults: all off. An install that used an add-on before the switches existed keeps
 it: while a switch was never saved, what the owner had set up (an account, a key) decides. The form
 saves every switch at once, so after the first save nothing is guessed any more.
 """
@@ -16,7 +16,6 @@ log = logging.getLogger("addons")
 
 # id → (icon, the add-ons it cannot work without)
 ADDONS = {
-    "weather": ("🌬️", ()),
     "meter": ("🏠", ()),
     "tariffs": ("⚖️", ("meter",)),
     "smart_charging": ("🕖", ("meter",)),
@@ -24,18 +23,15 @@ ADDONS = {
     "climate": ("❄️", ()),
     "briefing": ("📊", ()),
 }
-_KEY = {"weather": "trip_weather_enabled"}         # had its own switch already
 
 
 def key(addon: str) -> str:
-    return _KEY.get(addon, "addon_" + addon)
+    return "addon_" + addon
 
 
 def _used_before(addon: str) -> bool:
     def has(*keys):
         return any((db_reader.get_setting(k, "") or "") not in ("", "0") for k in keys)
-    if addon == "weather":
-        return True
     if addon == "charger":
         return has("charger_enabled", "charger_host")
     if addon == "climate":

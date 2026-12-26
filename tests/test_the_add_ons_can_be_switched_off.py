@@ -35,8 +35,8 @@ def _on():
     return {a for a in addons.ADDONS if addons.on(a)}
 
 
-def test_a_new_install_has_only_the_weather(client):
-    assert _on() == {"weather"}
+def test_a_new_install_has_none(client):
+    assert _on() == set()
     page = client.get("/").text
     assert 'href="meter"' not in page and 'href="climate"' not in page and "api/briefing/card" not in page
     for url in ("/meter", "/climate"):
@@ -51,7 +51,7 @@ def test_a_new_install_has_only_the_weather(client):
 
 def test_an_install_that_used_them_keeps_them(mate):
     db_reader.set_setting("cez_username", "x")
-    assert _on() == {"weather", "meter", "tariffs", "smart_charging", "briefing"}
+    assert _on() == {"meter", "tariffs", "smart_charging", "briefing"}
     db_reader.set_setting("sensibo_api_key", "k")
     db_reader.set_setting("charger_host", "h")
     assert _on() == set(addons.ADDONS)

@@ -268,8 +268,8 @@ def test_the_charge_limit_is_read_out_in_both_languages():
 def test_the_new_commands_are_read_out_exactly():
     d = va.describe
     assert d({"name": "climate_temp"}, {"temp": "22"}) == "nastavit klimatizaci na 22 stupňů"
-    assert d({"name": "navigate_to"}, {"address": "Trutnov", "lat": "1", "lon": "2", "name": "T"}, "en") == \
-        "send Trutnov to the car's navigation"
+    assert d({"name": "navigate_to"}, {"address": "Praha", "lat": "1", "lon": "2", "name": "T"}, "en") == \
+        "send Praha to the car's navigation"
     assert d({"name": "charge_schedule"}, {"enabled": "1", "soc_limit": "80", "start_time": "01:00",
                                             "end_time": "06:00", "days": ["0", "1", "2", "3", "4"]}) == \
         "nabíjet od 01:00 do 06:00 v pracovní dny, do 80 procent"

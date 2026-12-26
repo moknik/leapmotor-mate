@@ -1,4 +1,4 @@
-"""Fork: each trip gets its wind and weather from Open-Meteo (web/trip_weather.py). No network here —
+"""Each trip gets its wind and weather from Open-Meteo (web/trip_weather.py). No network here —
 the Open-Meteo answer is scripted."""
 from datetime import datetime, timedelta, timezone
 
@@ -293,9 +293,33 @@ def test_mcp_trips_carry_the_weather(monkeypatch):
                               "wind_from": "W", "weather": "rain", "weather_code": 61}
 
 
+def test_settings_has_a_box_for_the_weather(tmp_path, monkeypatch):
+    pytest.importorskip("httpx", reason="Starlette TestClient needs httpx")
+    import main
+    from starlette.testclient import TestClient
+    _setup(tmp_path, monkeypatch)
+    db_reader.set_setting("setup_complete", "1")
+    monkeypatch.setattr(TW, "_sweep_now", lambda: None)                # no thread reaches the network
+    client = TestClient(main.app)
+
+    def box():
+        html = client.get("/settings").text
+        at = html.index('name="trip_weather_enabled"')
+        return html[at:html.index(">", at)]
+
+    assert "checked" in box() and " disabled\n" not in box()
+    client.post("/api/settings/elevation", data={"elevation_enabled": "1"})
+    assert not TW._enabled() and "checked" not in box()
+    client.post("/api/settings/elevation", data={"elevation_enabled": "1", "trip_weather_enabled": "1"})
+    assert TW._enabled() and "checked" in box()
+    client.post("/api/settings/elevation", data={})                    # the track stays at home…
+    assert not TW._enabled() and " disabled\n" in box()
+    assert db_reader.get_setting("trip_weather_enabled") == "1"        # …the choice below is kept
+
+
 def test_every_language_has_the_weather_texts():
     import json, pathlib
-    keys = ["trip_weather", "trip_wind", "trip_headwind", "trip_headwind_against", "trip_headwind_tail",
+    keys = ["trip_weather", "trip_weather_enable_title", "trip_weather_enable_desc", "trip_wind", "trip_headwind", "trip_headwind_against", "trip_headwind_tail",
             "trip_headwind_none", "trip_wind_gusts"] + [f"weather_{g}" for g in TW.WEATHER_ICON] \
         + [f"compass_{c}" for c in TW._COMPASS]
     for p in (pathlib.Path(__file__).parent.parent / "web" / "locales").glob("*.json"):

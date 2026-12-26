@@ -1,8 +1,13 @@
 # LeapMotor Mate — Manuale utente
 
-> **Versione di Mate:** v5.13.1 · **Lingua:** Italiano
+> **Versione di Mate:** v5.14.0 · **Lingua:** Italiano
 
-## Novità della 5.13.1
+## Novità della 5.14.0
+
+- **Viaggi: vento e meteo** (#554, @moknik): la pagina di un viaggio mostra il meteo del viaggio, il vento con le raffiche, e quanto era contrario o a favore lungo il percorso. I dati vengono da Open-Meteo e arrivano anche per i viaggi già registrati: Mate li riempie da solo, fino a dodici ogni cinque minuti. Usa la stessa traccia GPS dell'altimetria, quindi funziona solo con quell'interruttore acceso; *Impostazioni → Valori predefiniti viaggio → Vento e meteo del viaggio* spegne solo il meteo.
+- **Impostazioni → Backup automatico** (#555, @moknik): una cartella che non è un percorso completo (`\\nas\condivisione` su Linux, `smb://…`, un nome da solo) riceve un messaggio che dice cosa inserire, invece di essere rifiutata come interna all'installazione di Mate. `//nas/condivisione` ora viene rifiutata fuori da Windows: era presa per una cartella locale, quindi in Docker e nell'add-on il backup risultava riuscito e restava dentro il container. Se l'avevi salvata, il prossimo backup non riesce e ne dice il motivo: inserisci una cartella montata o, nell'add-on, una dentro `/data`.
+
+### Novità della 5.13.1
 
 - **Impostazioni → Backup automatico**: una copia che non supera il controllo di integrità non viene tenuta, e nessun backup più vecchio viene tolto per lei. Nella 5.13.0 veniva tenuta, e i tentativi ripetuti ogni ora su un database danneggiato potevano sostituire tutti i backup buoni. I file già nella cartella non vengono toccati: se nella 5.13.0 la carta diceva *integrity check*, le copie scritte da quel momento sono danneggiate.
 - **Ripristina database** tiene la password impostata in *Impostazioni → Accesso*. Prima un backup più vecchio della password lasciava Mate aperto alla rete. Se non c'è una password impostata, torna quella del backup.
@@ -1654,6 +1659,15 @@ soddisfatta **a ogni aggiornamento, tutto l'anno**.
   Insieme spiegano buona parte del consumo di una guidata: la salita costa energia, il freddo costa
   autonomia. I viaggi registrati prima che esistesse hanno un pulsante **Calcola dislivello**, e
   la ricerca automatica si spegne in *Impostazioni → Valori predefiniti viaggio → Altimetria e temperatura del viaggio*.
+- **Vento e meteo 🆕.** Dalla stessa traccia GPS Mate chiede a Open-Meteo che tempo faceva durante il
+  viaggio. *Meteo* è la condizione più rilevante, con la pioggia media all'ora e la nuvolosità;
+  *Vento* la velocità media a 10 m, da dove soffiava (la freccia indica verso dove) e la raffica più
+  forte; *Vento contrario/a favore* la parte che soffiava contro l'auto o alle sue spalle, in media sul
+  percorso: un'andata e ritorno con vento costante risulta vicina a zero. I valori sono orari, quindi
+  un viaggio breve ha quelli della sua ora. Si riempiono anche i viaggi già registrati, fino a dodici
+  ogni cinque minuti; uno senza traccia GPS, o di 300 m o meno, resta con il trattino. Vengono inviati
+  al massimo cinque punti del percorso e i giorni del viaggio, solo con l'interruttore dell'altimetria
+  acceso; *Impostazioni → Valori predefiniti viaggio → Vento e meteo del viaggio* spegne solo il meteo.
 - **In movimento e fermo 🆕.** Sotto la durata, il dettaglio la divide nel tempo in movimento e nel
   tempo da fermi durante il viaggio (semafori, code), dalle letture di Mate prese a pochi secondi
   l'una dall'altra. Una sosta tra viaggi uniti non conta per nessuno dei due, e un buco nelle
