@@ -1696,6 +1696,8 @@
     "auto_backup_last_failed": "Zadnja kopija nije uspjela",
     "auto_backup_never": "Još nema kopije.",
     "auto_backup_in_folder": "Kopija u mapi",
+    "auto_backup_full_path": "Unesite punu putanju mape na računalu na kojem radi Mate. U Dockeru je to putanja unutar kontejnera, npr. /backup za montirani volumen. Mrežna mapa upisana kao \\\\nas\\dijeljeno radi samo kad Mate radi na Windowsima; inače je najprije montirajte i unesite mapu u koju je montirana.",
+    "auto_backup_full_path_addon": "Unesite punu putanju mape unutar /data, npr. /data/backup. Dodatak sam ne može doći do mrežne mape (\\\\nas\\dijeljeno, smb://…): sigurnosna kopija Home Assistanta prenosi /data na vaš NAS.",
     "auto_backup_need_dir": "Najprije odaberite mapu.",
     "ice_section": "Usporedba s automobilom na gorivo",
     "ice_hint": "Koliko bi isti kilometri stajali automobilom na gorivo. Svaka vožnja vrednuje se po cijeni goriva važećoj tog dana, pa promjena cijene nikad ne preračunava već odvožene mjesece. Zadano isključeno.",

@@ -1696,6 +1696,8 @@
     "auto_backup_last_failed": "Dernière sauvegarde échouée",
     "auto_backup_never": "Aucune sauvegarde pour l'instant.",
     "auto_backup_in_folder": "Sauvegardes dans le dossier",
+    "auto_backup_full_path": "Saisissez le chemin complet d'un dossier sur la machine où tourne Mate. Sous Docker, c'est un chemin dans le conteneur, par exemple /backup pour un volume monté. Un partage réseau écrit \\\\nas\\partage ne fonctionne que si Mate tourne sous Windows ; sinon, montez-le d'abord et saisissez le dossier de montage.",
+    "auto_backup_full_path_addon": "Saisissez le chemin complet d'un dossier dans /data, par exemple /data/backup. L'add-on ne peut pas atteindre lui-même un partage réseau (\\\\nas\\partage, smb://…) : la sauvegarde de Home Assistant emporte /data sur votre NAS.",
     "auto_backup_need_dir": "Choisissez d'abord un dossier.",
     "ice_section": "Comparaison avec une voiture thermique",
     "ice_hint": "Ce que les mêmes kilomètres auraient coûté en voiture thermique. Chaque trajet est valorisé au prix du carburant en vigueur ce jour-là : modifier le prix ne recalcule jamais les mois déjà roulés. Désactivé par défaut.",

@@ -1696,6 +1696,8 @@
     "auto_backup_last_failed": "Letzte Sicherung fehlgeschlagen",
     "auto_backup_never": "Noch keine Sicherung.",
     "auto_backup_in_folder": "Sicherungen im Ordner",
+    "auto_backup_full_path": "Geben Sie den vollständigen Pfad eines Ordners auf dem Rechner an, auf dem Mate läuft. In Docker ist das ein Pfad im Container, z. B. /backup für ein eingebundenes Volume. Eine Netzwerkfreigabe in der Form \\\\nas\\freigabe geht nur, wenn Mate unter Windows läuft; sonst zuerst einbinden und den Einbindungsordner angeben.",
+    "auto_backup_full_path_addon": "Geben Sie den vollständigen Pfad eines Ordners in /data an, z. B. /data/backup. Eine Netzwerkfreigabe (\\\\nas\\freigabe, smb://…) erreicht das Add-on nicht selbst: Die Sicherung von Home Assistant bringt /data auf Ihr NAS.",
     "auto_backup_need_dir": "Bitte zuerst einen Ordner wählen.",
     "ice_section": "Vergleich mit Verbrenner",
     "ice_hint": "Was dieselben Kilometer mit einem Verbrenner gekostet hätten. Jede Fahrt wird zum Kraftstoffpreis ihres Tages bewertet, eine Preisänderung bewertet bereits gefahrene Monate also nie neu. Standardmäßig aus.",

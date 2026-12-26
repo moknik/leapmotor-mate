@@ -1696,6 +1696,8 @@
     "auto_backup_last_failed": "Last backup failed",
     "auto_backup_never": "No backup made yet.",
     "auto_backup_in_folder": "Backups in the folder",
+    "auto_backup_full_path": "Enter the full path of a folder on the machine Mate runs on. In Docker that is a path inside the container, such as /backup for a mounted volume. A network share typed as \\\\nas\\share works only when Mate runs on Windows; elsewhere mount it first and enter the folder it is mounted on.",
+    "auto_backup_full_path_addon": "Enter the full path of a folder inside /data, such as /data/backup. The add-on cannot reach a network share (\\\\nas\\share, smb://…) itself: Home Assistant's own backup takes /data to your NAS.",
     "auto_backup_need_dir": "Choose a folder first.",
     "ice_section": "Petrol car comparison",
     "ice_hint": "What the same kilometres would have cost in a combustion car. Each trip is priced at the fuel price in force on its day, so updating the price never reprices the months already driven. Off by default.",

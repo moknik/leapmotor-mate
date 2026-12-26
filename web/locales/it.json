@@ -1696,6 +1696,8 @@
     "auto_backup_last_failed": "Ultimo backup non riuscito",
     "auto_backup_never": "Nessun backup ancora.",
     "auto_backup_in_folder": "Backup nella cartella",
+    "auto_backup_full_path": "Inserisci il percorso completo di una cartella sulla macchina dove gira Mate. In Docker è un percorso dentro il container, per esempio /backup per un volume montato. Una condivisione di rete scritta come \\\\nas\\condivisione funziona solo se Mate gira su Windows; altrimenti montala prima e inserisci la cartella in cui è montata.",
+    "auto_backup_full_path_addon": "Inserisci il percorso completo di una cartella dentro /data, per esempio /data/backup. L'add-on non può raggiungere da solo una condivisione di rete (\\\\nas\\condivisione, smb://…): il backup di Home Assistant porta /data sul tuo NAS.",
     "auto_backup_need_dir": "Scegli prima una cartella.",
     "ice_section": "Confronto con auto a benzina",
     "ice_hint": "Quanto sarebbero costati gli stessi chilometri con un'auto a combustione. Ogni viaggio è prezzato al prezzo del carburante in vigore quel giorno, quindi aggiornare il prezzo non ricalcola i mesi già percorsi. Spento di default.",

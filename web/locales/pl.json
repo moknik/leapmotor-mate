@@ -1696,6 +1696,8 @@
     "auto_backup_last_failed": "Ostatnia kopia nie powiodła się",
     "auto_backup_never": "Nie utworzono jeszcze kopii.",
     "auto_backup_in_folder": "Kopii w folderze",
+    "auto_backup_full_path": "Podaj pełną ścieżkę folderu na komputerze, na którym działa Mate. W Dockerze jest to ścieżka wewnątrz kontenera, np. /backup dla zamontowanego woluminu. Udział sieciowy zapisany jako \\\\nas\\udzial działa tylko wtedy, gdy Mate działa w systemie Windows; w innym przypadku najpierw go zamontuj i podaj folder, w którym jest zamontowany.",
+    "auto_backup_full_path_addon": "Podaj pełną ścieżkę folderu wewnątrz /data, np. /data/backup. Dodatek sam nie sięgnie do udziału sieciowego (\\\\nas\\udzial, smb://…): kopia zapasowa Home Assistanta przenosi /data na NAS.",
     "auto_backup_need_dir": "Najpierw wybierz folder.",
     "ice_section": "Porównanie z autem spalinowym",
     "ice_hint": "Ile kosztowałyby te same kilometry autem spalinowym. Każda trasa jest wyceniana po cenie paliwa z jej dnia, więc zmiana ceny nie przelicza już przejechanych miesięcy. Domyślnie wyłączone.",

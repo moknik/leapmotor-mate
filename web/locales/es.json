@@ -1696,6 +1696,8 @@
     "auto_backup_last_failed": "La última copia falló",
     "auto_backup_never": "Aún no se ha hecho ninguna copia.",
     "auto_backup_in_folder": "Copias en la carpeta",
+    "auto_backup_full_path": "Introduce la ruta completa de una carpeta en la máquina donde se ejecuta Mate. En Docker es una ruta dentro del contenedor, por ejemplo /backup para un volumen montado. Una carpeta de red escrita como \\\\nas\\carpeta solo funciona si Mate se ejecuta en Windows; en otro caso, móntala primero e introduce la carpeta donde está montada.",
+    "auto_backup_full_path_addon": "Introduce la ruta completa de una carpeta dentro de /data, por ejemplo /data/backup. El complemento no puede llegar por sí mismo a una carpeta de red (\\\\nas\\carpeta, smb://…): la copia de seguridad de Home Assistant lleva /data a tu NAS.",
     "auto_backup_need_dir": "Elige primero una carpeta.",
     "ice_section": "Comparación con coche de combustión",
     "ice_hint": "Lo que habrían costado los mismos kilómetros en un coche de combustión. Cada viaje se valora al precio del combustible vigente ese día, así que actualizar el precio nunca recalcula los meses ya recorridos. Desactivado por defecto.",

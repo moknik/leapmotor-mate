@@ -1696,6 +1696,8 @@
     "auto_backup_last_failed": "Laatste back-up mislukt",
     "auto_backup_never": "Nog geen back-up gemaakt.",
     "auto_backup_in_folder": "Back-ups in de map",
+    "auto_backup_full_path": "Vul het volledige pad in van een map op de machine waarop Mate draait. In Docker is dat een pad in de container, bijvoorbeeld /backup voor een gekoppeld volume. Een netwerkshare in de vorm \\\\nas\\share werkt alleen als Mate op Windows draait; koppel hem anders eerst en vul de map in waaraan hij gekoppeld is.",
+    "auto_backup_full_path_addon": "Vul het volledige pad in van een map binnen /data, bijvoorbeeld /data/backup. De add-on kan zelf niet bij een netwerkshare (\\\\nas\\share, smb://…): de back-up van Home Assistant zet /data op je NAS.",
     "auto_backup_need_dir": "Kies eerst een map.",
     "ice_section": "Vergelijking met brandstofauto",
     "ice_hint": "Wat dezelfde kilometers met een brandstofauto hadden gekost. Elke rit wordt geprijsd tegen de brandstofprijs van die dag, dus een prijswijziging herrekent nooit de al gereden maanden. Standaard uit.",
