@@ -326,6 +326,30 @@ def test_the_summary_compares_per_current_and_battery_temperature():
     assert (16, "≥ 20 °C") in rows
 
 
+def test_a_stretch_is_split_by_the_state_of_charge_and_its_weak_minutes_are_counted():
+    t0 = datetime(2026, 12, 27, 3, 0, tzinfo=timezone.utc)
+    at = [t0 + timedelta(minutes=i) for i in range(60)]
+    soc = lambda i: 77.0 if i < 20 else 80.0 if i < 40 else 83.0  # noqa: E731
+    wall = [(t, 300, 3.0) for t in at]
+    pack = [(t, 0.9 if 20 <= i < 40 else 2.4, 12, 5, soc(i)) for i, t in enumerate(at)]
+    got = S.by_soc(t0, t0 + timedelta(minutes=60), wall, pack)
+    assert {k: (z["minutes"], z["weak_min"]) for k, z in got["zones"].items()} == \
+        {"< 78 %": (20, 0), "78–82 %": (20, 20), "≥ 82 %": (20, 0)}
+    assert got["weak_min"] == 20 and got["weak_soc"] == (80.0, 80.0)
+    rows = S.soc_summary([{"current_a": 16, **got}, {"current_a": 16, **got}])
+    assert [r["zone"] for r in rows] == ["< 78 %", "78–82 %", "≥ 82 %"]
+    assert rows[1]["n"] == 2 and rows[1]["weak_min"] == 40
+    assert rows[1]["share"] == pytest.approx(0.3) and rows[0]["pack_kw"] == pytest.approx(2.4)
+
+
+def test_a_minute_without_the_cars_reading_is_not_weak():
+    t0 = datetime(2026, 12, 27, 3, 0, tzinfo=timezone.utc)
+    wall = [(t0 + timedelta(minutes=i), 300, 3.0) for i in range(30)]
+    pack = [(t0 + timedelta(minutes=i), 2.4, 12, 5, 79.0) for i in range(5)]
+    got = S.by_soc(t0, t0 + timedelta(minutes=30), wall, pack)
+    assert got["weak_min"] == 0 and got["weak_soc"] is None and got["zones"]["78–82 %"]["minutes"] < 12
+
+
 def test_the_ab_test_alternates_on_each_new_charge(tmp_path, monkeypatch):
     import db as D
     import db_reader

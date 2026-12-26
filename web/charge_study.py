@@ -10,6 +10,10 @@ as expected. This module measures it over every charge instead of guessing:
   start and end, the outside temperature and the SoC;
 * the comparison per current and per pack-temperature band: how much of a socket kWh reaches the
   battery, and how fast it charges;
+* the same per current and state of charge: the car is said to ask for a warmer pack from about
+  78–80 % on, and the 0.9 kW above was measured at 80–81 %. A stretch that passes 78 or 82 % counts
+  in each part with its own minutes. The minutes when less than half of the socket's power reached
+  the pack are counted too ("weak"), with the SoC they happened at;
 * optionally an A/B test: each new charge alternates between 15 A and 16 A, so both get comparable
   conditions (setting `charger_ab_test`).
 
@@ -28,6 +32,9 @@ log = logging.getLogger("charge_study")
 _GAP = timedelta(minutes=10)
 _MIN_SEG = timedelta(minutes=10)
 _HOLD = timedelta(minutes=5)
+_WEAK_SHARE = 0.5       # less of the socket's power than this in the pack = a weak minute…
+_WEAK_AFTER = timedelta(minutes=2)      # …not counted while a charge starts and the car's reading lags
+SOC_ZONES = ((None, 78, "< 78 %"), (78, 82, "78–82 %"), (82, None, "≥ 82 %"))
 BANDS = ((None, 10, "< 10 °C"), (10, 15, "10–15 °C"), (15, 20, "15–20 °C"), (20, None, "≥ 20 °C"))
 
 
@@ -70,7 +77,8 @@ def cut_segments(rows) -> list[dict]:
         if end - s["start"] < _MIN_SEG:
             continue
         wall = sum(ev_charger.energy_slots(s["pts"], s["start"], end).values())
-        out.append({"start": s["start"], "end": end, "current_a": s["current_a"], "wall_kwh": wall})
+        out.append({"start": s["start"], "end": end, "current_a": s["current_a"], "wall_kwh": wall,
+                    "pts": s["pts"]})
     return out
 
 
@@ -100,9 +108,41 @@ def _pack(start: datetime, end: datetime) -> dict:
     temps = [p[2] for p in inside if p[2] is not None]
     outs = [p[3] for p in inside if p[3] is not None]
     socs = [p[4] for p in inside if p[4] is not None]
-    return {"pack_kwh": kwh, "tmin_start": temps[0] if temps else None, "tmin_end": temps[-1] if temps else None,
+    return {"pack_pts": pts, "pack_kwh": kwh, "tmin_start": temps[0] if temps else None, "tmin_end": temps[-1] if temps else None,
             "outside_c": sum(outs) / len(outs) if outs else None,
             "soc_start": socs[0] if socs else None, "soc_end": socs[-1] if socs else None}
+
+
+def _zone(soc):
+    for lo, hi, name in SOC_ZONES:
+        if (lo is None or soc >= lo) and (hi is None or soc < hi):
+            return name
+
+
+def by_soc(start: datetime, end: datetime, wall_pts, pack_pts) -> dict:
+    """The stretch minute by minute: {"zones": {name: minutes, wall_kwh, pack_kwh, weak_min},
+    "weak_min", "weak_soc": (lowest, highest) or None}. A minute without a fresh reading of both the
+    charger and the car is left out. Pure."""
+    zones, weak = {}, []
+    iw = ip = -1
+    t = start + timedelta(seconds=30)
+    while t < end:
+        while iw + 1 < len(wall_pts) and wall_pts[iw + 1][0] <= t:
+            iw += 1
+        while ip + 1 < len(pack_pts) and pack_pts[ip + 1][0] <= t:
+            ip += 1
+        w = wall_pts[iw] if iw >= 0 and t - wall_pts[iw][0] <= _HOLD else None
+        p = pack_pts[ip] if ip >= 0 and t - pack_pts[ip][0] <= _HOLD else None
+        if w and p and p[4] is not None:
+            z = zones.setdefault(_zone(p[4]), {"minutes": 0, "wall_kwh": 0.0, "pack_kwh": 0.0, "weak_min": 0})
+            z["minutes"] += 1
+            z["wall_kwh"] += w[2] / 60.0
+            z["pack_kwh"] += p[1] / 60.0
+            if t - start > _WEAK_AFTER and w[2] > 0 and p[1] < w[2] * _WEAK_SHARE:
+                z["weak_min"] += 1
+                weak.append(p[4])
+        t += timedelta(minutes=1)
+    return {"zones": zones, "weak_min": len(weak), "weak_soc": (min(weak), max(weak)) if weak else None}
 
 
 def segments(days: int = 90) -> list[dict]:
@@ -110,6 +150,7 @@ def segments(days: int = 90) -> list[dict]:
     out = []
     for s in cut_segments(_charger_rows(since)):
         s.update(_pack(s["start"], s["end"]))
+        s.update(by_soc(s["start"], s["end"], s.pop("pts"), s.pop("pack_pts")))
         hours = (s["end"] - s["start"]).total_seconds() / 3600.0
         s["hours"] = hours
         s["pack_kw"] = s["pack_kwh"] / hours if hours else None
@@ -141,6 +182,28 @@ def summary(segs: list[dict]) -> list[dict]:
         g["pack_kwh"] += s["pack_kwh"]
     order = [b[2] for b in BANDS] + ["?"]
     out = sorted(groups.values(), key=lambda g: (order.index(g["band"]), g["current_a"]))
+    for g in out:
+        g["share"] = g["pack_kwh"] / g["wall_kwh"] if g["wall_kwh"] > 0.05 else None
+        g["pack_kw"] = g["pack_kwh"] / g["hours"] if g["hours"] else None
+    return out
+
+
+def soc_summary(segs: list[dict]) -> list[dict]:
+    """Per (current, state-of-charge zone): stretches, hours, kWh, share, pack kW, weak minutes."""
+    groups = {}
+    for s in segs:
+        if s["current_a"] is None:
+            continue
+        for zone, z in (s.get("zones") or {}).items():
+            g = groups.setdefault((int(s["current_a"]), zone), {
+                "current_a": int(s["current_a"]), "zone": zone, "n": 0, "hours": 0.0,
+                "wall_kwh": 0.0, "pack_kwh": 0.0, "weak_min": 0})
+            g["n"] += 1
+            g["hours"] += z["minutes"] / 60.0
+            for k in ("wall_kwh", "pack_kwh", "weak_min"):
+                g[k] += z[k]
+    order = [z[2] for z in SOC_ZONES]
+    out = sorted(groups.values(), key=lambda g: (order.index(g["zone"]), g["current_a"]))
     for g in out:
         g["share"] = g["pack_kwh"] / g["wall_kwh"] if g["wall_kwh"] > 0.05 else None
         g["pack_kw"] = g["pack_kwh"] / g["hours"] if g["hours"] else None

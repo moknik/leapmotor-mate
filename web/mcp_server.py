@@ -217,12 +217,16 @@ def tool_home_meter(args, env):
             "ab_test": charge_study.ab_enabled(),
             "summary": [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in g.items()}
                         for g in charge_study.summary(segs)],
+            "by_state_of_charge": [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in g.items()}
+                                   for g in charge_study.soc_summary(segs)],
+            "weak_means": "minutes when less than half of the socket's power reached the battery",
             "last_segments": [{"start": s["start"].isoformat(), "end": s["end"].isoformat(),
                                "current_a": s["current_a"], "wall_kw": s["wall_kw"] and round(s["wall_kw"], 2),
                                "pack_kw": s["pack_kw"] and round(s["pack_kw"], 2),
                                "share": s["share"] and round(s["share"], 2), "tmin_start": s["tmin_start"],
-                               "tmin_end": s["tmin_end"], "soc_start": s["soc_start"], "soc_end": s["soc_end"]}
-                              for s in segs[-10:]]}
+                               "tmin_end": s["tmin_end"], "soc_start": s["soc_start"], "soc_end": s["soc_end"],
+                               "weak_min": s["weak_min"], "weak_soc": s["weak_soc"]}
+                              for s in segs[-20:]]}
     except Exception:  # noqa: BLE001
         pass
     try:

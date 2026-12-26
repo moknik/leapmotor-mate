@@ -76,6 +76,27 @@
       {% endfor %}
       </tbody>
     </table>
+    {% if study.by_soc %}
+    <table class="w-full text-sm mb-1">
+      <thead class="text-slate-400 text-left"><tr>
+        <th class="py-1">{{ t('study_soc') }}</th><th class="text-right">{{ t('charger_current') }}</th>
+        <th class="text-right">{{ t('study_n') }}</th><th class="text-right">h</th>
+        <th class="text-right">{{ t('study_share') }}</th><th class="text-right">{{ t('study_pack_kw') }}</th>
+        <th class="text-right">{{ t('study_weak') }}</th></tr></thead>
+      <tbody>
+      {% for g in study.by_soc %}
+        <tr class="border-t border-slate-800">
+          <td class="py-1">{{ g.zone }}</td><td class="text-right text-white">{{ g.current_a }} A</td>
+          <td class="text-right">{{ g.n }}</td><td class="text-right">{{ g.hours|dec(1) }}</td>
+          <td class="text-right {% if g.share is not none and g.share < 0.6 %}text-amber-300{% else %}text-emerald-300{% endif %}">{% if g.share is not none %}{{ (g.share * 100)|dec(0) }} %{% else %}—{% endif %}</td>
+          <td class="text-right">{% if g.pack_kw is not none %}{{ g.pack_kw|dec(2) }} kW{% else %}—{% endif %}</td>
+          <td class="text-right {% if g.weak_min %}text-amber-300{% endif %}">{{ g.weak_min }} min</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="text-xs text-slate-500 mb-4">{{ t('study_weak_hint') }}</p>
+    {% endif %}
     <div class="text-xs text-slate-400 mb-1">{{ t('study_segments') }}</div>
     <table class="w-full text-xs">
       <tbody>
@@ -86,6 +107,7 @@
           <td class="text-right">{% if s.share is not none %}{{ (s.share * 100)|dec(0) }} %{% endif %}</td>
           <td class="text-right">{% if s.tmin_start is not none %}{{ s.tmin_start|dec(0) }}→{{ s.tmin_end|dec(0) }} °C{% endif %}</td>
           <td class="text-right">{% if s.soc_start is not none %}{{ s.soc_start|dec(0) }}→{{ s.soc_end|dec(0) }} %{% endif %}</td>
+          <td class="text-right text-amber-300">{% if s.weak_min %}⚠️ {{ s.weak_min }} min ({{ s.weak_soc[0]|dec(0) }}–{{ s.weak_soc[1]|dec(0) }} %){% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>

@@ -4187,7 +4187,8 @@ def _study_view():
     tz = db_reader._local_tz()
     for s in segs:
         s["when"] = s["start"].astimezone(tz).strftime("%d.%m. %H:%M") + "–" + s["end"].astimezone(tz).strftime("%H:%M")
-    return {"ab": charge_study.ab_enabled(), "summary": charge_study.summary(segs), "segments": segs[-12:][::-1]}
+    return {"ab": charge_study.ab_enabled(), "summary": charge_study.summary(segs),
+            "by_soc": charge_study.soc_summary(segs), "segments": segs[-12:][::-1]}
 
 
 def _ac_temps(p: dict) -> list[int]:
