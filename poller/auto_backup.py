@@ -76,7 +76,9 @@ def refused_folder(folder: str, db_path: str | None = None) -> str:
     # the install in the Docker image and the add-on — and then refused as "inside Mate", which
     # says nothing about what was really wrong. That is what a network path typed as on Windows
     # (\\nas\share) or as a URL (smb://nas/share) becomes on Linux (#542, @ikorpershoek).
-    if not os.path.isabs(folder) or "://" in folder:
+    # //nas/share does count as absolute there, but it is the local folder /nas/share: the backup
+    # would be reported as done and sit inside the container.
+    if not os.path.isabs(folder) or "://" in folder or (os.name != "nt" and folder.startswith("//")):
         return REFUSED_NOT_FULL
     target = _real(folder)
     if _inside(target, _real(_INSTALL_DIR)):
