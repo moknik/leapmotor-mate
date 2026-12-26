@@ -1352,7 +1352,7 @@ def _trip_weather_view(trip_id: int):
         logging.getLogger("trip_weather").debug("weather view skipped: %s", e)
         return None
     if w:
-        w["group"] = trip_weather.weather_group(w.get("weather_code"))
+        w["group"] = trip_weather.weather_group(w.get("weather_code"), w.get("cloud_pct"))
         w["icon"] = trip_weather.WEATHER_ICON.get(w["group"] or "", "")
         w["compass"] = trip_weather.compass(w.get("wind_dir_deg"))
     return w

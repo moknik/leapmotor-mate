@@ -598,7 +598,7 @@
     "outside_temp_title": "Vanjska temperatura (vrijeme)",
     "outside_temp_desc": "Vanjska temperatura zraka za lokaciju vozila iz Open-Metea — na pregledu, kao senzor u Home Assistantu i na svakoj vožnji. Vozilo je ne prijavljuje (kao ni službena aplikacija), pa se dohvaća iz vremenskih podataka; lokacija napušta uređaj.",
     "elevation_enable_title": "Nadmorska visina i temperatura vožnje",
-    "elevation_enable_desc": "Nekoliko minuta nakon završetka vožnje njezin se GPS trag šalje Open-Meteu za visinski profil, metre uspona i spusta te vanjsku temperaturu vožnje. Kada je isključeno, ništa se ne šalje automatski; gumb Izračunaj visinu na stranici vožnje i dalje dohvaća podatke na zahtjev.",
+    "elevation_enable_desc": "Nekoliko minuta nakon završetka vožnje njezin se GPS trag šalje Open-Meteu za visinski profil, metre uspona i spusta te vanjsku temperaturu vožnje, a ako je uključeno, i za vjetar i vrijeme. Kada je isključeno, ništa se ne šalje automatski; gumb Izračunaj visinu na stranici vožnje i dalje dohvaća podatke na zahtjev.",
     "outside_temp_label": "Vani",
     "export_section": "Izvoz / Sigurnosna kopija",
     "export_trips": "Vožnje (CSV)",

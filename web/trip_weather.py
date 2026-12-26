@@ -5,9 +5,13 @@ to the drive: wind speed, gusts and the direction it blew FROM, how much of it w
 along the route actually driven, precipitation, cloud cover, humidity and the WMO weather code.
 
 Source: Open-Meteo, keyless and free. A trip at most _MAX_PAST_DAYS old is read from the forecast
-API with `past_days` (recent measured data, available as soon as the trip ends); an older one from
-the ERA5 archive, so the whole history can be filled in, not only new trips. One request per trip
-segment, a few points along the route in it.
+API (recent measured data, available as soon as the trip ends); an older one from the ERA5 archive,
+so the whole history can be filled in, not only new trips. One request per trip segment, for the
+days of that drive only, a few points along the route in it.
+
+Wind, cloud and humidity are readings AT the hour, so a point takes the nearest one. Precipitation,
+gusts and the weather code describe the hour BEFORE their time stamp, so a point takes the slot at
+the end of the hour it was driven in: at 08:05 the 09:00 slot, not 08:00 (the rain from 7 to 8).
 
 Headwind is the wind component against the direction of travel, averaged over the route weighted by
 distance: + is headwind, − is tailwind. A round trip with a steady wind comes out near zero, which is
@@ -21,6 +25,7 @@ import logging
 import math
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -36,22 +41,28 @@ _TIMEOUT_S = 20
 _SWEEP_TTL_S = 5 * 60
 _BATCH = 12                 # trip segments per sweep — a long history fills in over some hours
 _MAX_TRIES = 3
-_MAX_PAST_DAYS = 90         # forecast past_days reaches 92; older trips go to the archive
+_MAX_PAST_DAYS = 90         # the forecast API reaches about 92 days back; older trips go to the archive
+_MAX_UNREACHABLE = 2        # lookups in a row without an answer before a sweep gives up until the next one
 _WEATHER_POINTS = 5         # points along the route asked about (each is one location in the call)
 _HOURLY = ("wind_speed_10m", "wind_gusts_10m", "wind_direction_10m", "precipitation",
            "weather_code", "cloud_cover", "relative_humidity_2m")
+_PRECEDING_HOUR = {"wind_gusts_10m", "precipitation", "weather_code"}   # the rest are readings at the hour
 
 _lock = threading.Lock()
 _running = False
 _bg_started = False
-_table_ready_for = None     # the DB path the table was last made sure of
+
+
+class Unreachable(Exception):
+    """Open-Meteo gave no answer (no network, timeout, too many requests, server error). It says
+    nothing about the trip, so it is not one of the trip's tries."""
 
 
 # ── storage ──────────────────────────────────────────────────────────────────────────────────────
 
 def _ensure_table(db) -> None:
-    global _table_ready_for
-    if _table_ready_for == db_reader.DB_PATH:
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trip_weather_goes_with_trip'"
+                  ).fetchone():
         return
     db.execute("""CREATE TABLE IF NOT EXISTS trip_weather (
         trip_id       INTEGER PRIMARY KEY,
@@ -66,8 +77,15 @@ def _ensure_table(db) -> None:
         source        TEXT,      -- 'forecast' or 'archive'
         tried         INTEGER DEFAULT 0,
         fetched_at    TEXT)""")
+    # Fork: a table from before this trigger holds rain read from the wrong hour, trips given up
+    # during an outage and perhaps the weather of a deleted trip. Look the whole history up again.
+    db.execute("DELETE FROM trip_weather")
+    # trips.id has no AUTOINCREMENT: after the last trip is deleted, the next one gets its id. A
+    # weather row left behind would be shown as that trip's own. Trips are deleted in four places,
+    # in the web and in the poller, so the database itself takes the row along.
+    db.execute("""CREATE TRIGGER IF NOT EXISTS trip_weather_goes_with_trip AFTER DELETE ON trips
+        BEGIN DELETE FROM trip_weather WHERE trip_id = OLD.id; END""")
     db.commit()
-    _table_ready_for = db_reader.DB_PATH
 
 
 def _rw():
@@ -79,6 +97,8 @@ def _rw():
 def _store(trip_id: int, w: dict | None) -> None:
     db = _rw()
     try:
+        if not db.execute("SELECT 1 FROM trips WHERE id = ?", (trip_id,)).fetchone():
+            return                    # deleted while Open-Meteo was being asked
         if w is None:
             db.execute("INSERT INTO trip_weather (trip_id, tried) VALUES (?, 1) "
                        "ON CONFLICT(trip_id) DO UPDATE SET tried = COALESCE(tried, 0) + 1", (trip_id,))
@@ -174,11 +194,11 @@ def _parse(ts):
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
-def _hour_index(times: list, dt) -> int | None:
-    """Index of the hourly slot nearest to dt."""
+def _hour_index(times: list, dt, ahead_min: int = 30) -> int | None:
+    """Index of the hourly slot nearest to dt; with ahead_min=60 the one at the end of dt's hour."""
     if dt is None or not times:
         return None
-    target = (dt + timedelta(minutes=30)).replace(minute=0, second=0, microsecond=0)
+    target = (dt + timedelta(minutes=ahead_min)).replace(minute=0, second=0, microsecond=0)
     for i, ts in enumerate(times):
         if _parse(ts) == target:
             return i
@@ -193,12 +213,17 @@ def summarise(track: list[dict], locs: list[dict], loc_idx: list[int]) -> dict |
     for i, p in enumerate(track):
         loc = locs[loc_idx[i]] if loc_idx[i] < len(locs) else None
         h = (loc or {}).get("hourly") or {}
-        k = _hour_index(h.get("time") or [], _parse(p.get("recorded_at")))
-        if k is None:
+        times, at = h.get("time") or [], _parse(p.get("recorded_at"))
+        near, end = _hour_index(times, at), _hour_index(times, at, 60)
+        if near is None:
             samples.append(None)
             continue
-        samples.append({v: ((h.get(v) or [])[k] if k < len(h.get(v) or []) else None)
-                        for v in _HOURLY})
+
+        def _at(v):
+            k, vals = (end if v in _PRECEDING_HOUR else near), h.get(v) or []
+            return vals[k] if k is not None and k < len(vals) else None
+
+        samples.append({v: _at(v) for v in _HOURLY})
     good = [s for s in samples if s and s.get("wind_speed_10m") is not None]
     if not good:
         return None
@@ -248,7 +273,8 @@ def _pick_points(track: list[dict], n: int = _WEATHER_POINTS) -> tuple[list[dict
 
 
 def fetch(track: list[dict]):
-    """Ask Open-Meteo about the drive. Returns (summary, source) or (None, None). Never raises."""
+    """Ask Open-Meteo about the drive. Returns (summary, source), or (None, None) when the answer has
+    nothing for it. Raises Unreachable when there was no answer."""
     pts, idx = _pick_points(track)
     start, end = _parse(track[0].get("recorded_at")), _parse(track[-1].get("recorded_at"))
     if start is None:
@@ -262,19 +288,21 @@ def fetch(track: list[dict]):
     days_ago = (datetime.now(timezone.utc).date() - start.date()).days
     if days_ago <= _MAX_PAST_DAYS:
         url, source = _FORECAST_URL, "forecast"
-        params.update(past_days=max(1, days_ago + 1), forecast_days=1)
     else:
         url, source = _ARCHIVE_URL, "archive"
-        params.update(start_date=start.date().isoformat(),
-                      end_date=(end + timedelta(hours=1)).date().isoformat())
+    # one hour past the end: a drive at 23:xx needs the 00:00 slot of the next day
+    params.update(start_date=start.date().isoformat(),
+                  end_date=(end + timedelta(hours=1)).date().isoformat())
     try:
         req = urllib.request.Request(f"{url}?{urllib.parse.urlencode(params)}",
                                      headers={"User-Agent": _UA})
         with urllib.request.urlopen(req, timeout=_TIMEOUT_S) as resp:
             data = json.load(resp)
-    except Exception as e:  # noqa: BLE001 — timeout/HTTP/JSON: retry next sweep
+    except Exception as e:  # noqa: BLE001 — timeout/HTTP/JSON
         log.warning("trip_weather: Open-Meteo error: %s", e)
-        return None, None
+        if isinstance(e, urllib.error.HTTPError) and 400 <= e.code < 500 and e.code not in (408, 429):
+            return None, None         # it did answer: this request is refused, and will be again
+        raise Unreachable(str(e)) from e
     locs = data if isinstance(data, list) else [data]
     summary = summarise(track, locs, idx)
     return (summary, source) if summary else (None, None)
@@ -360,12 +388,15 @@ def compass(deg) -> str | None:
     return None if deg is None else _COMPASS[int((float(deg) % 360 + 22.5) // 45) % 8]
 
 
-def weather_group(code) -> str | None:
+def weather_group(code, cloud_pct=None) -> str | None:
     """WMO code → a coarse group with its own text and icon: clear, partly, overcast, fog, drizzle,
-    rain, freezing, snow, thunder."""
+    rain, freezing, snow, thunder. A dry sky is named after `cloud_pct` when it is known: the code is
+    the cloudiest hour, the cover the drive's mean, and the two side by side must not disagree."""
     if code is None:
         return None
     c = int(code)
+    if 0 <= c <= 3 and cloud_pct is not None:
+        return "clear" if cloud_pct < 20 else "partly" if cloud_pct < 80 else "overcast"
     if c == 0:
         return "clear"
     if c in (1, 2):
@@ -400,7 +431,7 @@ def for_mcp(w: dict | None) -> dict | None:
     if w.get("wind_dir_deg") is not None:
         out["wind_from"] = compass(w["wind_dir_deg"])
     if w.get("weather_code") is not None:
-        out["weather"] = weather_group(w["weather_code"])
+        out["weather"] = weather_group(w["weather_code"], w.get("cloud_pct"))
         out["weather_code"] = w["weather_code"]
     return out
 
@@ -417,8 +448,15 @@ def _sweep_now() -> None:
     try:
         if not _enabled():
             return
+        unreachable = 0
         for seg_id in trips_needing_weather():
-            enrich_segment(seg_id)
+            try:
+                enrich_segment(seg_id)
+                unreachable = 0
+            except Unreachable:
+                unreachable += 1      # not a try of the trip; it stays in the queue
+                if unreachable >= _MAX_UNREACHABLE:
+                    return
             time.sleep(1)           # be gentle with the free API while a long history fills in
     except Exception as e:  # noqa: BLE001
         log.warning("trip_weather sweep error: %s", e)
