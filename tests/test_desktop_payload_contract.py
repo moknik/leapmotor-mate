@@ -38,6 +38,10 @@ CONTRACT = DESKTOP / "mate_desktop" / "payload_deps.py"
 # Imported by the shell itself, never by the payload.
 SHELL_ONLY = {"mate_desktop", "webview", "PyInstaller"}
 
+# This fork is not shipped through MateDesktop, so it cannot add to that contract. Both come from
+# web/tuya_local.py (the home charger), which runs on the owner's published shell (25/12/2026).
+FORK_ONLY = {"concurrent", "struct"}
+
 
 def _top_level_imports(path: pathlib.Path) -> set[str]:
     out: set[str] = set()
@@ -64,7 +68,7 @@ def test_no_import_here_is_missing_from_the_desktop_shell_contract():
 
     # Built-ins are compiled into the interpreter itself (`sys`, `time`, …): they cannot be absent
     # from a frozen build, so declaring them would be noise.
-    missing = sorted(m for m in used - _top_level_imports(CONTRACT) - local - SHELL_ONLY
+    missing = sorted(m for m in used - _top_level_imports(CONTRACT) - local - SHELL_ONLY - FORK_ONLY
                      if m not in sys.builtin_module_names)
     assert not missing, (
         "these are imported here and NOT declared in MateDesktop's payload_deps.py:\n  "

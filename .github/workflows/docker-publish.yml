@@ -6,10 +6,13 @@
 # add-on path is unaffected (it pulls the GHCR image); this is purely standalone convenience.
 name: Publish Docker image (GHCR + Docker Hub)
 
+# Fork: people update this image automatically, so a push to main is published only after CI has
+# passed on it, and only once the built image has started and answered (see "Try the image").
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
-    tags: ["v*"]
   workflow_dispatch:
 
 env:
@@ -21,6 +24,12 @@ env:
 
 jobs:
   build-and-push:
+    # github.sha is the newest main here: a commit already overtaken is left to the newer one's CI.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_sha == github.sha)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -69,6 +78,23 @@ jobs:
             type=semver,pattern={{version}}
             type=sha,format=short
 
+      - name: Build the image to try
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6
+        with:
+          context: .
+          file: ./Dockerfile
+          load: true
+          tags: mate:try
+          cache-from: type=gha
+
+      - name: Try the image
+        run: |
+          docker run -d --name try -p 4000:4000 mate:try
+          for i in $(seq 1 45); do curl -fsS http://127.0.0.1:4000/healthz && break; sleep 2; done
+          curl -fsS http://127.0.0.1:4000/healthz
+          curl -fsSL http://127.0.0.1:4000/ | grep -q "LeapMotor Mate" || { docker logs try; exit 1; }
+          docker rm -f try
+
       - name: Build and push (amd64 + arm64)
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6
         with:
@@ -85,7 +111,7 @@ jobs:
       # Published as a rolling `:beta` tag (+ `:beta-<sha>` for traceability). The official tags
       # above are built flag-off, so normal users are never on the research build.
       - name: Beta image metadata (tags + labels)
-        if: ${{ steps.channel.outputs.prerelease == 'false' }}
+        if: ${{ steps.channel.outputs.prerelease == 'false' && github.repository_owner == 'ProtossBlaster' }}
         id: meta-beta
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051  # v5
         with:
@@ -97,7 +123,7 @@ jobs:
             type=sha,prefix=beta-,format=short
 
       - name: Build and push BETA (amd64 + arm64)
-        if: ${{ steps.channel.outputs.prerelease == 'false' }}
+        if: ${{ steps.channel.outputs.prerelease == 'false' && github.repository_owner == 'ProtossBlaster' }}
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6
         with:
           context: .
@@ -123,3 +149,15 @@ jobs:
           # NB: Docker Hub's limit is 100 BYTES (multi-byte chars like — count as 3) — keep ASCII.
           short-description: "Self-hosted companion for Leapmotor cars: trips, charges, costs, battery health, MQTT/Home Assistant"
           readme-filepath: ./docs/DOCKERHUB.md
+
+  # What a user does: pull the published image without signing in, and open it.
+  pull-as-a-user:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: |
+          docker run -d --name mate -p 4000:4000 ghcr.io/${GITHUB_REPOSITORY,,}:latest
+          for i in $(seq 1 45); do curl -fsS http://127.0.0.1:4000/healthz && break; sleep 2; done
+          curl -fsSL http://127.0.0.1:4000/ | grep -q "LeapMotor Mate" || { docker logs mate; exit 1; }
+          docker exec mate test -f /app/web/addons.py

@@ -23,20 +23,36 @@
 > I develop it for my own use; feedback and ideas are welcome in the
 > [issues](https://github.com/moknik/leapmotor-mate/issues). New versions of the original are merged in as they come.
 >
-> **Install** (needs Git and Docker with Compose; it is built from the source):
+> **Install** (needs Docker with Compose). Save this as `docker-compose.yml` in an empty folder, with your time zone,
+> and run `docker compose up -d` there:
 >
-> ```bash
-> git clone https://github.com/moknik/leapmotor-mate.git
-> cd leapmotor-mate
-> docker compose up -d --build
+> ```yaml
+> services:
+>   leapmotor-mate:
+>     image: ghcr.io/moknik/leapmotor-mate:latest
+>     container_name: leapmotor-mate
+>     restart: unless-stopped
+>     ports:
+>       - "4000:4000"
+>     volumes:
+>       - ./data:/data
+>     environment:
+>       - TZ=Europe/Prague
 > ```
 >
-> Then open <http://localhost:4000> and follow the setup. In `docker-compose.yml`, set `TZ` to your time zone first.
+> Then open <http://localhost:4000> and follow the setup. The image is for amd64 and arm64.
 >
-> The prebuilt images, the Home Assistant add-on and MateDesktop described below are the original project's and do
+> **Update:** `docker compose pull && docker compose up -d`, or a tool that updates containers by itself. A new image
+> is published after each change here, once the tests pass.
+>
+> **Coming from the original in Docker:** back up the `data` folder with its `secret.key`, change only the image name
+> to the one above and start it again; your trips, charges and login stay. Do not run both at once.
+>
+> **Or build it from the source:** `git clone https://github.com/moknik/leapmotor-mate.git`, then
+> `docker compose up -d --build` in that folder; update with `git pull && docker compose up -d --build`.
+>
+> The other images, the Home Assistant add-on and MateDesktop described below are the original project's and do
 > **not** contain these add-ons. Installing an update from there replaces this version with the original.
->
-> **Update:** `git pull && docker compose up -d --build`. Back up the `data` folder, with its `secret.key`, first.
 >
 > Accounts, keys, prices and addresses are stored only in your own `data` folder, never in this repository.
 
