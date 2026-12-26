@@ -26,7 +26,8 @@ import db_reader
 log = logging.getLogger("departure")
 
 DEFAULT = {"enabled": False, "target_soc": 80, "workday": "", "weekend": "", "holiday": "weekend",
-           "once": [],                # [{"at": "YYYY-MM-DDTHH:MM", "target": 100, "warm": true}, …]: one-off departures
+           "once": [],                # [{"at": "YYYY-MM-DDTHH:MM", "target": 100, "warm": true, "start": "04:00"}, …]: one-off
+                                      # departures; "start" (optional) = charge from then, whatever the plan
            "precondition": {"enabled": False, "minutes": 20, "below_c": 8, "cool_above_c": 26, "temp": 22,
                             "seats": True, "steering": True}}
 _DEFAULT_PACK_KW = 2.3
@@ -94,6 +95,17 @@ def target_for(dep, now_local, s) -> float:
     if one and dep == one and (entry or {}).get("target"):
         return float(entry["target"])
     return float(s["target_soc"])
+
+
+def start_for(dep, now_local, s):
+    """The owner's own charging start for a one-off departure (the last such time before it), else
+    None. Pure."""
+    one, entry = _once_next(now_local, s)
+    hm = _hm((entry or {}).get("start")) if one and dep == one else None
+    if not hm:
+        return None
+    at = dep.replace(hour=hm[0], minute=hm[1], second=0, microsecond=0)
+    return at if at < dep else at - timedelta(days=1)
 
 
 def _next_regular(now_local: datetime, s: dict):
@@ -185,12 +197,18 @@ def current_plan(now_local=None):
     wins = nt_charging.windows(now_local, stored) if stored else []
     margin = timedelta(minutes=1)
     wins = [(a + margin, b - margin) for a, b in wins if b - a > 3 * margin]
+    start = start_for(dep, now_local, s)      # the owner's start: straight through to the departure
     return {"departure": dep, "target": target, "soc": soc, "need_kwh": need, "pack_kw": kw,
-            "hours": hours, "intervals": plan_charge(now_local, dep, hours, wins)}
+            "hours": hours, "start": start,
+            "intervals": [(start, dep)] if start else plan_charge(now_local, dep, hours, wins)}
 
 
 def should_charge(now_local, plan) -> bool:
-    return bool(plan) and any(a <= now_local < b for a, b in plan["intervals"]) and plan["soc"] < plan["target"]
+    """Inside the plan and below the target. With the owner's own start and a 100 % target the car
+    ends the charge itself, and the charger stays on for the warming before the departure."""
+    if not plan or not any(a <= now_local < b for a, b in plan["intervals"]):
+        return False
+    return plan["soc"] < plan["target"] or bool(plan.get("start") and plan["target"] >= 100)
 
 
 # ── the car's own charge limit for a departure above it ──────────────────────────────────────────

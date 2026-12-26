@@ -135,9 +135,10 @@
           <input type="datetime-local" name="once_at" value="{{ o.get('at', '') }}" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white">
           <label><input type="number" name="once_target" min="50" max="100" value="{{ o.get('target', 100) }}" class="w-16 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"> %</label>
           <label class="flex items-center gap-1"><input type="checkbox" name="once_warm" value="{{ loop.index0 }}" {% if o.get('warm', not o) %}checked{% endif %}> {{ t('dep_once_warm') }}</label>
+          <label>{{ t('dep_once_start') }} <input type="time" name="once_start" value="{{ o.get('start', '') }}" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
         </div>
         {% endfor %}
-        <div class="text-slate-500">{{ t('dep_once_hint') }}</div>
+        <div class="text-slate-500">{{ t('dep_once_hint') }} {{ t('dep_once_start_hint') }}</div>
       </div>
       <div class="border-t border-slate-800 pt-2">
         <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="pre_enabled" value="1" {% if dep.precondition.enabled %}checked{% endif %}> <span class="text-white">🔥 {{ t('pre_enable') }}</span></label>

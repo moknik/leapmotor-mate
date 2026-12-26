@@ -170,3 +170,35 @@ def test_the_form_keeps_several_and_drops_past_ones(home):
     assert r.status_code == 200
     assert DP.settings()["once"] == [{"at": "2099-01-01T07:00", "target": 85, "warm": True},
                                      {"at": "2099-01-02T08:00", "target": 100, "warm": True}]
+
+
+def test_the_owners_own_charging_start(home, monkeypatch):
+    """A start given by hand: charged from then to the departure, and the charger is not stopped at
+    100 % — the car ends the charge itself and the warming still comes from the grid."""
+    s = {"workday": "", "weekend": "", "holiday": "weekend", "target_soc": 80,
+         "once": [{"at": "2026-12-27T09:30", "target": 100, "warm": True, "start": "04:00"}]}
+    assert DP.start_for(at(27, 9, 30), at(26, 18), s) == at(27, 4)
+    s["once"][0]["start"] = "22:00"                                      # after 9:30: the evening before
+    assert DP.start_for(at(27, 9, 30), at(26, 18), s) == at(26, 22)
+    s["once"][0]["start"] = "04:00"
+    db_reader.set_setting("departure", json.dumps(dict(s, enabled=True)))
+    soc = {"soc": 86.0}
+    monkeypatch.setattr(db_reader, "get_latest_status", lambda: soc)
+    assert DP.current_plan(at(26, 18))["intervals"] == [(at(27, 4), at(27, 9, 30))]
+    on = lambda *a: DP.should_charge(at(*a), DP.current_plan(at(*a)))  # noqa: E731
+    assert not on(27, 3, 59) and on(27, 4) and on(27, 8)
+    soc["soc"] = 100.0
+    assert on(27, 9, 15) and not on(27, 9, 30)
+    s["once"][0]["target"] = 90                                          # below 100 the target still stops it
+    db_reader.set_setting("departure", json.dumps(dict(s, enabled=True)))
+    assert not on(27, 8)
+
+
+def test_the_form_keeps_the_charging_start(home):
+    from fastapi.testclient import TestClient
+    import main as WM
+    db_reader.set_setting("setup_complete", "1")
+    c = TestClient(WM.app)
+    c.post("/api/departure/settings", data={"dep_enabled": "1", "once_at": ["2099-01-01T09:30", "2099-01-02T09:30"],
+                                            "once_target": ["100", "100"], "once_start": ["04:00", "x"]})
+    assert [o.get("start") for o in DP.settings()["once"]] == ["04:00", None]

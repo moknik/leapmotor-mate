@@ -2049,7 +2049,9 @@
     "addon_briefing": "Today and yesterday, morning briefing",
     "addon_briefing_hint": "A card on the Overview and an optional morning notification (its text is in Czech).",
     "cmp_need_regulated": "Fill in the regulated part (NT and VT) in the settings below, otherwise the offers cannot be compared.",
-    "climate_control": "Controlo"
+    "climate_control": "Controlo",
+    "dep_once_start": "charge from",
+    "dep_once_start_hint": "“Charge from” is optional: charging then starts at that time and runs until the departure, in the high tariff too. Empty = Mate works out the latest start."
   },
   "months": {
     "full": [

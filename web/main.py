@@ -3949,6 +3949,7 @@ async def departure_settings(request: Request):
     now_iso = _dt.now(db_reader._local_tz()).strftime("%Y-%m-%dT%H:%M")
     once = []
     warm_rows = set(form.getlist("once_warm"))
+    starts = form.getlist("once_start")
     for i, (oa, ot) in enumerate(zip(form.getlist("once_at"), form.getlist("once_target"))):
         oa = (oa or "").strip()
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", oa) and oa > now_iso:      # past ones drop out
@@ -3956,7 +3957,9 @@ async def departure_settings(request: Request):
                 tgt = max(50, min(100, int(float(str(ot).replace(",", ".")))))
             except ValueError:
                 tgt = 100
-            once.append({"at": oa, "target": tgt, "warm": str(i) in warm_rows})
+            st = starts[i].strip() if i < len(starts) else ""
+            once.append({"at": oa, "target": tgt, "warm": str(i) in warm_rows}
+                        | ({"start": st} if re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", st) else {}))
     once.sort(key=lambda o: o["at"])
     s = {"enabled": form.get("dep_enabled") in ("1", "on"), "target_soc": max(50, min(100, int(num("dep_target", 80)))),
          "once": once,

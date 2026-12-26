@@ -2049,7 +2049,9 @@
     "addon_briefing": "Dnes a včera, ranní přehled",
     "addon_briefing_hint": "Karta na Přehledu a volitelné ranní upozornění.",
     "cmp_need_regulated": "Vyplň v nastavení níže regulovanou část (NT a VT), jinak nabídky nejde porovnat.",
-    "climate_control": "Ovládání"
+    "climate_control": "Ovládání",
+    "dep_once_start": "nabíjet od",
+    "dep_once_start_hint": "„Nabíjet od“ je nepovinné: nabíjení pak začne v ten čas a běží až do odjezdu, i ve vysokém tarifu. Prázdné = Mate spočítá co nejpozdější začátek."
   },
   "months": {
     "full": [
