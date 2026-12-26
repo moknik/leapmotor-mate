@@ -2048,7 +2048,8 @@
     "addon_climate_hint": "Ovládání, plány, pravidla podle sazby a historie. Potřebuje API klíč Sensibo.",
     "addon_briefing": "Dnes a včera, ranní přehled",
     "addon_briefing_hint": "Karta na Přehledu a volitelné ranní upozornění.",
-    "cmp_need_regulated": "Vyplň v nastavení níže regulovanou část (NT a VT), jinak nabídky nejde porovnat."
+    "cmp_need_regulated": "Vyplň v nastavení níže regulovanou část (NT a VT), jinak nabídky nejde porovnat.",
+    "climate_control": "Ovládání"
   },
   "months": {
     "full": [

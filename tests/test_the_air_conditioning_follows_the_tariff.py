@@ -321,3 +321,26 @@ def test_the_car_rule_works_without_a_plan_of_times(home, monkeypatch):
     assert CP.tick(datetime(2026, 12, 29, 17, 0, tzinfo=PRG), SB.poll_once()) == []          # first look: 22 km
     out = CP.tick(datetime(2026, 12, 29, 17, 2, tzinfo=PRG), SB.poll_once())               # 16.7 km and closer
     assert out and out[0].startswith("Obývák: on, the car is") and POD["acState"]["on"] is True
+
+
+def test_a_temperature_is_picked_in_one_tap_and_the_control_comes_first(home, monkeypatch):
+    from fastapi.testclient import TestClient
+    import main
+
+    async def no_wait(*a, **k):
+        return None
+    monkeypatch.setattr(main.asyncio, "sleep", no_wait)
+    db_reader.set_setting("setup_complete", "1")
+    SB.poll_once()
+    c = TestClient(main.app)
+    h = {"HX-Request": "true"}
+    r = c.post("/api/sensibo/set?pod=abc&do=temp", data={"c": "18"}, headers=h)
+    assert r.status_code == 200 and len(home) == 1
+    assert home[-1][1]["acState"]["targetTemperature"] == 18
+    assert "data-cur='18'" in r.text and "data-c='30'" in r.text
+    for bad in ("40", "", "x"):            # not a temperature this unit takes: nothing is sent
+        assert c.post("/api/sensibo/set?pod=abc&do=temp", data={"c": bad}, headers=h).status_code == 400
+    assert len(home) == 1
+    page = c.get("/climate").text
+    assert page.count('id="sensibo-status"') == 1
+    assert page.index('id="sensibo-status"') < page.index("climate?view=") < page.index('id="plan-editor"')

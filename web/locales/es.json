@@ -2048,7 +2048,8 @@
     "addon_climate_hint": "Control, schedules, tariff rules and history. Needs a Sensibo API key.",
     "addon_briefing": "Today and yesterday, morning briefing",
     "addon_briefing_hint": "A card on the Overview and an optional morning notification (its text is in Czech).",
-    "cmp_need_regulated": "Fill in the regulated part (NT and VT) in the settings below, otherwise the offers cannot be compared."
+    "cmp_need_regulated": "Fill in the regulated part (NT and VT) in the settings below, otherwise the offers cannot be compared.",
+    "climate_control": "Control"
   },
   "months": {
     "full": [

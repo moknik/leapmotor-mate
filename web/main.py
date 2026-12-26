@@ -4174,6 +4174,30 @@ def _study_view():
     return {"ab": charge_study.ab_enabled(), "summary": charge_study.summary(segs), "segments": segs[-12:][::-1]}
 
 
+def _ac_temps(p: dict) -> list[int]:
+    """The temperatures a unit takes in its present mode; 16–30 °C when Sensibo names none."""
+    return sorted({int(x) for x in (p.get("temps") or [])}) or list(range(16, 31))
+
+
+def _ac_temps_html(p: dict) -> str:
+    """One tap to any temperature, and −/+ whose quick taps add up to one command (climate.html)."""
+    import html as _h
+    if p.get("target_c") is None:          # the fan mode has no temperature
+        return ""
+    temps, cur = _ac_temps(p), int(p["target_c"])
+    chip = "ac-chip rounded-lg min-w-[2.5rem] px-2 py-2 text-sm border"
+    step = "ac-step rounded-lg w-12 py-2 text-lg border border-slate-600 text-white"
+    chips = "".join(
+        f"<button type='button' data-c='{c}' class='{chip} "
+        f"{'bg-brand border-brand text-white' if c == cur else 'border-slate-700 text-slate-300'}'>{c}</button>"
+        for c in temps)
+    return (f"<div class='ac-temps mt-3' data-pod='{_h.escape(p['id'])}' data-cur='{cur}' data-was='{cur}' data-min='{temps[0]}' data-max='{temps[-1]}'>"
+            f"<div class='flex items-center gap-3 mb-2'><button type='button' data-step='-1' class='{step}'>−</button>"
+            f"<span class='text-2xl font-semibold text-white'><span class='ac-value'>{cur}</span> °C</span>"
+            f"<button type='button' data-step='1' class='{step}'>+</button></div>"
+            f"<div class='flex flex-wrap gap-1.5'>{chips}</div></div>")
+
+
 def _sensibo_html(t) -> str:
     import html as _h
     if not (sensibo.enabled() and db_reader.get_setting("sensibo_api_key", "")):
@@ -4208,11 +4232,10 @@ def _sensibo_html(t) -> str:
             f"{'' if p.get('online') is not False else ' · ⚠️ offline'}</div>"
             f"<div class='flex flex-wrap items-center gap-2 mt-2'>"
             f"<button class='{btn} {'bg-slate-700' if p['on'] else 'bg-emerald-600'} text-white' hx-post='api/sensibo/set?pod={pid}&do={'off' if p['on'] else 'on'}' hx-target='#sensibo-status'>{'⏻ ' + t('ac_turn_off') if p['on'] else '⏻ ' + t('ac_turn_on')}</button>"
-            f"<button class='{btn} border border-slate-600 text-white' hx-post='api/sensibo/set?pod={pid}&do=down' hx-target='#sensibo-status'>−1 °C</button>"
-            f"<button class='{btn} border border-slate-600 text-white' hx-post='api/sensibo/set?pod={pid}&do=up' hx-target='#sensibo-status'>+1 °C</button>"
             f"<select name='mode' class='bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-xs text-white' hx-post='api/sensibo/set?pod={pid}&do=mode' hx-trigger='change' hx-target='#sensibo-status' hx-include='this'>{modes}</select>"
             + (f"<select name='fan' class='bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-xs text-white' hx-post='api/sensibo/set?pod={pid}&do=fan' hx-trigger='change' hx-target='#sensibo-status' hx-include='this'>{fans}</select>" if fans else "")
-            + f"</div><form class='flex flex-wrap items-center gap-2 mt-2 text-xs' hx-post='api/sensibo/tariff?pod={pid}' hx-trigger='change' hx-target='#sensibo-status'>"
+            + "</div>" + _ac_temps_html(p) +
+            f"<form class='flex flex-wrap items-center gap-2 mt-3 text-xs' hx-post='api/sensibo/tariff?pod={pid}' hx-trigger='change' hx-target='#sensibo-status'>"
             f"<span class='text-slate-400'>{t('ac_in_vt')}</span>"
             f"<select name='action' class='bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white'>{acts}</select>"
             f"<input name='setback' type='number' min='1' max='8' step='1' value='{int(rule.get('setback') or 2)}' class='w-14 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white'> °C"
@@ -4482,13 +4505,8 @@ async def sensibo_set(request: Request, pod: str = "", do: str = ""):
     try:
         if do in ("on", "off"):
             ch = {"on": do == "on"}
-        elif do in ("up", "down"):
-            temps = p.get("temps") or []
-            cur = p.get("target_c") or 21
-            new = cur + (1 if do == "up" else -1)
-            if temps:
-                new = max(min(new, max(temps)), min(temps))
-            ch = {"targetTemperature": int(new)}
+        elif do == "temp" and str(form.get("c") or "").isdigit() and int(form.get("c")) in _ac_temps(p):
+            ch = {"targetTemperature": int(form.get("c"))}
         elif do == "mode" and form.get("mode") in p["modes"]:
             ch = {"mode": form.get("mode")}
         elif do == "fan" and form.get("fan"):

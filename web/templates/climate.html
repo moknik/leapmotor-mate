@@ -7,6 +7,68 @@
 <div class="max-w-5xl mx-auto space-y-6">
   <div class="flex items-center justify-between gap-3 flex-wrap">
     <h1 class="text-2xl font-semibold text-white">❄️ {{ t('ac_title') }}</h1>
+  </div>
+
+  {% if sb_enabled %}
+  <!-- Control first: it is what the page is opened for (units: _sensibo_html in main.py) -->
+  <div class="card p-4">
+    <h2 class="text-white font-medium mb-3">🎛️ {{ t('climate_control') }}</h2>
+    <div id="sensibo-status" class="mb-3 text-sm" hx-get="api/sensibo/status" hx-trigger="load, every 120s" hx-swap="innerHTML"></div>
+    {% if sb_last %}<div class="text-xs text-slate-500 mb-2">{{ t('meter_nt_last') }}: {{ sb_last }}</div>{% endif %}
+  </div>
+  <script>
+  (function () {
+    // −/+ only move the number; the command goes once, a moment after the last tap. Delegated,
+    // because the units are redrawn by htmx.
+    const box = document.getElementById('sensibo-status'), waiting = {}, sent = {};
+    function show(el, c) {
+      el.dataset.cur = c;
+      el.querySelector('.ac-value').textContent = c;
+      el.querySelectorAll('.ac-chip').forEach(function (b) {
+        const on = Number(b.dataset.c) === c;
+        ['bg-brand', 'border-brand', 'text-white'].forEach(k => b.classList.toggle(k, on));
+        ['border-slate-700', 'text-slate-300'].forEach(k => b.classList.toggle(k, !on));
+      });
+    }
+    async function send(pod, c) {
+      delete waiting[pod];
+      const n = sent[pod] = (sent[pod] || 0) + 1;
+      const el = box.querySelector('.ac-temps[data-pod="' + CSS.escape(pod) + '"]');
+      if (el) el.style.opacity = '0.5';
+      try {
+        const r = await fetch('api/sensibo/set?do=temp&pod=' + encodeURIComponent(pod), {method: 'POST',
+          headers: {'HX-Request': 'true', 'Content-Type': 'application/x-www-form-urlencoded'}, body: 'c=' + c});
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const html = await r.text();
+        // a newer tap, on any unit, is still on its way: its own answer redraws the page
+        if (sent[pod] !== n || Object.keys(waiting).length) { if (el) el.style.opacity = ''; return; }
+        box.innerHTML = html; htmx.process(box);
+      } catch (e) {
+        const w = document.createElement('div');
+        w.className = 'text-xs text-red-400 mb-2'; w.textContent = '⚠️ ' + e.message;
+        box.prepend(w);
+        if (el) { el.style.opacity = ''; show(el, Number(el.dataset.was)); }
+      }
+    }
+    box.addEventListener('click', function (ev) {
+      const b = ev.target.closest('.ac-chip, .ac-step');
+      if (!b) return;
+      const el = b.closest('.ac-temps'), pod = el.dataset.pod;
+      const c = b.dataset.c ? Number(b.dataset.c)
+        : Math.max(Number(el.dataset.min), Math.min(Number(el.dataset.max), Number(el.dataset.cur) + Number(b.dataset.step)));
+      show(el, c);
+      clearTimeout(waiting[pod]);
+      waiting[pod] = setTimeout(() => send(pod, c), b.dataset.c ? 0 : 900);
+    });
+    // the two-minute refresh must not wipe a number that is still being chosen
+    box.addEventListener('htmx:beforeSwap', function (ev) {
+      if (ev.detail.target === box && Object.keys(waiting).length) ev.detail.shouldSwap = false;
+    });
+  })();
+  </script>
+  {% endif %}
+
+  <div class="flex justify-end">
     <div class="flex items-center gap-2 text-sm">
       {% for v, key in (('day', 'meter_view_day'), ('week', 'climate_week'), ('month', 'meter_view_month')) %}
       <a href="climate?view={{ v }}&d={{ day.isoformat() }}" class="px-3 py-1 rounded-lg border {% if view == v %}border-brand text-white{% else %}border-slate-700 text-slate-400{% endif %}">{{ t(key) }}</a>
@@ -206,8 +268,6 @@
   <div class="card p-4">
     <h2 class="text-white font-medium mb-1">❄️ {{ t('ac_title') }} (Sensibo)</h2>
     <p class="text-xs text-slate-400 mb-3">{{ t('ac_hint') }}</p>
-    <div id="sensibo-status" class="mb-3 text-sm" hx-get="api/sensibo/status" hx-trigger="load, every 120s" hx-swap="innerHTML"></div>
-    {% if sb_last %}<div class="text-xs text-slate-500 mb-2">{{ t('meter_nt_last') }}: {{ sb_last }}</div>{% endif %}
     {% if sb_enabled %}
     <div class="border-t border-slate-800 pt-3 mt-2 mb-3">
       <div class="text-sm text-white font-medium mb-1">📐 {{ t('acm_title') }}</div>
