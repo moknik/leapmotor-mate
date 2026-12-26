@@ -1,8 +1,13 @@
 # LeapMotor Mate — Manual de usuario
 
-> **Versión de Mate:** v5.13.1 · **Idioma:** Español
+> **Versión de Mate:** v5.14.0 · **Idioma:** Español
 
-## Novedades de la versión 5.13.1
+## Novedades de la versión 5.14.0
+
+- **Trayectos: viento y tiempo** (#554, @moknik): la página de un trayecto muestra el tiempo que hacía, el viento con sus rachas y cuánto soplaba en contra o a favor a lo largo del recorrido. Los datos vienen de Open-Meteo, también para los trayectos ya registrados: Mate los completa por su cuenta, hasta doce cada cinco minutos. Usa la misma traza GPS que la altimetría, así que solo funciona con ese interruptor activado; *Ajustes → Valores por defecto de los trayectos → Viento y tiempo del viaje* desactiva solo el tiempo.
+- **Ajustes → Copia de seguridad automática** (#555, @moknik): una carpeta que no es una ruta completa (`\\nas\carpeta` en Linux, `smb://…`, un nombre solo) recibe un mensaje que dice qué introducir, en lugar de rechazarse como interna a la instalación de Mate. `//nas/carpeta` ahora se rechaza fuera de Windows: se tomaba por una carpeta local, así que en Docker y en el complemento la copia constaba como hecha y se quedaba dentro del contenedor. Si la tenías guardada, la próxima copia falla con ese motivo: introduce una carpeta montada o, en el complemento, una dentro de `/data`.
+
+### Novedades de la versión 5.13.1
 
 - **Ajustes → Copia de seguridad automática**: una copia que no supera la comprobación de integridad no se conserva, y no se quita ninguna copia anterior por ella. En la 5.13.0 se conservaba, y los reintentos de cada hora sobre una base de datos dañada podían sustituir todas las copias buenas. Los archivos que ya están en la carpeta no se tocan: si en la 5.13.0 la tarjeta decía *integrity check*, las copias escritas desde ese momento están dañadas.
 - **Restaurar la base de datos** conserva la contraseña puesta en *Ajustes → Acceso*. Antes, una copia anterior a la contraseña dejaba Mate abierto a la red. Si no hay contraseña puesta, vuelve la de la copia.
@@ -1671,6 +1676,16 @@ temperatura **desconocida** no dispara la preparación, y lo dice en el registro
   dos explican buena parte del consumo de un recorrido: subir cuesta energía, el frío cuesta
   autonomía. Los trayectos registrados antes de que esto existiera tienen un botón **Calcular la
   altimetría**, y la búsqueda automática se desactiva en *Ajustes → Valores por defecto de los trayectos → Altimetría y temperatura del viaje*.
+- **Viento y tiempo 🆕.** Con la misma traza GPS, Mate pregunta a Open-Meteo qué tiempo hacía durante el
+  trayecto. *Tiempo* es la condición más relevante, con la lluvia media por hora y la nubosidad;
+  *Viento* la velocidad media a 10 m, de dónde soplaba (la flecha indica hacia dónde) y la racha más
+  fuerte; *Viento en contra/a favor* la parte que soplaba contra el coche o por detrás, de media en el
+  recorrido: una ida y vuelta con viento constante queda cerca de cero. Los valores son horarios, así
+  que un trayecto corto tiene los de su hora. También se completan los trayectos ya registrados, hasta
+  doce cada cinco minutos; uno sin traza GPS, o de 300 m o menos, se queda con el guion. Se envían como
+  mucho cinco puntos del recorrido y los días del trayecto, solo con el interruptor de la altimetría
+  activado; *Ajustes → Valores por defecto de los trayectos → Viento y tiempo del viaje* desactiva solo
+  el tiempo.
 - **En movimiento y detenido 🆕.** Bajo la duración, el detalle la divide entre el tiempo en
   movimiento y el tiempo parado durante el trayecto (semáforos, atascos), según las lecturas de Mate
   tomadas cada pocos segundos. Una parada entre trayectos unidos no cuenta para ninguno de los dos,

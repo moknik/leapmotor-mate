@@ -1,8 +1,13 @@
 # LeapMotor Mate — Benutzerhandbuch
 
-> **Mate-Version:** v5.13.1 · **Sprache:** Deutsch
+> **Mate-Version:** v5.14.0 · **Sprache:** Deutsch
 
-## Neu in Version 5.13.1
+## Neu in Version 5.14.0
+
+- **Fahrten: Wind und Wetter** (#554, @moknik): Die Seite einer Fahrt zeigt das Wetter der Fahrt, den Wind mit seinen Böen und wie viel davon entlang der Strecke Gegen- oder Rückenwind war. Die Daten kommen von Open-Meteo, auch für die bereits aufgezeichneten Fahrten: Mate ergänzt sie von selbst, bis zu zwölf alle fünf Minuten. Es nutzt dieselbe GPS-Spur wie das Höhenprofil und läuft daher nur, solange dieser Schalter an ist; *Einstellungen → Fahrt-Standardwerte → Wind und Wetter der Fahrt* schaltet nur das Wetter ab.
+- **Einstellungen → Automatische Sicherung** (#555, @moknik): Ein Ordner, der kein vollständiger Pfad ist (`\\nas\freigabe` unter Linux, `smb://…`, ein bloßer Name), bekommt eine Meldung, die sagt, was einzugeben ist, statt als innerhalb der Mate-Installation abgelehnt zu werden. `//nas/freigabe` wird außerhalb von Windows jetzt abgelehnt: Es galt als lokaler Ordner, sodass die Sicherung in Docker und im Add-on als erledigt gemeldet wurde und im Container blieb. War es gespeichert, schlägt die nächste Sicherung mit diesem Grund fehl: Geben Sie einen eingebundenen Ordner an oder, im Add-on, einen innerhalb von `/data`.
+
+### Neu in Version 5.13.1
 
 - **Einstellungen → Automatische Sicherung**: Eine Kopie, die die Integritätsprüfung nicht besteht, wird nicht behalten, und keine ältere Sicherung wird dafür entfernt. In 5.13.0 wurde sie behalten, und die stündlichen Wiederholungen auf einer beschädigten Datenbank konnten alle guten Sicherungen ersetzen. Die Dateien im Ordner bleiben unangetastet: Stand in 5.13.0 auf der Karte *integrity check*, sind die ab diesem Moment geschriebenen Kopien beschädigt.
 - **Datenbank wiederherstellen** behält das in *Einstellungen → Zugang* gesetzte Passwort. Vorher ließ eine Sicherung, die älter als das Passwort war, Mate im Netz offen. Ist kein Passwort gesetzt, kommt das der Sicherung zurück.
@@ -1707,6 +1712,16 @@ Verbrauch (kWh/100 km), zurückgewonnene Energie** beim Bremsen und die geschät
   *Einstellungen → Fahrt-Standardwerte → Höhenprofil und Temperatur der Fahrt* abschalten. Ist der Schalter für die Außentemperatur an (siehe *Übersicht*), stammen
   die Temperaturen der Fahrt aus den **unterwegs** genommenen Messungen; diese nachträgliche Abfrage
   bleibt der Rückfall für ältere Fahrten 🆕.
+- **Wind und Wetter 🆕.** Mit derselben GPS-Spur fragt Mate Open-Meteo, wie das Wetter während der
+  Fahrt war. *Wetter* ist der bedeutendste Zustand, mit dem mittleren Regen pro Stunde und der
+  Bewölkung; *Wind* die mittlere Geschwindigkeit in 10 m Höhe, woher er wehte (der Pfeil zeigt, wohin)
+  und die stärkste Böe; *Gegen-/Rückenwind* der Teil, der dem Auto entgegen oder von hinten wehte, im
+  Mittel über die Strecke: Eine Hin- und Rückfahrt bei gleichmäßigem Wind liegt nahe null. Die Werte
+  sind stündlich, eine kurze Fahrt hat also die ihrer Stunde. Auch bereits aufgezeichnete Fahrten
+  werden ergänzt, bis zu zwölf alle fünf Minuten; eine ohne GPS-Spur oder mit höchstens 300 m behält
+  den Strich. Gesendet werden höchstens fünf Punkte der Strecke und die Tage der Fahrt, nur solange der
+  Schalter für das Höhenprofil an ist; *Einstellungen → Fahrt-Standardwerte → Wind und Wetter der Fahrt*
+  schaltet nur das Wetter ab.
 - **Fahrzeit und Standzeit 🆕.** Unter der Dauer teilt das Detail sie in Fahrzeit und Standzeit
   während der Fahrt (Ampeln, Stau), aus Mates Messungen im Abstand einiger Sekunden. Eine Pause
   zwischen zusammengeführten Fahrten zählt zu keinem von beiden, und eine Lücke in den Messungen
