@@ -28,6 +28,7 @@ import tuya_local
 log = logging.getLogger("ev_charger")
 
 _POLL_S = 60
+_MAX_KW = 11.0                     # the most the charger can give (3 × 16 A)
 _HOLD = timedelta(minutes=5)       # a power reading stands for at most this long
 _lock = threading.Lock()
 _bg_started = False
@@ -191,16 +192,36 @@ def car_slots(start_utc: datetime, end_utc: datetime) -> dict:
     return energy_slots([(t, s, p) for t, s, p, _ in samples(start_utc, end_utc)], start_utc, end_utc)
 
 
+def counter_delta(rows: list, start: datetime):
+    """kWh the session counter gained from `start` on, from readings (time, state, kW, kWh). Pure.
+
+    The counter runs from the moment the cable goes in, over every pause, so a charge is what it
+    GAINED: on 25/12/2026 the third charge of one session was billed the 43 kWh of all three. A
+    counter that falls has started a new session, from zero."""
+    base, gained = None, 0.0
+    for t, st, _kw, e in rows:
+        if e is None or not plugged(st):
+            continue
+        if t < start:
+            base = e
+            continue
+        if base is None:
+            # No reading from before: all of it only if it can have come since the start.
+            hours = (t - start).total_seconds() / 3600.0
+            base = 0.0 if e <= _MAX_KW * hours + 0.1 else e
+        gained += e - base if e >= base else e
+        base = e
+    return gained
+
+
 def wall_energy(start_utc: datetime, end_utc: datetime):
-    """kWh the charger delivered between two instants: its own session counter where it ran the
-    whole time, else the integral of its power readings. None without readings."""
+    """kWh the charger delivered between two instants: what its session counter gained, or the
+    integral of its power readings where that is more. None without readings."""
     rows = samples(start_utc, end_utc + timedelta(minutes=2))
     if not rows:
         return None
     integral = sum(energy_slots([(t, s, p) for t, s, p, _ in rows], start_utc, end_utc).values())
-    # The session counter only while charging: between sessions it still shows the LAST one.
-    sess = [e for t, s, p, e in rows if e is not None and t >= start_utc and charging(s)]
-    best = max(max(sess) if sess else 0.0, integral)
+    best = max(counter_delta(rows, start_utc), integral)
     return round(best, 3) if best > 0 else None
 
 
@@ -287,6 +308,11 @@ def poll_once(now=None) -> dict:
         raise
 
 
+def _aware(s) -> datetime:
+    d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
 def attach_wall_energy() -> int:
     """Give recent finished home charges without a wall figure the charger's energy, and price them
     again. Returns how many were updated."""
@@ -301,11 +327,7 @@ def attach_wall_energy() -> int:
                               (datetime.now(timezone.utc) - timedelta(days=3)).isoformat())).fetchall()
     n = 0
     for r in rows:
-        s = datetime.fromisoformat(str(r["started_at"]).replace("Z", "+00:00"))
-        e = datetime.fromisoformat(str(r["ended_at"]).replace("Z", "+00:00"))
-        s = s if s.tzinfo else s.replace(tzinfo=timezone.utc)
-        e = e if e.tzinfo else e.replace(tzinfo=timezone.utc)
-        kwh = wall_energy(s, e)
+        kwh = wall_energy(_aware(r["started_at"]), _aware(r["ended_at"]))
         if not kwh or kwh < 0.2:
             continue
         w = db_reader._conn_rw()
@@ -318,6 +340,36 @@ def attach_wall_energy() -> int:
         db_reader.update_charge_type(r["id"], "HOME")
         n += 1
         log.info("ev_charger: charge %s gets %.2f kWh from the charger", r["id"], kwh)
+    return n
+
+
+def recount_wall_energy() -> int:
+    """Once: charges stored with the whole session's energy (see counter_delta) get their own, and
+    their price again. Only a figure that is too high is touched, and a price the owner typed stays
+    (update_charge_type). Returns how many changed."""
+    first = first_sample_at()
+    if not first or db_reader.get_setting("charger_energy_recounted", "") == "1":
+        return 0
+    rows = db_reader._get().execute(
+        "SELECT id, started_at, ended_at, ac_energy_kwh FROM charges WHERE ended_at IS NOT NULL "
+        "AND ac_energy_kwh > 0 AND charge_type = 'AC' AND location_type = 'HOME' "
+        "AND merged_into_id IS NULL AND started_at >= ?", (first.isoformat(),)).fetchall()
+    n = 0
+    for r in rows:
+        kwh = wall_energy(_aware(r["started_at"]), _aware(r["ended_at"]))
+        if not kwh or r["ac_energy_kwh"] - kwh < 0.05:
+            continue
+        w = db_reader._conn_rw()
+        try:
+            w.execute("UPDATE charges SET ac_energy_kwh = ? WHERE id = ?",
+                      (kwh if kwh >= 0.2 else None, r["id"]))
+            w.commit()
+        finally:
+            w.close()
+        db_reader.update_charge_type(r["id"], "HOME")
+        n += 1
+        log.info("ev_charger: charge %s recounted, %.2f -> %.2f kWh", r["id"], r["ac_energy_kwh"], kwh)
+    db_reader.set_setting("charger_energy_recounted", "1")
     return n
 
 
@@ -335,6 +387,7 @@ def start_background() -> None:
                 continue
             try:
                 poll_once()
+                recount_wall_energy()
                 attach_wall_energy()
             except Exception as e:  # noqa: BLE001
                 log.debug("ev_charger poll failed: %s", e)

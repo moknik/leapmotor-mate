@@ -156,6 +156,74 @@ def test_a_home_charge_gets_the_chargers_energy_and_its_price(tmp_path, monkeypa
     assert sum(car.values()) == pytest.approx(3.6, abs=0.1)
 
 
+def test_a_charge_is_billed_what_the_counter_gained_not_the_whole_session():
+    """25/12/2026: the counter runs from plug-in over every pause."""
+    t0 = datetime(2026, 12, 25, 11, 10, tzinfo=timezone.utc)
+    m = lambda i: t0 + timedelta(minutes=i)
+    later = [(m(-1), 204, 0.0, 38.0), (m(1), 300, 3.0, 38.1), (m(60), 300, 3.0, 41.0), (m(61), 204, 0.0, 41.1)]
+    assert C.counter_delta(later, t0) == pytest.approx(3.1)
+    assert C.counter_delta(later[1:], t0) == pytest.approx(3.0)            # nothing read before it
+    fresh = [(m(-1), 101, 0.0, 41.1), (m(1), 300, 3.0, 0.1), (m(60), 300, 3.0, 3.0)]
+    assert C.counter_delta(fresh, t0) == pytest.approx(3.0)                # a new session
+    restarted = [(m(-1), 200, 0.0, 41.1), (m(1), 300, 3.0, 0.1), (m(60), 300, 3.0, 3.0)]
+    assert C.counter_delta(restarted, t0) == pytest.approx(3.0)            # the counter fell
+
+
+def test_charges_stored_with_the_whole_session_are_recounted_once(tmp_path, monkeypatch):
+    import db as D
+    import db_reader
+    pdb = D.Database(str(tmp_path / "r.db"))
+    monkeypatch.setattr(db_reader, "DB_PATH", str(tmp_path / "r.db"))
+    s = datetime(2026, 12, 25, 11, 10, tzinfo=timezone.utc)
+    ins = "INSERT INTO charges (id, vehicle_id, started_at, ended_at, energy_added_kwh, charge_type, location_type, ac_energy_kwh) VALUES (?, 1, ?, ?, ?, 'AC', 'HOME', ?)"
+    pdb._conn.execute("INSERT INTO vehicles (id, vin, car_type) VALUES (1, 'VIN1', 'B10')")
+    pdb._conn.execute(ins, (1, s.isoformat(), (s + timedelta(hours=1)).isoformat(), 2.4, 41.0))
+    b = s + timedelta(hours=3)
+    pdb._conn.execute(ins, (2, b.isoformat(), (b + timedelta(minutes=2)).isoformat(), 0.065, 41.1))
+    pdb._conn.commit()
+    C.store_sample(s - timedelta(minutes=1), {"101": 204, "102": json.dumps({"p": 0, "e": 380})})
+    for i in range(61):
+        C.store_sample(s + timedelta(minutes=i), {"101": 300, "102": json.dumps({"p": 30, "e": 380 + i // 2})})
+    C.store_sample(s + timedelta(minutes=61), {"101": 204, "102": json.dumps({"p": 0, "e": 410})})
+    C.store_sample(b - timedelta(minutes=1), {"101": 204, "102": json.dumps({"p": 0, "e": 410})})
+    C.store_sample(b, {"101": 300, "102": json.dumps({"p": 20, "e": 410})})
+    C.store_sample(b + timedelta(minutes=2), {"101": 204, "102": json.dumps({"p": 0, "e": 411})})
+    priced = []
+    monkeypatch.setattr(db_reader, "update_charge_type", lambda cid, t: priced.append(cid))
+    assert C.recount_wall_energy() == 2 and priced == [1, 2]
+    got = [r[0] for r in pdb._conn.execute("SELECT ac_energy_kwh FROM charges ORDER BY id")]
+    assert got[0] == pytest.approx(3.0, abs=0.1) and got[1] is None        # too little to measure
+    assert C.recount_wall_energy() == 0
+
+
+def test_a_car_at_its_limit_is_left_asleep_until_the_limit_goes_up(tmp_path, monkeypatch):
+    import command_client
+    import db as D
+    import db_reader
+    import home_meter as HM
+    import nt_charging as NT
+    from zoneinfo import ZoneInfo
+    D.Database(str(tmp_path / "l.db"))
+    monkeypatch.setattr(db_reader, "DB_PATH", str(tmp_path / "l.db"))
+    HM.store_hdo([{"day": "2026-12-25", "intervals": [["18:40", "21:40"]]}])
+    monkeypatch.setattr(NT, "_limit_seen", {"at": None, "limit": None})
+    sent, limit = [], {"charge_limit_percent": 86}
+    monkeypatch.setattr(C, "start_and_wake", lambda *a: sent.append("start"))
+    monkeypatch.setattr(db_reader, "log_command", lambda *a, **k: None)
+    monkeypatch.setattr(db_reader, "get_latest_status", lambda *a, **k: {"soc": 85.7})
+    monkeypatch.setattr(command_client, "get_charge_plan", lambda: limit)
+    monkeypatch.setitem(C._last, "parsed", {"state": 204})
+    at = lambda mi: datetime(2026, 12, 25, 18, 41, tzinfo=ZoneInfo("Europe/Prague")) + timedelta(minutes=mi)
+    assert NT.tick_charger(at(0)) == "charger: car at its limit" and sent == []
+    limit["charge_limit_percent"] = 100
+    assert NT.tick_charger(at(5)) == "charger: car at its limit"           # asked every ten minutes
+    assert NT.tick_charger(at(11)) == "charger: start" and sent == ["start"]
+    # an unknown limit never holds a charge back
+    monkeypatch.setattr(NT, "_limit_seen", {"at": None, "limit": None})
+    monkeypatch.setattr(command_client, "get_charge_plan", lambda: None)
+    assert NT.car_limit_reached(at(0)) is None
+
+
 def test_the_low_tariff_runs_on_the_charger_when_there_is_one(tmp_path, monkeypatch):
     import db as D
     import db_reader

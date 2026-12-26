@@ -111,6 +111,29 @@ def in_window(now_local: datetime, stored: dict) -> bool:
     return any(s + _MARGIN <= now_local < e - _MARGIN for s, e in windows(now_local, stored))
 
 
+_limit_seen = {"at": None, "limit": None}
+
+
+def car_limit_reached(now_local: datetime):
+    """The car's own charge limit when the battery already stands at it or less than 1 % below, else
+    None. Starting then only wakes the car and leaves a charge of a minute or two in the history
+    (25/12/2026). Asked again every ten minutes, so a limit raised during the window still counts."""
+    if _limit_seen["at"] and timedelta(0) <= now_local - _limit_seen["at"] < timedelta(minutes=10):
+        return _limit_seen["limit"]
+    soc = (db_reader.get_latest_status() or {}).get("soc")
+    if soc is None:
+        return None
+    try:
+        import command_client
+        limit = int((command_client.get_charge_plan() or {}).get("charge_limit_percent"))
+    except Exception:  # noqa: BLE001 — unknown limit: start, as before
+        return None
+    if float(soc) <= limit - 1:
+        return None
+    _limit_seen.update(at=now_local, limit=limit)
+    return limit
+
+
 def tick_charger(now_local: datetime) -> str:
     """The home charger does it: start a minute into the low tariff, stop a minute before it ends.
     A start is sent once per window, so a car that is full, or a charge the owner stopped, is left
@@ -139,6 +162,13 @@ def tick_charger(now_local: datetime) -> str:
         key = f"start {win.isoformat() if win else ''}"
         if ev_charger.plugged(state) and not ev_charger.charging(state) and state != 201 \
                 and db_reader.get_setting("nt_charging_charger_last", "") != key:
+            limit = car_limit_reached(now_local)
+            if limit is not None:
+                if db_reader.get_setting("nt_charging_full_window", "") != key:
+                    db_reader.set_setting("nt_charging_full_window", key)
+                    db_reader.set_setting("nt_charging_last_action",
+                                          f"{now_local.strftime('%d.%m. %H:%M')} → ⏸ limit {limit} %")
+                return "charger: car at its limit"
             ev_charger.start_and_wake()
             db_reader.set_setting("nt_charging_charger_last", key)
             db_reader.set_setting("nt_charging_last_action", f"{now_local.strftime('%d.%m. %H:%M')} → ▶ charger")
