@@ -9185,7 +9185,19 @@ def _web_listen_host() -> str:
 # command lost. The server has to outlive the client's pool.
 _KEEP_ALIVE_S = 30
 
+
+def _keep_listening_on_windows() -> None:
+    """Fork: Windows' default event loop closes the LISTENING socket when one connection is reset
+    before it is accepted (WinError 64, "Accept failed on a socket"): Mate keeps running, but nobody
+    can reach it until a restart. The selector loop just takes the next connection. Mate starts no
+    asyncio subprocess, the one thing that loop cannot do on Windows."""
+    if sys.platform == "win32":
+        import asyncio
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+
+
 if __name__ == "__main__":
     import uvicorn
+    _keep_listening_on_windows()
     port = int(os.environ.get("WEB_PORT", 4000))
     uvicorn.run("main:app", host=_web_listen_host(), port=port, reload=False, timeout_keep_alive=_KEEP_ALIVE_S)
