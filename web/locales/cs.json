@@ -2051,7 +2051,10 @@
     "cmp_need_regulated": "Vyplň v nastavení níže regulovanou část (NT a VT), jinak nabídky nejde porovnat.",
     "climate_control": "Ovládání",
     "dep_once_start": "nabíjet od",
-    "dep_once_start_hint": "„Nabíjet od“ je nepovinné: nabíjení pak začne v ten čas a běží až do odjezdu, i ve vysokém tarifu. Prázdné = Mate spočítá co nejpozdější začátek."
+    "dep_once_start_hint": "„Nabíjet od“ je nepovinné: nabíjení pak začne v ten čas a běží až do odjezdu, i ve vysokém tarifu. Prázdné = Mate spočítá co nejpozdější začátek.",
+    "dep_pause": "Dovolená do",
+    "dep_weekly": "Odjezdy v určitý den v týdnu",
+    "dep_weekly_hint": "V ten den platí místo běžného času. Když nízký tarif na cíl nestačí, nabíjí se i ve vysokém. Řádek smažeš volbou —. Během dovolené (včetně zadaného dne) se pravidelné odjezdy neplánují, jednorázové ano."
   },
   "months": {
     "full": [

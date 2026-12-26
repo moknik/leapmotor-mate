@@ -2051,7 +2051,10 @@
     "cmp_need_regulated": "Fill in the regulated part (NT and VT) in the settings below, otherwise the offers cannot be compared.",
     "climate_control": "Sterowanie",
     "dep_once_start": "charge from",
-    "dep_once_start_hint": "“Charge from” is optional: charging then starts at that time and runs until the departure, in the high tariff too. Empty = Mate works out the latest start."
+    "dep_once_start_hint": "“Charge from” is optional: charging then starts at that time and runs until the departure, in the high tariff too. Empty = Mate works out the latest start.",
+    "dep_pause": "On holiday until",
+    "dep_weekly": "Departures on a given weekday",
+    "dep_weekly_hint": "Goes before the workday/weekend time on that day. When the low tariff is too short for the target, the high tariff is used too. Choose — to delete a row. While on holiday (that day included) no regular departure is planned; one-off ones are."
   },
   "months": {
     "full": [

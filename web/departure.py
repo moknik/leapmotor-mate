@@ -28,10 +28,14 @@ log = logging.getLogger("departure")
 DEFAULT = {"enabled": False, "target_soc": 80, "workday": "", "weekend": "", "holiday": "weekend",
            "once": [],                # [{"at": "YYYY-MM-DDTHH:MM", "target": 100, "warm": true, "start": "04:00"}, …]: one-off
                                       # departures; "start" (optional) = charge from then, whatever the plan
+           "weekly": [],              # [{"day": 1, "at": "04:50", "target": 100, "warm": true, "start": ""}, …]: a weekday
+                                      # (0 = Monday) with a departure of its own instead of the workday/weekend one
+           "pause_until": "",         # YYYY-MM-DD: holidays — no regular departure up to and including this day
            "precondition": {"enabled": False, "minutes": 20, "below_c": 8, "cool_above_c": 26, "temp": 22,
                             "seats": True, "steering": True}}
 _DEFAULT_PACK_KW = 2.3
 _MARGIN = 1.15
+_FULL_SPARE_H = 1.0                   # ready this much sooner when the target is 100 %: the last per cent are slow
 
 
 def settings() -> dict:
@@ -90,18 +94,32 @@ def next_departure(now_local: datetime, s: dict):
     return regular
 
 
-def target_for(dep, now_local, s) -> float:
+def entry_for(dep, now_local, s) -> dict:
+    """The one-off or weekday row this departure comes from, {} for the plain workday/weekend one. Pure."""
     one, entry = _once_next(now_local, s)
-    if one and dep == one and (entry or {}).get("target"):
-        return float(entry["target"])
-    return float(s["target_soc"])
+    if one and dep == one:
+        return entry or {}
+    row = _weekly_row(dep.date(), s) if dep else None
+    return row if row and _hm(row.get("at")) == (dep.hour, dep.minute) else {}
+
+
+def _weekly_row(d, s: dict):
+    """The weekday's own row, None without one or on a public holiday (that goes by `holiday`)."""
+    import climate_plan
+    if climate_plan.holiday_name(d):
+        return None
+    return next((r for r in s.get("weekly") or [] if isinstance(r, dict) and r.get("day") == d.weekday()
+                 and _hm(r.get("at"))), None)
+
+
+def target_for(dep, now_local, s) -> float:
+    return float(entry_for(dep, now_local, s).get("target") or s["target_soc"])
 
 
 def start_for(dep, now_local, s):
-    """The owner's own charging start for a one-off departure (the last such time before it), else
-    None. Pure."""
-    one, entry = _once_next(now_local, s)
-    hm = _hm((entry or {}).get("start")) if one and dep == one else None
+    """The owner's own charging start for a one-off or weekday departure (the last such time before
+    it), else None. Pure."""
+    hm = _hm(entry_for(dep, now_local, s).get("start"))
     if not hm:
         return None
     at = dep.replace(hour=hm[0], minute=hm[1], second=0, microsecond=0)
@@ -112,7 +130,12 @@ def _next_regular(now_local: datetime, s: dict):
     import climate_plan
     for off in range(0, 8):
         d = (now_local + timedelta(days=off)).date()
-        if climate_plan.holiday_name(d):
+        if d.isoformat() <= str(s.get("pause_until") or ""):
+            continue
+        row = _weekly_row(d, s)
+        if row:
+            hm = _hm(row["at"])
+        elif climate_plan.holiday_name(d):
             key = s.get("holiday") or "weekend"
             hm = _hm(s.get("weekend")) if key == "weekend" else _hm(key)
         else:
@@ -192,7 +215,7 @@ def current_plan(now_local=None):
     target = target_for(dep, now_local, s)
     need = max(0.0, (target - float(soc)) / 100.0 * capacity_kwh())
     kw = pack_kw_recent()
-    hours = need / kw * _MARGIN if need > 0 else 0.0
+    hours = need / kw * _MARGIN + (_FULL_SPARE_H if target >= 100 else 0.0) if need > 0 else 0.0
     stored = home_meter.hdo_days()
     wins = nt_charging.windows(now_local, stored) if stored else []
     margin = timedelta(minutes=1)
@@ -278,7 +301,7 @@ def limit_tick(now_local=None) -> str | None:
         if datetime.fromisoformat(raised["until"]) <= now_local:
             back = int(raised["before"])
             s = settings()
-            if s["enabled"] and any(_hm(s.get(k)) for k in ("workday", "weekend", "holiday")):
+            if s["enabled"] and any(_hm(s.get(k)) for k in ("workday", "weekend", "holiday")) or s["enabled"] and s["weekly"]:
                 back = min(back, int(s["target_soc"]))      # the everyday target, once there is one
             ok, msg = command_client.set_charge_limit(back)
             db_reader.log_command(f"departure limit back to {back} %", "ok" if ok else f"failed: {msg}")
@@ -310,8 +333,7 @@ def precondition_tick(now_local=None) -> str | None:
     tz = db_reader._local_tz()
     now_local = now_local or datetime.now(tz)
     dep = next_departure(now_local, s)
-    one, entry = _once_next(now_local, s)
-    forced = bool(one and dep == one and (entry or {}).get("warm"))
+    forced = bool(dep and entry_for(dep, now_local, s).get("warm"))
     if not (s["enabled"] and (p.get("enabled") or forced)):
         return None
     if not dep:

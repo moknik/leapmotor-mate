@@ -3945,6 +3945,9 @@ async def departure_settings(request: Request):
             return float(str(form.get(k)).replace(",", "."))
         except (TypeError, ValueError):
             return d
+
+    def hm_ok(v):
+        return bool(re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", (v or "").strip()))
     from datetime import datetime as _dt
     now_iso = _dt.now(db_reader._local_tz()).strftime("%Y-%m-%dT%H:%M")
     once = []
@@ -3961,8 +3964,20 @@ async def departure_settings(request: Request):
             once.append({"at": oa, "target": tgt, "warm": str(i) in warm_rows}
                         | ({"start": st} if re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", st) else {}))
     once.sort(key=lambda o: o["at"])
+    weekly, w_warm, w_start = [], set(form.getlist("weekly_warm")), form.getlist("weekly_start")
+    for i, (wd, wa, wt) in enumerate(zip(form.getlist("weekly_day"), form.getlist("weekly_at"), form.getlist("weekly_target"))):
+        if re.fullmatch(r"[0-6]", wd or "") and hm_ok(wa) and int(wd) not in {r["day"] for r in weekly}:
+            try:
+                tgt = max(50, min(100, int(float(str(wt).replace(",", ".")))))
+            except ValueError:
+                tgt = 100
+            weekly.append({"day": int(wd), "at": wa.strip(), "target": tgt, "warm": str(i) in w_warm}
+                          | ({"start": w_start[i].strip()} if i < len(w_start) and hm_ok(w_start[i]) else {}))
+    weekly.sort(key=lambda r: r["day"])
+    pause = (form.get("dep_pause") or "").strip()
     s = {"enabled": form.get("dep_enabled") in ("1", "on"), "target_soc": max(50, min(100, int(num("dep_target", 80)))),
-         "once": once,
+         "once": once, "weekly": weekly,
+         "pause_until": pause if re.fullmatch(r"\d{4}-\d{2}-\d{2}", pause) else "",
          "workday": hm("dep_workday"), "weekend": hm("dep_weekend"),
          "holiday": "weekend" if form.get("dep_holiday_like") in ("1", "on") else hm("dep_holiday"),
          "precondition": {"enabled": form.get("pre_enabled") in ("1", "on"), "minutes": max(5, min(60, int(num("pre_minutes", 20)))),

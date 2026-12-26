@@ -238,3 +238,60 @@ def test_the_limit_goes_back_to_the_everyday_target(home, monkeypatch):
     sent = []
     monkeypatch.setattr(command_client, "set_charge_limit", lambda p: (sent.append(p) or (True, "")))
     assert DP.limit_tick(at(27, 10, 1)) == "limit back to 80 %" and sent == [80]
+
+
+WEEK = {"enabled": True, "target_soc": 80, "workday": "07:00", "pause_until": "2027-01-04",
+        "weekly": [{"day": 0, "at": "07:00", "target": 90, "warm": False},
+                   {"day": 1, "at": "04:50", "target": 100, "warm": True}]}
+jan = lambda d, h, m=0: datetime(2027, 1, d, h, m, tzinfo=PRG)  # noqa: E731
+
+
+def test_a_weekday_has_its_own_departure_and_holidays_have_none():
+    s = json.loads(json.dumps(dict(DP.DEFAULT, **WEEK)))
+    assert DP.next_departure(at(28, 20), s) is None                      # on holiday, the 5th over a week away
+    assert DP.next_departure(jan(3, 20), s) == jan(5, 4, 50)             # Monday is still off
+    assert DP.target_for(jan(5, 4, 50), jan(4, 20), s) == 100 and DP.entry_for(jan(5, 4, 50), jan(4, 20), s)["warm"]
+    assert DP.next_departure(jan(5, 5), s) == jan(6, 7)                  # Wednesday: the plain workday
+    assert DP.target_for(jan(6, 7), jan(5, 5), s) == 80
+    assert DP.target_for(jan(11, 7), jan(10, 20), s) == 90               # Monday's own target
+    s["weekly"][1]["day"] = 4                                            # a public holiday goes by the holiday rule
+    s["pause_until"] = "2026-12-31"
+    assert DP.next_departure(at(31, 20), s) == jan(4, 7)
+
+
+def test_the_high_tariff_helps_when_the_low_one_is_too_short(home, monkeypatch):
+    import nt_charging as NT
+    db_reader.set_setting("departure", json.dumps(WEEK))
+    monkeypatch.setattr(db_reader, "get_latest_status", lambda: {"soc": 70.0})
+    monkeypatch.setattr(db_reader, "get_vehicle", lambda *a: ({"battery_kwh": 65.0}, None))
+    monkeypatch.setattr(DP, "pack_kw_recent", lambda: 2.4)
+    monkeypatch.setattr(HM, "hdo_days", lambda *a: {"x": 1})
+    monkeypatch.setattr(NT, "windows", lambda *a: [(jan(4, 23), jan(5, 2)), (jan(5, 3), jan(5, 4, 50))])
+    p = DP.current_plan(jan(4, 18))
+    assert p["target"] == 100
+    planned = sum((b - a for a, b in p["intervals"]), timedelta())
+    assert planned == timedelta(hours=p["hours"]) and p["hours"] == pytest.approx(19.5 / 2.4 * 1.15 + 1)
+    low = [(jan(4, 23, 1), jan(5, 1, 59)), (jan(5, 3, 1), jan(5, 4, 49))]
+    assert planned > sum((b - a for a, b in low), timedelta())
+    db_reader.set_setting("departure", json.dumps(dict(WEEK, workday="")))
+    db_reader.set_setting("departure_limit_raised", json.dumps({"before": 90, "until": jan(5, 5, 20).isoformat()}))
+    import command_client
+    monkeypatch.setattr(command_client, "set_charge_limit", lambda p: (True, ""))
+    assert DP.limit_tick(jan(5, 5, 21)) == "limit back to 80 %"
+
+
+def test_the_form_keeps_the_weekdays(home):
+    from fastapi.testclient import TestClient
+    import main as WM
+    db_reader.set_setting("setup_complete", "1")
+    c = TestClient(WM.app)
+    c.post("/api/departure/settings", data={"dep_enabled": "1", "dep_pause": "2027-01-04", "weekly_day": ["3", "1", "", "1"],
+                                            "weekly_at": ["04:50", "04:50", "", "09:00"], "weekly_target": ["100"] * 4,
+                                            "weekly_warm": ["0"], "weekly_start": ["", "18:00", "", ""]})
+    s = DP.settings()
+    assert s["pause_until"] == "2027-01-04"
+    assert s["weekly"] == [{"day": 1, "at": "04:50", "target": 100, "warm": False, "start": "18:00"},
+                           {"day": 3, "at": "04:50", "target": 100, "warm": True}]
+    db_reader.set_setting("charger_enabled", "1")
+    html = c.get("/charges").text
+    assert 'name="weekly_day"' in html and 'value="2027-01-04"' in html and 'value="18:00"' in html

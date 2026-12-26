@@ -126,6 +126,20 @@
         <label>{{ t('plan_workday') }}<br><input type="time" name="dep_workday" value="{{ dep.workday }}" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
         <label>{{ t('plan_weekend') }}<br><input type="time" name="dep_weekend" value="{{ dep.weekend }}" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
         <label class="flex items-center gap-1"><input type="checkbox" name="dep_holiday_like" value="1" {% if dep.holiday == 'weekend' %}checked{% endif %}> {{ t('plan_holiday') }} {{ t('plan_like_weekend') }}</label>
+        <label>{{ t('dep_pause') }}<br><input type="date" name="dep_pause" value="{{ dep.pause_until }}" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
+      </div>
+      <div class="border-t border-slate-800 pt-2 space-y-1">
+        <div class="text-slate-300">📅 {{ t('dep_weekly') }}</div>
+        {% for r in dep.weekly + [{}, {}] %}
+        <div class="flex flex-wrap gap-3 items-center">
+          <select name="weekly_day" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"><option value="">—</option>{% for n in range(7) %}<option value="{{ n }}" {% if r.get('day') == n %}selected{% endif %}>{{ t('meter_wd_' ~ n) }}</option>{% endfor %}</select>
+          <input type="time" name="weekly_at" value="{{ r.get('at', '') }}" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white">
+          <label><input type="number" name="weekly_target" min="50" max="100" value="{{ r.get('target', 100) }}" class="w-16 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"> %</label>
+          <label class="flex items-center gap-1"><input type="checkbox" name="weekly_warm" value="{{ loop.index0 }}" {% if r.get('warm') %}checked{% endif %}> {{ t('dep_once_warm') }}</label>
+          <label>{{ t('dep_once_start') }} <input type="time" name="weekly_start" value="{{ r.get('start', '') }}" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-white"></label>
+        </div>
+        {% endfor %}
+        <div class="text-slate-500">{{ t('dep_weekly_hint') }}</div>
       </div>
       <div class="border-t border-slate-800 pt-2 space-y-1">
         <div class="text-slate-300">✳️ {{ t('dep_once') }}</div>
