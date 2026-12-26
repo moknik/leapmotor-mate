@@ -1696,6 +1696,8 @@
     "auto_backup_last_failed": "A última cópia falhou",
     "auto_backup_never": "Ainda não foi feita nenhuma cópia.",
     "auto_backup_in_folder": "Cópias na pasta",
+    "auto_backup_full_path": "Indique o caminho completo de uma pasta na máquina onde o Mate corre. Em Docker é um caminho dentro do contentor, por exemplo /backup para um volume montado. Uma partilha de rede escrita como \\\\nas\\partilha só funciona quando o Mate corre em Windows; caso contrário, monte-a primeiro e indique a pasta onde está montada.",
+    "auto_backup_full_path_addon": "Indique o caminho completo de uma pasta dentro de /data, por exemplo /data/backup. O add-on não consegue chegar sozinho a uma partilha de rede (\\\\nas\\partilha, smb://…): a cópia de segurança do Home Assistant leva /data para o seu NAS.",
     "auto_backup_need_dir": "Escolha primeiro uma pasta.",
     "auto_backup_dir_hint_addon": "No add-on do Home Assistant só uma pasta dentro de /data sobrevive a uma atualização ou reinstalação, p. ex. /data/backup. Para levar as cópias para fora da máquina, inclua o add-on nas cópias de segurança do Home Assistant.",
     "auto_backup_own_folder": "Escolha uma pasta fora da instalação do Mate: lá dentro a cópia e a chave poderiam ser descarregadas da página web do Mate.",

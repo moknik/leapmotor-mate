@@ -58,3 +58,51 @@ def test_every_language_has_both_reasons(lang):
     assert t("auto_backup_own_folder") != "auto_backup_own_folder"
     assert t("auto_backup_data_folder") != "auto_backup_data_folder"
     assert t("auto_backup_own_folder") != t("auto_backup_data_folder")
+
+
+# #542 (@ikorpershoek): a network path typed as on Windows, or as a URL, is not a path on a Linux
+# machine. It was resolved against Mate's working folder, inside the install in Docker and the
+# add-on, and refused as "inside Mate's installation" — true of the resolved path, useless to the
+# person who typed it. Such a path now gets a message of its own that says what is wrong.
+
+@pytest.mark.parametrize("folder", ["backup", "smb://nas/mate", "nas/share/mate"]
+                         + ([] if os.name == "nt" else [r"\\nas\mate", "//nas/mate"]))
+def test_a_path_that_is_not_full_says_so(client, folder):
+    t = i18n.get_t(db_reader.get_language())
+    html = _save(client, folder)
+    assert t("auto_backup_full_path") in html
+    assert t("auto_backup_own_folder") not in html
+    assert db_reader.get_setting("auto_backup_dir", "") == ""
+
+
+@pytest.mark.parametrize("addon", [False, True])
+def test_only_the_add_on_gets_the_add_on_advice(client, monkeypatch, addon):
+    monkeypatch.setattr(main.auth, "is_addon", lambda: addon)
+    t = i18n.get_t(db_reader.get_language())
+    html = _save(client, "smb://nas/mate")
+    assert (t("auto_backup_full_path_addon") in html) == addon
+    assert (t("auto_backup_full_path") in html) != addon
+
+
+@pytest.mark.skipif(os.name != "nt", reason="a UNC path is a full path only on Windows")
+def test_a_windows_network_path_is_a_full_path_on_windows():
+    import auto_backup
+    for share in (r"\\nas\mate", "//nas/mate"):
+        assert auto_backup.refused_folder(share) != auto_backup.REFUSED_NOT_FULL
+
+
+@pytest.mark.skipif(os.name == "nt", reason="//nas/share is a network share on Windows")
+def test_a_share_with_forward_slashes_is_not_taken_for_a_local_folder():
+    """On Linux //nas/mate is the local /nas/mate: the backup was reported as done and stayed
+    inside the container."""
+    import auto_backup
+    assert auto_backup.refused_folder("//nas/mate") == auto_backup.REFUSED_NOT_FULL
+    assert auto_backup.refused_folder("/nas/mate") == ""
+
+
+@pytest.mark.parametrize("lang", ["en", "it", "fr", "de", "pl", "pt-PT", "nl", "es", "cs", "hr"])
+def test_every_language_explains_a_full_path(lang):
+    t = i18n.get_t(lang)
+    everywhere, addon = t("auto_backup_full_path"), t("auto_backup_full_path_addon")
+    assert "Windows" in everywhere and "Docker" in everywhere and "Home Assistant" not in everywhere
+    assert "/data/backup" in addon and "Home Assistant" in addon
