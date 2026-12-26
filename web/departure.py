@@ -198,9 +198,58 @@ def current_plan(now_local=None):
     margin = timedelta(minutes=1)
     wins = [(a + margin, b - margin) for a, b in wins if b - a > 3 * margin]
     start = start_for(dep, now_local, s)      # the owner's start: straight through to the departure
+    ivs = [(start, dep)] if start else plan_charge(now_local, dep, hours, wins)
+    held = _held(dep)
+    if held:
+        ivs = merge(ivs + held) if not start else ivs
+    elif float(soc) > target - _WORTH_SOC and not (start and target >= 100):
+        ivs = []                              # reached, or so little missing that a start is not worth it
     return {"departure": dep, "target": target, "soc": soc, "need_kwh": need, "pack_kw": kw,
-            "hours": hours, "start": start,
-            "intervals": [(start, dep)] if start else plan_charge(now_local, dep, hours, wins)}
+            "hours": hours, "start": start, "intervals": ivs}
+
+
+# ── a charge that has begun keeps its start ──────────────────────────────────────────────────────
+# The plan is worked out again every minute from what is still missing, so its start kept moving a
+# little ahead of the running charge: the charger would have been stopped and started all night (46
+# times in a simulated one, 26/12/2026). What the charge began with is therefore kept to the target.
+
+_HELD_KEY = "departure_charge_held"
+_WORTH_SOC = 1.0
+
+
+def merge(intervals: list) -> list:
+    """Overlapping or touching intervals joined, in order. Pure."""
+    out = []
+    for a, b in sorted(intervals):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
+def _held(dep) -> list:
+    try:
+        h = json.loads(db_reader.get_setting(_HELD_KEY, "") or "{}")
+        if h.get("departure") != dep.isoformat():
+            return []
+        return [(datetime.fromisoformat(a).astimezone(dep.tzinfo), datetime.fromisoformat(b).astimezone(dep.tzinfo))
+                for a, b in h["intervals"]]
+    except (ValueError, KeyError, TypeError):
+        return []
+
+
+def hold(plan) -> None:
+    """The charge of this plan runs: keep its intervals until the target or the departure."""
+    if not _held(plan["departure"]):
+        db_reader.set_setting(_HELD_KEY, json.dumps(
+            {"departure": plan["departure"].isoformat(),
+             "intervals": [[a.isoformat(), b.isoformat()] for a, b in plan["intervals"]]}))
+
+
+def release() -> None:
+    if db_reader.get_setting(_HELD_KEY, ""):
+        db_reader.set_setting(_HELD_KEY, "")
 
 
 def should_charge(now_local, plan) -> bool:
@@ -216,7 +265,7 @@ def should_charge(now_local, plan) -> bool:
 def limit_tick(now_local=None) -> str | None:
     """The car stops at its own charge limit, so a departure target above it raises the limit for
     the last day (from when the plan starts, 26 h before) and gives the old one back after the
-    departure. The rest of the time the car keeps charging to its usual limit."""
+    departure — or the everyday target when regular departures are set and it is lower. The rest of the time the car keeps charging to its usual limit."""
     import command_client
     tz = db_reader._local_tz()
     now_local = now_local or datetime.now(tz)
@@ -227,11 +276,15 @@ def limit_tick(now_local=None) -> str | None:
         raised = None
     if raised:
         if datetime.fromisoformat(raised["until"]) <= now_local:
-            ok, msg = command_client.set_charge_limit(int(raised["before"]))
-            db_reader.log_command(f"departure limit back to {raised['before']} %", "ok" if ok else f"failed: {msg}")
+            back = int(raised["before"])
+            s = settings()
+            if s["enabled"] and any(_hm(s.get(k)) for k in ("workday", "weekend", "holiday")):
+                back = min(back, int(s["target_soc"]))      # the everyday target, once there is one
+            ok, msg = command_client.set_charge_limit(back)
+            db_reader.log_command(f"departure limit back to {back} %", "ok" if ok else f"failed: {msg}")
             if ok:
                 db_reader.set_setting("departure_limit_raised", "")
-                return f"limit back to {raised['before']} %"
+                return f"limit back to {back} %"
         return None
     plan = current_plan(now_local)
     if not plan or plan["target"] <= 0:

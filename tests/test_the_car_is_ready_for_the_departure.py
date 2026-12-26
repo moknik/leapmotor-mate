@@ -202,3 +202,39 @@ def test_the_form_keeps_the_charging_start(home):
     c.post("/api/departure/settings", data={"dep_enabled": "1", "once_at": ["2099-01-01T09:30", "2099-01-02T09:30"],
                                             "once_target": ["100", "100"], "once_start": ["04:00", "x"]})
     assert [o.get("start") for o in DP.settings()["once"]] == ["04:00", None]
+
+
+@pytest.mark.parametrize("real_kw", [3.0, 2.4, 1.8])
+def test_a_night_of_charging_is_one_start_per_window(home, monkeypatch, real_kw):
+    """The plan is worked out again every minute; the running charge must not be cut by it."""
+    import ev_charger
+    import nt_charging as NT
+    wins = [(at(28, 22, 40), at(29, 2)), (at(29, 3), at(29, 7, 30))]
+    db_reader.set_setting("departure", json.dumps({"enabled": True, "target_soc": 80, "workday": "07:00"}))
+    car = {"soc": 62.0, "on": False, "starts": 0}
+    monkeypatch.setattr(db_reader, "get_latest_status", lambda: {"soc": round(car["soc"], 1)})
+    monkeypatch.setattr(db_reader, "get_vehicle", lambda *a: ({"battery_kwh": 65.0}, None))
+    monkeypatch.setattr(DP, "pack_kw_recent", lambda: 2.4)
+    monkeypatch.setattr(HM, "hdo_days", lambda *a: {"x": 1})
+    monkeypatch.setattr(NT, "windows", lambda *a: wins)
+    monkeypatch.setattr(NT, "car_limit_reached", lambda *a: None)
+    monkeypatch.setattr(ev_charger, "start_and_wake", lambda *a: car.update(on=True, starts=car["starts"] + 1))
+    monkeypatch.setattr(ev_charger, "stop", lambda: car.update(on=False))
+    now, first = at(28, 19), None
+    while now < at(29, 7):
+        monkeypatch.setitem(ev_charger._last, "parsed", {"state": 300 if car["on"] else 204})
+        NT.tick_charger(now)
+        first = first or (now if car["on"] else None)
+        car["soc"] += real_kw / 60 / 65 * 100 if car["on"] else -0.0005      # idle, it loses a little
+        now += timedelta(minutes=1)
+    assert first > at(28, 23) and car["starts"] <= 2                         # late, once per low-tariff window
+    assert car["soc"] >= (79.5 if real_kw >= 2.4 else 75)
+
+
+def test_the_limit_goes_back_to_the_everyday_target(home, monkeypatch):
+    import command_client
+    db_reader.set_setting("departure", json.dumps(dict(ONCE, target_soc=80, workday="07:00")))
+    db_reader.set_setting("departure_limit_raised", json.dumps({"before": 90, "until": at(27, 10).isoformat()}))
+    sent = []
+    monkeypatch.setattr(command_client, "set_charge_limit", lambda p: (sent.append(p) or (True, "")))
+    assert DP.limit_tick(at(27, 10, 1)) == "limit back to 80 %" and sent == [80]

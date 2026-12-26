@@ -155,6 +155,10 @@ def tick_charger(now_local: datetime) -> str:
         log.warning("departure plan failed: %s", e)
     if plan is not None:
         inside = departure.should_charge(now_local, plan)
+        if inside:
+            departure.hold(plan)
+        elif plan["soc"] >= plan["target"]:
+            departure.release()
         win = next((a for a, b in plan["intervals"] if a <= now_local < b), None)
     else:
         inside = in_window(now_local, stored)
