@@ -4190,7 +4190,7 @@ def _ac_temps_html(p: dict) -> str:
     chips = "".join(
         f"<button type='button' data-c='{c}' class='{chip} "
         f"{'bg-brand border-brand text-white' if c == cur else 'border-slate-700 text-slate-300'}'>{c}</button>"
-        for c in temps)
+        for c in temps if c >= 16)     # frost guard (8–15 °C) stays within reach of −
     return (f"<div class='ac-temps mt-3' data-pod='{_h.escape(p['id'])}' data-cur='{cur}' data-was='{cur}' data-min='{temps[0]}' data-max='{temps[-1]}'>"
             f"<div class='flex items-center gap-3 mb-2'><button type='button' data-step='-1' class='{step}'>−</button>"
             f"<span class='text-2xl font-semibold text-white'><span class='ac-value'>{cur}</span> °C</span>"
