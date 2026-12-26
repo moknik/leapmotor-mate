@@ -1314,7 +1314,7 @@ def _trip_weather_view(trip_id: int):
         logging.getLogger("trip_weather").debug("weather view skipped: %s", e)
         return None
     if w:
-        w["group"] = trip_weather.weather_group(w.get("weather_code"))
+        w["group"] = trip_weather.weather_group(w.get("weather_code"), w.get("cloud_pct"))
         w["icon"] = trip_weather.WEATHER_ICON.get(w["group"] or "", "")
         w["compass"] = trip_weather.compass(w.get("wind_dir_deg"))
     return w
@@ -3916,12 +3916,16 @@ async def save_outside_temp(request: Request):
 
 @app.post("/api/settings/elevation", response_class=HTMLResponse)
 async def save_elevation(request: Request):
-    """The switch for the lookup of a trip's elevation and temperature (elevation_enrich): a few
-    minutes after a trip ends its GPS track goes to Open-Meteo. On unless switched off here; the
-    'Calculate elevation' button on a trip's page looks that one trip up either way."""
+    """The switches for what a trip's GPS track is sent to Open-Meteo for, a few minutes after it
+    ends: elevation and temperature (elevation_enrich), and with that on also wind and weather
+    (trip_weather). On unless switched off here; the 'Calculate elevation' button on a trip's page
+    looks that one trip up either way."""
     form = await request.form()
     val = "1" if form.get("elevation_enabled") in ("1", "on", "true") else "0"
     db_reader.set_setting("elevation_enabled", val)
+    if val == "1":      # with the track kept at home the weather box is greyed out and not submitted
+        db_reader.set_setting("trip_weather_enabled",
+                              "1" if form.get("trip_weather_enabled") in ("1", "on", "true") else "0")
     t = i18n.get_t(db_reader.get_language())
     return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("retention_saved")}</span>')
 

@@ -7,6 +7,7 @@ import pytest
 pytest.importorskip("fastapi", reason="web needs fastapi (absent in the minimal CI test env)")
 import db as D
 import db_reader
+import replayed_trips
 import trip_weather as TW
 
 
@@ -84,12 +85,54 @@ def test_old_trips_go_to_the_archive(monkeypatch):
     old = datetime.now(timezone.utc) - timedelta(days=400)
     new = datetime.now(timezone.utc) - timedelta(days=2)
     for t in (old, new):
-        TW.fetch([{"latitude": 50.0, "longitude": 15.0, "recorded_at": t.isoformat()}] * 2)
-    assert "archive-api" in asked[0] and "start_date" in asked[0]
-    assert "api.open-meteo.com/v1/forecast" in asked[1] and "past_days" in asked[1]
+        with pytest.raises(TW.Unreachable):
+            TW.fetch([{"latitude": 50.0, "longitude": 15.0, "recorded_at": t.isoformat()}] * 2)
+    assert "archive-api" in asked[0]
+    assert "api.open-meteo.com/v1/forecast" in asked[1]
+    # both ask for the days of the drive only, not for everything since
+    for url, t in zip(asked, (old, new)):
+        assert f"start_date={t.date()}" in url and f"end_date={(t + timedelta(hours=1)).date()}" in url
+        assert "past_days" not in url
 
 
-# ── stored, read back, handed to MCP ──────────────────────────────────────────────────────────
+def test_a_drive_before_midnight_asks_for_the_next_day_too(monkeypatch):
+    asked = []
+
+    def _open(req, timeout):
+        asked.append(req.full_url)
+        raise OSError("offline")
+
+    monkeypatch.setattr(TW.urllib.request, "urlopen", _open)
+    day = (datetime.now(timezone.utc) - timedelta(days=3)).replace(hour=23, minute=5)
+    with pytest.raises(TW.Unreachable):
+        TW.fetch([{"latitude": 50.0, "longitude": 15.0, "recorded_at": day.isoformat()}] * 2)
+    assert f"end_date={(day + timedelta(days=1)).date()}" in asked[0]
+
+
+@pytest.mark.parametrize("minute", [0, 5, 29, 31, 55])
+def test_rain_gusts_and_code_come_from_the_end_of_the_hour_driven(minute):
+    """Open-Meteo's precipitation, gusts and weather code describe the hour before their time stamp:
+    any drive between 8 and 9 has its rain in the 09:00 slot. Wind, cloud and humidity are readings
+    at the hour, so those come from the nearest one."""
+    t0 = datetime(2026, 12, 20, 7, tzinfo=timezone.utc)
+    h = _hourly(t0, 4, 10.0, 0)["hourly"]                              # 07:00 08:00 09:00 10:00
+    h["precipitation"], h["weather_code"] = [0.0, 0.0, 2.5, 0.0], [3, 3, 63, 3]
+    h["wind_gusts_10m"], h["wind_speed_10m"] = [1, 2, 33, 4], [5, 10, 20, 30]
+    at = datetime(2026, 12, 20, 8, minute, tzinfo=timezone.utc)
+    track = [{"latitude": 50.0 + i * 0.01, "longitude": 15.0, "recorded_at": at.isoformat()} for i in range(2)]
+    w = TW.summarise(track, [{"hourly": h}], [0, 0])
+    assert (w["precip_mm"], w["weather_code"], w["gust_kmh"]) == (2.5, 63, 33)
+    assert w["wind_kmh"] == (10 if minute < 30 else 20)
+
+
+def test_a_dry_sky_is_named_after_the_cloud_shown_beside_it():
+    assert TW.weather_group(2, 92.0) == "overcast"
+    assert TW.weather_group(3, 50.0) == "partly" and TW.weather_group(3, 5.0) == "clear"
+    assert TW.weather_group(61, 5.0) == "rain" and TW.weather_group(45, 5.0) == "fog"
+    assert TW.weather_group(2) == "partly"                             # no cover known: the code's name
+
+
+# ── stored and read back ──────────────────────────────────────────────────────────
 
 def _setup(tmp_path, monkeypatch):
     pdb = D.Database(str(tmp_path / "t.db"))
@@ -140,6 +183,83 @@ def test_a_failed_lookup_is_retried_only_a_few_times(tmp_path, monkeypatch):
     assert TW.trips_needing_weather() == []
 
 
+def _sweep(monkeypatch, urlopen):
+    monkeypatch.setattr(TW.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(TW.time, "sleep", lambda s: None)
+    TW._sweep_now()
+
+
+def _http(code):
+    def _open(req, timeout):
+        raise TW.urllib.error.HTTPError(req.full_url, code, "no", None, None)
+    return _open
+
+
+def _offline(req, timeout):
+    raise OSError("offline")
+
+
+@pytest.mark.parametrize("urlopen", [_offline, _http(429), _http(503)], ids=["offline", "429", "503"])
+def test_an_outage_is_not_one_of_the_tries(tmp_path, monkeypatch, urlopen):
+    _setup(tmp_path, monkeypatch)
+    for _ in range(TW._MAX_TRIES + 2):
+        _sweep(monkeypatch, urlopen)
+    assert sorted(TW.trips_needing_weather()) == [1, 2]
+
+
+def test_a_refused_request_is_one_of_the_tries(tmp_path, monkeypatch):
+    _setup(tmp_path, monkeypatch)
+    for _ in range(TW._MAX_TRIES):
+        _sweep(monkeypatch, _http(400))
+    assert TW.trips_needing_weather() == []
+
+
+def test_a_sweep_stops_asking_during_an_outage(tmp_path, monkeypatch):
+    _setup(tmp_path, monkeypatch)
+    asked = []
+    monkeypatch.setattr(TW, "trips_needing_weather", lambda: [1, 2] * 6)
+    _sweep(monkeypatch, lambda req, timeout: (asked.append(1), _offline(req, timeout)))
+    assert len(asked) == TW._MAX_UNREACHABLE
+
+
+_W = {"wind_kmh": 10.0, "source": "forecast"}
+
+
+@pytest.mark.parametrize("delete", ["web", "poller", "replayed", "orphan"])
+def test_a_deleted_trip_takes_its_weather_along(tmp_path, monkeypatch, delete):
+    """trips.id has no AUTOINCREMENT: the next trip gets the id of the last one deleted."""
+    pdb = _setup(tmp_path, monkeypatch)
+    TW._store(2, _W)
+    if delete == "web":
+        assert db_reader.delete_trip(2)
+    elif delete == "poller":
+        pdb.delete_trip(2)
+    elif delete == "replayed":
+        rows = {r["id"]: dict(r) for r in pdb._conn.execute("SELECT * FROM trips")}
+        replayed_trips._join(pdb._conn, rows[1], rows[2], timedelta(0), ["distance_km"])
+        pdb._conn.commit()
+    else:
+        pdb._conn.execute("DELETE FROM trip_positions WHERE trip_id = 2")
+        pdb._conn.execute("UPDATE trips SET ended_at = NULL WHERE id = 2")
+        pdb._conn.commit()
+        pdb.close_orphan_trips(1)
+    assert pdb._conn.execute("SELECT COUNT(*) FROM trips WHERE id = 2").fetchone()[0] == 0
+    pdb._conn.execute("INSERT INTO trips (vehicle_id, started_at, distance_km) VALUES (1, '2026-12-21T08:00:00+00:00', 3)")
+    pdb._conn.commit()
+    assert pdb._conn.execute("SELECT MAX(id) FROM trips").fetchone()[0] == 2      # the same id again
+    assert TW.for_trips([2]) == {}
+
+
+def test_weather_that_arrives_after_the_trip_was_deleted_is_not_kept(tmp_path, monkeypatch):
+    _setup(tmp_path, monkeypatch)
+    TW.trips_needing_weather()
+    db_reader.delete_trip(2)
+    TW._store(2, _W)
+    db = TW._rw()
+    assert db.execute("SELECT COUNT(*) FROM trip_weather WHERE trip_id = 2").fetchone()[0] == 0
+    db.close()
+
+
 def test_the_switch_keeps_the_route_at_home(tmp_path, monkeypatch):
     _setup(tmp_path, monkeypatch)
     db_reader.set_setting("elevation_enabled", "0")
@@ -149,9 +269,33 @@ def test_the_switch_keeps_the_route_at_home(tmp_path, monkeypatch):
     assert not TW._enabled()
 
 
+def test_settings_has_a_box_for_the_weather(tmp_path, monkeypatch):
+    pytest.importorskip("httpx", reason="Starlette TestClient needs httpx")
+    import main
+    from starlette.testclient import TestClient
+    _setup(tmp_path, monkeypatch)
+    db_reader.set_setting("setup_complete", "1")
+    monkeypatch.setattr(TW, "_sweep_now", lambda: None)                # no thread reaches the network
+    client = TestClient(main.app)
+
+    def box():
+        html = client.get("/settings").text
+        at = html.index('name="trip_weather_enabled"')
+        return html[at:html.index(">", at)]
+
+    assert "checked" in box() and " disabled\n" not in box()
+    client.post("/api/settings/elevation", data={"elevation_enabled": "1"})
+    assert not TW._enabled() and "checked" not in box()
+    client.post("/api/settings/elevation", data={"elevation_enabled": "1", "trip_weather_enabled": "1"})
+    assert TW._enabled() and "checked" in box()
+    client.post("/api/settings/elevation", data={})                    # the track stays at home…
+    assert not TW._enabled() and " disabled\n" in box()
+    assert db_reader.get_setting("trip_weather_enabled") == "1"        # …the choice below is kept
+
+
 def test_every_language_has_the_weather_texts():
     import json, pathlib
-    keys = ["trip_weather", "trip_wind", "trip_headwind", "trip_headwind_against", "trip_headwind_tail",
+    keys = ["trip_weather", "trip_weather_enable_title", "trip_weather_enable_desc", "trip_wind", "trip_headwind", "trip_headwind_against", "trip_headwind_tail",
             "trip_headwind_none", "trip_wind_gusts"] + [f"weather_{g}" for g in TW.WEATHER_ICON] \
         + [f"compass_{c}" for c in TW._COMPASS]
     for p in (pathlib.Path(__file__).parent.parent / "web" / "locales").glob("*.json"):
