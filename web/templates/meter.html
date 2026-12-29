@@ -32,7 +32,7 @@
     {% set bw = 960 / n %}
     {# The chart is drawn 1000 wide and shrinks with the screen, its letters with it: larger on a phone. #}
     <style>.meter-t { font-size: 11px } @media (max-width: 640px) { .meter-t { font-size: 26px } }</style>
-    <svg viewBox="0 0 1000 250" class="w-full h-auto" role="img" aria-label="{{ t('meter_title') }}">
+    <svg viewBox="0 0 1000 250" class="w-full h-auto" style="overflow: visible" role="img" aria-label="{{ t('meter_title') }}">
       <line x1="40" y1="220" x2="1000" y2="220" stroke="#475569"/>
       {% for b in m.bars %}
         {% set x = 40 + loop.index0 * bw %}
