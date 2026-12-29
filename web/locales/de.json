@@ -1803,6 +1803,7 @@
     "meter_title": "Stromzähler zu Hause",
     "meter_view_day": "Tag",
     "meter_view_month": "Monat",
+    "meter_view_year": "Jahr",
     "meter_intro": "Die Viertelstundenwerte Ihres Zählers von ČEZ Distribuce, mit einer Schätzung des Anteils des Autos. Melden Sie sich unten bei ČEZ Distribuce an.",
     "meter_car": "Auto",
     "meter_car_estimate": "Auto (Schätzung)",

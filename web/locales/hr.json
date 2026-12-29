@@ -1803,6 +1803,7 @@
     "meter_title": "Kućno brojilo",
     "meter_view_day": "Dan",
     "meter_view_month": "Mjesec",
+    "meter_view_year": "Godina",
     "meter_intro": "Mjerenja brojila svakih 15 minuta iz ČEZ Distribuce, s procjenom koliko je otišlo u auto. Prijavite se u ČEZ Distribuce ispod.",
     "meter_car": "auto",
     "meter_car_estimate": "Auto (procjena)",

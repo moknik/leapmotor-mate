@@ -1803,6 +1803,7 @@
     "meter_title": "Elektriciteitsmeter thuis",
     "meter_view_day": "Dag",
     "meter_view_month": "Maand",
+    "meter_view_year": "Jaar",
     "meter_intro": "De kwartierwaarden van uw meter bij ČEZ Distribuce, met een schatting van het deel van de auto. Log hieronder in bij ČEZ Distribuce.",
     "meter_car": "auto",
     "meter_car_estimate": "Auto (schatting)",

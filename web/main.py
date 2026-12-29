@@ -3843,6 +3843,21 @@ def _mqtt_collision():
 
 # ── Fork: home electricity meter (web/home_meter.py) ─────────────────────────────────────────────
 
+def _meter_year(months: list[dict], year: int) -> dict:
+    """The year's twelve bars and its totals, added up from home_meter.monthly; no bars without a reading."""
+    rows = {int(r["month"][5:7]): r for r in months if r["month"].startswith(f"{year:04d}-")}
+    keys = ("kwh", "car", "nt", "car_nt", "ac", "ac_nt", "vt", "rest")
+    totals = {k: sum(r[k] for r in rows.values()) for k in keys}
+    totals.update(exact_hdo=all(r["exact_hdo"] for r in rows.values()), has_ac=any(r["has_ac"] for r in rows.values()),
+                  ac_learned=any(r["ac_learned"] for r in rows.values()))
+    bars = []
+    for m in range(1, 13) if rows else ():
+        r = rows.get(m) or dict.fromkeys(keys, 0.0)
+        bars.append({"label": str(m), "when": f"{m:02d}/{year}", "tick": True, "nt": False, "nt_kwh": r["nt"],
+                     "total": r["kwh"], "kwh": r["kwh"], "car": r["car"], "car_kwh": r["car"], "ac": r["ac"], "ac_kwh": r["ac"]})
+    return {"bars": bars, "totals": totals, "n": len(rows)}
+
+
 def _meter_view(view: str, day: str):
     from datetime import date, datetime, timedelta
     tz = db_reader._local_tz()
@@ -3856,14 +3871,20 @@ def _meter_view(view: str, day: str):
         end = datetime(d.year + (d.month == 12), d.month % 12 + 1, 1, tzinfo=tz)
         prev_d = (start - timedelta(days=1)).replace(day=1).date()
         next_d = end.date()
+    elif view == "year":
+        start = datetime(d.year, 1, 1, tzinfo=tz)
+        prev_d, next_d = date(max(d.year - 1, 1), d.month, 1), date(min(d.year + 1, 9999), d.month, 1)
     else:
         view = "day"
         start = datetime(d.year, d.month, d.day, tzinfo=tz)
         end = start + timedelta(days=1)
         prev_d, next_d = d - timedelta(days=1), d + timedelta(days=1)
-    b = home_meter.breakdown(start, end, tz)
+    by_month = home_meter.monthly(tz)
+    b = _meter_year(by_month, d.year) if view == "year" else home_meter.breakdown(start, end, tz)
     bars = []
-    if view == "day":
+    if view == "year":
+        bars, unit = b["bars"], "kWh"
+    elif view == "day":
         for s in b["slots"]:
             bars.append({"label": s["t"].strftime("%H:%M"), "total": s["kwh"] * 4, "car": s["car"] * 4,
                          "nt": s["nt"], "tick": s["t"].minute == 0 and s["t"].hour % 3 == 0,
@@ -3897,8 +3918,10 @@ def _meter_view(view: str, day: str):
     if view == "month":
         totals["fixed"] = fixed
         totals["cost_total"] = (totals["cost"] + fixed) if (totals["cost"] is not None and fixed is not None) else None
+    elif view == "year" and totals["cost"] is not None and fixed is not None:
+        totals["cost_total"] = totals["cost"] + fixed * b["n"]
     months = []
-    for r in home_meter.monthly(tz):
+    for r in by_month:
         r = dict(r, **tariff_prices.costs(r))
         r["cost_total"] = (r["cost"] + fixed) if (r["cost"] is not None and fixed is not None) else None
         months.append(r)

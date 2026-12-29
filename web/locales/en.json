@@ -1803,6 +1803,7 @@
     "meter_title": "Home electricity meter",
     "meter_view_day": "Day",
     "meter_view_month": "Month",
+    "meter_view_year": "Year",
     "meter_intro": "Your home meter's 15-minute readings from ČEZ Distribuce, with an estimate of how much went into the car. Sign in to ČEZ Distribuce below to start.",
     "meter_car": "car",
     "meter_car_estimate": "Car (estimate)",

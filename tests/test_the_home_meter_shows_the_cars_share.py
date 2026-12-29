@@ -193,3 +193,27 @@ def test_the_cost_of_a_day_and_a_month_with_the_fixed_fees(tmp_path, monkeypatch
     assert "1,046.39" in month          # 14.725 for the energy + 1 031.67 fixed (test install: €, en)
     day = TestClient(main.app).get("/meter?view=day&d=2026-12-20").text
     assert "meter-hit" in day and "data-when=\"20.12.2026 19:00–19:15\"" in day
+
+
+def test_a_year_is_its_twelve_months(tmp_path, monkeypatch):
+    pytest.importorskip("httpx")
+    from starlette.testclient import TestClient
+    import main
+    _home(tmp_path, monkeypatch)
+    for k, v in (("setup_complete", "1"), ("addon_meter", "1"), ("tariff_price_nt", "3.49"), ("tariff_price_vt", "4.00"),
+                 ("tariff_fixed_month", "1000")):
+        db_reader.set_setting(k, v)
+    HM.store_profile([("2026-11-05T10:00:00Z", 4.0), ("2026-01-10T10:00:00Z", 8.0)])
+    v = main._meter_view("year", "2026-12-20")
+    december = main._meter_view("month", "2026-12-20")["totals"]
+    assert [b["label"] for b in v["bars"]] == [str(m) for m in range(1, 13)] and v["unit"] == "kWh"
+    assert [round(b["kwh"], 2) for b in v["bars"]] == [2.0] + [0] * 9 + [1.0, round(december["kwh"], 2)]
+    assert v["totals"]["kwh"] == pytest.approx(3.0 + december["kwh"])
+    assert v["totals"]["nt"] + v["totals"]["vt"] == pytest.approx(v["totals"]["kwh"])
+    assert v["totals"]["cost_total"] == pytest.approx(v["totals"]["cost"] + 3 * 1000)       # three months have readings
+    assert (v["prev"].year, v["next"].year) == (2025, 2027)
+    c = TestClient(main.app)
+    page = c.get("/meter?view=year&d=2026-12-20").text
+    assert 'data-when="11/2026"' in page and "meter?view=year&d=2025-12-01" in page
+    empty = c.get("/meter?view=year&d=2024-02-29")
+    assert empty.status_code == 200 and "data-when" not in empty.text

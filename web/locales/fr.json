@@ -1803,6 +1803,7 @@
     "meter_title": "Compteur électrique",
     "meter_view_day": "Jour",
     "meter_view_month": "Mois",
+    "meter_view_year": "Année",
     "meter_intro": "Les relevés au quart d'heure de votre compteur chez ČEZ Distribuce, avec une estimation de la part de la voiture. Connectez-vous à ČEZ Distribuce ci-dessous pour commencer.",
     "meter_car": "voiture",
     "meter_car_estimate": "Voiture (estimation)",

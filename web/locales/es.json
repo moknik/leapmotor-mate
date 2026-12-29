@@ -1803,6 +1803,7 @@
     "meter_title": "Contador de casa",
     "meter_view_day": "Día",
     "meter_view_month": "Mes",
+    "meter_view_year": "Año",
     "meter_intro": "Las lecturas cada 15 minutos del contador en ČEZ Distribuce, con una estimación de lo que fue al coche. Inicia sesión en ČEZ Distribuce abajo.",
     "meter_car": "coche",
     "meter_car_estimate": "Coche (estimación)",

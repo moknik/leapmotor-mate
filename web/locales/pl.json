@@ -1803,6 +1803,7 @@
     "meter_title": "Licznik energii w domu",
     "meter_view_day": "Dzień",
     "meter_view_month": "Miesiąc",
+    "meter_view_year": "Rok",
     "meter_intro": "Odczyty co 15 minut z licznika w ČEZ Distribuce z szacunkiem, ile pobrał samochód. Zaloguj się poniżej do ČEZ Distribuce.",
     "meter_car": "auto",
     "meter_car_estimate": "Samochód (szacunek)",

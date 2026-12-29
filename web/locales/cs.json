@@ -1803,6 +1803,7 @@
     "meter_title": "Elektroměr doma",
     "meter_view_day": "Den",
     "meter_view_month": "Měsíc",
+    "meter_view_year": "Rok",
     "meter_intro": "Čtvrthodinová data z elektroměru od ČEZ Distribuce s odhadem, kolik šlo do auta. Začněte přihlášením k ČEZ Distribuce níže.",
     "meter_car": "auto",
     "meter_car_estimate": "Auto (odhad)",

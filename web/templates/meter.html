@@ -10,6 +10,7 @@
     <div class="flex items-center gap-2 text-sm">
       <a href="meter?view=day&d={{ m.day.isoformat() }}" class="px-3 py-1 rounded-lg border {% if m.view == 'day' %}border-brand text-white{% else %}border-slate-700 text-slate-400{% endif %}">{{ t('meter_view_day') }}</a>
       <a href="meter?view=month&d={{ m.day.isoformat() }}" class="px-3 py-1 rounded-lg border {% if m.view == 'month' %}border-brand text-white{% else %}border-slate-700 text-slate-400{% endif %}">{{ t('meter_view_month') }}</a>
+      <a href="meter?view=year&d={{ m.day.isoformat() }}" class="px-3 py-1 rounded-lg border {% if m.view == 'year' %}border-brand text-white{% else %}border-slate-700 text-slate-400{% endif %}">{{ t('meter_view_year') }}</a>
     </div>
   </div>
 
@@ -22,7 +23,7 @@
     <div class="flex items-center justify-between mb-3">
       <a href="meter?view={{ m.view }}&d={{ m.prev.isoformat() }}" class="text-slate-400 hover:text-white px-2">◀</a>
       <div class="text-white font-medium">
-        {% if m.view == 'day' %}{{ m.day.strftime('%d.%m.%Y') }}{% else %}{{ m.start.strftime('%m/%Y') }}{% endif %}
+        {% if m.view == 'day' %}{{ m.day.strftime('%d.%m.%Y') }}{% elif m.view == 'year' %}{{ m.day.year }}{% else %}{{ m.start.strftime('%m/%Y') }}{% endif %}
       </div>
       <a href="meter?view={{ m.view }}&d={{ m.next.isoformat() }}" class="text-slate-400 hover:text-white px-2">▶</a>
     </div>
@@ -49,7 +50,7 @@
               data-when="{{ b.when }}" data-kwh="{{ b.kwh|dec(2) }}" data-kw="{{ (b.kwh * 4)|dec(2) }}"
               data-car="{{ b.car_kwh|dec(2) }}" data-ac="{{ (b.ac_kwh or 0)|dec(2) }}" data-rest="{{ (b.kwh - b.car_kwh - (b.ac_kwh or 0))|dec(2) }}"
               data-tariff="{% if m.view == 'day' %}{{ t('meter_nt') if b.nt else t('meter_vt') }}{% else %}{{ t('meter_nt') }} {{ b.nt_kwh|dec(1) }} kWh{% endif %}"></rect>
-        {% if b.tick and (m.view == 'day' or loop.index0 % 2 == 0) %}
+        {% if b.tick and (m.view != 'month' or loop.index0 % 2 == 0) %}
         <text x="{{ x + bw / 2 }}" y="236" fill="#94a3b8" font-size="11" text-anchor="middle">{{ b.label }}</text>
         {% endif %}
       {% endfor %}
@@ -98,7 +99,7 @@
       <div><div class="text-slate-400">{{ t('meter_cost_car') }}</div><div class="text-emerald-300 font-medium">{{ tt.car_cost|money }}</div></div>
       {% if tt.has_ac %}<div><div class="text-slate-400">{{ t('ac_cost') }}</div><div class="text-orange-300 font-medium">{{ tt.ac_cost|money }}</div></div>{% endif %}
       <div><div class="text-slate-400">{{ t('meter_cost_rest') }}</div><div class="text-white font-medium">{{ tt.rest_cost|money }}</div></div>
-      {% if m.view == 'month' and tt.cost_total is not none %}
+      {% if m.view != 'day' and tt.cost_total is defined and tt.cost_total is not none %}
       <div><div class="text-slate-400">{{ t('meter_cost_total') }}</div><div class="text-amber-300 font-medium">{{ tt.cost_total|money }}</div></div>
       {% endif %}
     </div>
