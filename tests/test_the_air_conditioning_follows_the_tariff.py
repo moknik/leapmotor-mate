@@ -197,6 +197,66 @@ def test_a_test_while_the_car_charged_is_not_counted(home, monkeypatch):
     assert M.calibrations()[0]["status"] == "void"
 
 
+def _samples(rows):
+    db = SB._rw()
+    db.executemany("INSERT INTO sensibo_samples (ts, pod_id, room, ac_on, mode, target_c, temp_c) "
+                   "VALUES (?, 'abc', 'Obývák', ?, 'heat', ?, ?)", rows)
+    db.commit()
+    db.close()
+
+
+def test_the_estimate_follows_the_room_the_set_temperature_and_the_cold(home, monkeypatch):
+    """29/12/2026: every bar of the day was as high as the next, whatever the unit had to do."""
+    t0 = datetime(2026, 12, 28, 6, 0, tzinfo=timezone.utc)
+    slots = [t0 + timedelta(minutes=15 * i) for i in range(4)]
+    room = [18.0, 21.0, 22.0, 22.0]                       # far from the 22 °C set, near, there, there
+    _samples([(HM._iso(s + timedelta(minutes=m)), 1, 22, r) for s, r in zip(slots, room) for m in (1, 7)])
+    outside = {t0 + timedelta(hours=h): 5.0 for h in range(-2, 4)}
+    monkeypatch.setattr(M, "_hourly_outside", lambda a, b: outside)
+    db_reader.set_setting("ac_model", '{"r2": 0.5, "gap_gain": 0.2, "ref": {"abc": {"gap": 1.0, "lift": 17.0}}, '
+                                      '"pods": {"abc": {"reg_kw": 1.0}}}')
+    est = M.estimate_slots(t0, t0 + timedelta(hours=1), {s: 4.0 for s in slots}, {})
+    assert [round(est[s] * 4, 2) for s in slots] == [1.6, 1.0, 0.8, 0.8]
+    outside.update({k: -3.4 for k in outside})            # colder: half as far again to lift the heat
+    est = M.estimate_slots(t0, t0 + timedelta(hours=1), {s: 4.0 for s in slots}, {})
+    assert est[slots[1]] * 4 == pytest.approx(25.4 / 17.0)
+    est = M.estimate_slots(t0, t0 + timedelta(hours=1), {s: 0.4 for s in slots}, {})
+    assert est[slots[0]] * 4 == pytest.approx(0.4)        # never more than the house drew
+
+
+def test_cooling_counts_the_distances_the_other_way():
+    assert M.distances({"mode": "cool", "target": 23, "room": 26}, 33) == (3, 10)
+    assert M.distances({"mode": "heat", "target": 23, "room": 21}, None) == (2, None)
+    assert M.distances({"mode": "fan", "target": 23, "room": 26}, 33) == (None, None)
+    assert M.load(None, None, {"gap": 1, "lift": 10}, 0.2) == 1.0 and M.load(9, 40, {"gap": 1, "lift": 10}, 0.5) == 2.0
+    assert M.load(3, 10, None, 0.2) == 1.0                # nothing known about its usual yet
+
+
+def test_a_test_under_load_is_brought_to_the_usual_power(home, monkeypatch):
+    qb = datetime(2026, 12, 28, 8, 45, tzinfo=timezone.utc)
+    monkeypatch.setattr(M, "_hourly_outside", lambda a, b: {qb.replace(minute=0): 5.0})
+    _samples([(HM._iso(qb + timedelta(minutes=m)), 1, 22, 17.0) for m in (1, 7)])
+    _measured("2026-12-28T08:45:00Z", "2026-12-28T09:15:00Z")
+    HM.store_profile([("2026-12-28T08:45:00Z", 2.0), ("2026-12-28T09:15:00Z", 0.2)])
+    db_reader.set_setting("ac_model", '{"gap_gain": 0.2, "ref": {"abc": {"gap": 0.0, "lift": 17.0}}}')
+    assert M.calibration_tick(datetime(2026, 12, 28, 20, 0, tzinfo=timezone.utc), []) == ["Obývák: measured 1.80 kW"]
+    c = M.calibrations()[0]
+    assert (c["gap_c"], c["lift_c"]) == (5.0, 17.0) and M.model()["pods"]["abc"]["cal_kw"] == 0.9
+
+
+def test_the_fit_finds_how_much_the_gap_matters(home, monkeypatch):
+    import random
+    rnd = random.Random(2)
+    ref, data = {"abc": {"gap": 1.0, "lift": 17.0}}, []
+    for i in range(96 * 6):
+        on, gap = float(rnd.random() < 0.6), rnd.uniform(-1, 3)
+        y = 0.1 + 0.25 * on * M.load(gap, 17.0, ref["abc"], 0.4) + rnd.gauss(0, 0.01)
+        data.append((datetime(2026, 12, 1, tzinfo=PRG) + timedelta(minutes=15 * i), 13.0, {"abc": (on, gap, 17.0)}, y))
+    monkeypatch.setattr(M, "dataset", lambda: (data, ["abc"], ref))
+    out = M.refit()
+    assert out["gap_gain"] == 0.4 and out["pods"]["abc"]["reg_kw"] == pytest.approx(1.0, abs=0.05)
+
+
 def test_three_tests_take_over_from_the_regression(home):
     db = M._rw()
     for kw in (1.6, 1.8, 2.0):
@@ -336,6 +396,43 @@ def test_a_colder_day_warms_slower_so_it_starts_earlier():
     assert cold < mild
     assert CP.lead_minutes({"temp": 22}, 19.0, cold) > CP.lead_minutes({"temp": 22}, 19.0, mild)
     assert CP.fit_rate(samples[:2], -5.0) == CP.DEFAULT_RATE            # too few
+
+
+def _run(start, minutes, on, temp, target=22, per_h=0.0):
+    return [{"t": start + timedelta(minutes=m), "on": float(on), "mode": "heat", "target_c": target if on else None,
+             "temp_c": temp + per_h * m / 60} for m in range(0, minutes, 2)]
+
+
+def test_only_a_real_warm_up_teaches_how_fast_a_room_warms():
+    t0 = datetime(2026, 12, 28, 6, 0, tzinfo=timezone.utc)
+    h = timedelta(hours=1)
+    held = _run(t0, 600, True, 19.5, per_h=0.05)                             # ten hours 2.5 °C below, held
+    assert CP.warm_ups(held) == []
+    after_rest = _run(t0, 60, False, 19.0) + _run(t0 + h, 180, True, 19.0, per_h=1.5)
+    assert [(t, round(r, 2)) for t, r in CP.warm_ups(after_rest)] == [(t0 + h, 1.5)]
+    raised = _run(t0, 60, True, 20.0, target=20) + _run(t0 + h, 120, True, 20.0, per_h=1.2)
+    assert [round(r, 2) for _, r in CP.warm_ups(raised)] == [1.2]
+    a_test = _run(t0, 60, True, 19.5) + _run(t0 + h, 16, False, 19.4) + _run(t0 + h + timedelta(minutes=16), 60, True, 19.4, per_h=0.8)
+    assert CP.warm_ups(a_test) == []                                        # a quarter hour off is not a rest
+
+
+def test_a_warm_up_ends_at_the_set_temperature_and_at_a_gap_in_the_readings():
+    t0 = datetime(2026, 12, 28, 6, 0, tzinfo=timezone.utc)
+    h = timedelta(hours=1)
+    there = _run(t0, 60, False, 21.0) + _run(t0 + h, 32, True, 21.0, per_h=2.0) + _run(t0 + h + timedelta(minutes=32), 300, True, 22.0)
+    assert [round(r, 1) for _, r in CP.warm_ups(there)] == [2.0]            # not the hours it then held it
+    cut = _run(t0, 60, False, 18.0) + _run(t0 + h, 40, True, 18.0, per_h=1.0) + _run(t0 + 6 * h, 60, True, 21.0)
+    assert [round(r, 1) for _, r in CP.warm_ups(cut)] == [1.0]
+
+
+def test_the_warm_ups_are_read_from_the_stored_readings(home, monkeypatch):
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    monkeypatch.setattr(M, "_hourly_outside", lambda a, b: {})
+    for k in (30, 20, 10):
+        t = now - timedelta(hours=k)
+        _samples([(HM._iso(p["t"]), int(p["on"]), p["target_c"], p["temp_c"])
+                  for p in _run(t, 60, False, 19.0) + _run(t + timedelta(hours=1), 60, True, 19.0, per_h=1.0)])
+    assert CP.warm_rate("abc") == pytest.approx(1.0, abs=0.05) and len(CP.warm_samples("abc")) == 3
 
 
 def test_the_page_shows_a_unit_known_only_from_a_test(home):

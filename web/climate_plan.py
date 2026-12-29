@@ -32,6 +32,10 @@ import db_reader
 log = logging.getLogger("climate_plan")
 
 DEFAULT_RATE = 2.0             # °C per hour a room warms when nothing is learned yet
+_REST = timedelta(minutes=45)       # off at least this long, a start warms the room again
+_WARM_MAX = timedelta(minutes=90)
+_BREAK = timedelta(minutes=10)      # readings come every two minutes
+_warm_cache = {}
 _LEAD_MIN, _LEAD_MAX = 15, 180
 
 
@@ -184,37 +188,67 @@ def fit_rate(samples: list[tuple[float, float]], outside_now):
     return max(0.2, min(15.0, est))
 
 
-def warm_rate(pod_id: str, days: int = 21, outside_now=None) -> float:
-    """°C per hour the room rose while the unit heated and was below its target, from Mate's own
-    readings (half-hour stretches), at the given outside temperature: colder outside, slower
-    warm-up, so the start comes earlier. DEFAULT_RATE without enough stretches."""
+def warm_ups(pts: list[dict]) -> list[tuple]:
+    """[(start, °C/h)] of the times a room was really being warmed, from the readings of its unit
+    (sensibo.history). Pure. One begins when the unit starts heating after at least _REST off, or when the
+    set temperature goes up by a degree or more, with the room below it; it ends when the room is there,
+    the unit stops, the set temperature changes, the readings break off, or after _WARM_MAX. A unit that
+    merely HOLDS a room somewhat below its set temperature is not warming it: counted as it was until
+    29/12/2026, it taught 0.2 °C/h, and a start three hours ahead."""
+    out, start, off_since, prev = [], None, None, None
+
+    def close(end):
+        hours = (end["t"] - start["t"]).total_seconds() / 3600
+        rise = end["temp_c"] - start["temp_c"]
+        if hours >= 0.15 and rise >= 0.3 and rise / hours < 15:
+            out.append((start["t"], rise / hours))
+    for p in pts:
+        if p.get("temp_c") is None:
+            continue
+        heating = bool(p["on"]) and p.get("mode") == "heat" and p.get("target_c") is not None
+        broken = prev is not None and p["t"] - prev["t"] > _BREAK
+        if start is not None:
+            if broken or not heating or abs(p["target_c"] - start["target_c"]) >= 0.5:
+                close(prev)
+                start = None
+            elif p["temp_c"] >= p["target_c"] - 0.2 or p["t"] - start["t"] >= _WARM_MAX:
+                close(p)
+                start = None
+        if start is None and heating and prev is not None and not broken and p["temp_c"] < p["target_c"] - 0.5:
+            rested = not prev["on"] and off_since is not None and p["t"] - off_since >= _REST
+            raised = prev["on"] and prev.get("target_c") is not None and p["target_c"] - prev["target_c"] >= 1
+            if rested or raised:
+                start = p
+        if p["on"]:
+            off_since = None
+        elif off_since is None or broken:
+            off_since = p["t"]
+        prev = p
+    if start is not None and prev["t"] - start["t"] >= timedelta(minutes=30):       # still going on
+        close(prev)
+    return out
+
+
+def warm_samples(pod_id: str, days: int = 42) -> list[tuple]:
+    """[(°C/h, outside °C or None)] of the room's warm-ups; read again at most once an hour."""
     import ac_model
     import sensibo
     end = datetime.now(timezone.utc)
+    key = (db_reader.DB_PATH, pod_id, days)
+    if key in _warm_cache and end - _warm_cache[key][0] < timedelta(hours=1):
+        return _warm_cache[key][1]
     h = sensibo.history(end - timedelta(days=days), end).get(pod_id) or {}
-    pts = h.get("points") or []
-    hourly = ac_model._hourly_outside(end - timedelta(days=days), end)
-    samples = []
-    rates = []
-    i = 0
-    while i < len(pts):
-        a = pts[i]
-        if not (a["on"] and a.get("mode") == "heat" and a.get("temp_c") is not None and a.get("target_c") is not None
-                and a["temp_c"] < a["target_c"] - 0.5):
-            i += 1
-            continue
-        j = i
-        while j + 1 < len(pts) and (pts[j + 1]["t"] - a["t"]) <= timedelta(minutes=30) and pts[j + 1]["on"]:
-            j += 1
-        b = pts[j]
-        hours = (b["t"] - a["t"]).total_seconds() / 3600
-        if hours >= 0.4 and b.get("temp_c") is not None:
-            r = (b["temp_c"] - a["temp_c"]) / hours
-            if 0.1 < r < 15:
-                hdd = ac_model._hdd_for(a["t"], hourly)
-                samples.append((r, (18.0 - hdd) if hdd else None))
-        i = j + 1
-    return fit_rate(samples, outside_now)
+    ups = warm_ups(h.get("points") or [])
+    hourly = ac_model._hourly_outside(end - timedelta(days=days), end) if ups else {}
+    out = [(r, ac_model._outside_at(t, hourly)) for t, r in ups]
+    _warm_cache[key] = (end, out)
+    return out
+
+
+def warm_rate(pod_id: str, days: int = 42, outside_now=None) -> float:
+    """°C per hour the room warms at the given outside temperature, from its own warm-ups: colder outside,
+    slower warm-up, so the start comes earlier. DEFAULT_RATE without enough of them."""
+    return fit_rate(warm_samples(pod_id, days), outside_now)
 
 
 def outside_now():

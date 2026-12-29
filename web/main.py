@@ -4308,6 +4308,12 @@ def _ac_model_view():
         except (ValueError, AttributeError):
             c["when"] = ""
     pods = [{"room": rooms.get(pid, pid), **v} for pid, v in (m.get("pods") or {}).items()]
+    for p, pid in zip(pods, m.get("pods") or {}):
+        try:
+            n = len(climate_plan.warm_samples(pid))
+            p["warm_n"], p["warm"] = n, climate_plan.warm_rate(pid, outside_now=climate_plan.outside_now()) if n >= 3 else None
+        except Exception as e:  # noqa: BLE001
+            log.debug("warm-up of %s: %s", pid, e)
     return {"enabled": ac_model.calibration_enabled(), "r2": m.get("r2"), "days": m.get("days"),
             "fitted_at": m.get("fitted_at"), "pods": pods, "cal": cal}
 

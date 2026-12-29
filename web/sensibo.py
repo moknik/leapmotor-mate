@@ -197,22 +197,38 @@ def on_slots(start_utc, end_utc) -> dict:
     return {k: sum(v.values()) for k, v in seen.items()}
 
 
-def on_fraction_by_pod(start_utc, end_utc) -> dict:
-    """{slot start UTC: {pod_id: share of the quarter hour it ran, 0–1}} from the readings."""
+def conditions_by_pod(start_utc, end_utc) -> dict:
+    """{slot start UTC: {pod_id: {"on": share of the quarter hour it ran, 0–1, "target", "room": °C while
+    it ran (None when it did not), "mode"}}} from the readings."""
     from home_meter import _floor_slot
     db = _rw()
     try:
-        rows = db.execute("SELECT ts, pod_id, ac_on FROM sensibo_samples WHERE ts >= ? AND ts < ? ORDER BY ts",
+        rows = db.execute("SELECT ts, pod_id, ac_on, mode, target_c, temp_c FROM sensibo_samples "
+                          "WHERE ts >= ? AND ts < ? ORDER BY ts",
                           (start_utc.strftime("%Y-%m-%dT%H:%M:%SZ"), end_utc.strftime("%Y-%m-%dT%H:%M:%SZ"))).fetchall()
     finally:
         db.close()
     acc = {}
-    for ts, pod, on in rows:
+    for ts, pod, on, mode, target, room in rows:
         slot = _floor_slot(datetime.fromisoformat(ts.replace("Z", "+00:00")))
-        a = acc.setdefault(slot, {}).setdefault(pod, [0, 0])
-        a[0] += 1 if on else 0
-        a[1] += 1
-    return {s: {p: n / tot for p, (n, tot) in v.items()} for s, v in acc.items()}
+        a = acc.setdefault(slot, {}).setdefault(pod, {"n": 0, "on": 0, "target": [], "room": [], "mode": None})
+        a["n"] += 1
+        if on:
+            a["on"] += 1
+            a["mode"] = mode
+            if target is not None and room is not None:
+                a["target"].append(target)
+                a["room"].append(room)
+
+    def avg(v):
+        return sum(v) / len(v) if v else None
+    return {s: {p: {"on": a["on"] / a["n"], "target": avg(a["target"]), "room": avg(a["room"]), "mode": a["mode"]}
+                for p, a in v.items()} for s, v in acc.items()}
+
+
+def on_fraction_by_pod(start_utc, end_utc) -> dict:
+    """{slot start UTC: {pod_id: share of the quarter hour it ran, 0–1}} from the readings."""
+    return {s: {p: c["on"] for p, c in v.items()} for s, v in conditions_by_pod(start_utc, end_utc).items()}
 
 
 def history(start_utc, end_utc, bucket_min: int = 0) -> dict:
