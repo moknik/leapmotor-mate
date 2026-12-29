@@ -3879,7 +3879,7 @@ def _meter_view(view: str, day: str):
         start = datetime(d.year, d.month, d.day, tzinfo=tz)
         end = start + timedelta(days=1)
         prev_d, next_d = d - timedelta(days=1), d + timedelta(days=1)
-    by_month = home_meter.monthly(tz)
+    by_month = [r for r in home_meter.monthly(tz) if r["complete"]]      # half a month beside whole ones misleads
     b = _meter_year(by_month, d.year) if view == "year" else home_meter.breakdown(start, end, tz)
     bars = []
     if view == "year":

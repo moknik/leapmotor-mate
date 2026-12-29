@@ -451,14 +451,20 @@ def ac_share(rest_kwh: float, units_on: int, base) -> float:
 
 
 def monthly(tz) -> list[dict]:
+    """Every month's totals. `complete`: the meter has (nearly) every quarter hour of it, up to the last
+    published one, so the month that is running counts and the one the data begins in the middle of does not."""
     out = []
+    last = last_stored_ts()
+    published = _parse_utc(last) + SLOT if last else None
     for ym in months_with_data():
         y, m = int(ym[:4]), int(ym[5:7])
         start = datetime(y, m, 1, tzinfo=tz)
         end = datetime(y + (m == 12), m % 12 + 1, 1, tzinfo=tz)
-        t = breakdown(start, end, tz)["totals"]
+        b = breakdown(start, end, tz)
+        t = b["totals"]
         if t["kwh"] > 0:
-            out.append({"month": ym, **t})
+            due = (min(end.astimezone(timezone.utc), published) - start.astimezone(timezone.utc)) / SLOT
+            out.append({"month": ym, "complete": len(b["slots"]) >= 0.95 * due, **t})
     return out
 
 
