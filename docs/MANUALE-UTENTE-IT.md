@@ -1,8 +1,24 @@
 # LeapMotor Mate — Manuale utente
 
-> **Versione di Mate:** v5.14.0 · **Lingua:** Italiano
+> **Versione di Mate:** v5.15.2 · **Lingua:** Italiano
 
-## Novità della 5.14.0
+## Novità della 5.15.2
+
+- **Impostazioni → Backup automatico** (#555, @ikorpershoek): il backup su un NAS via SMB ora arriva in fondo. Prima poteva lasciare nella cartella un file `.tmp.db` vuoto e non finire mai, senza nessun messaggio. Mate prepara la copia accanto al suo database e porta nella cartella solo il file finito. Il backup giornaliero non ferma più la lettura dell'auto quando la cartella è lenta o non risponde; dopo un'ora senza risposta la carta lo dice. I file `.tmp.db` vuoti già presenti si possono cancellare.
+- **V2L**: il blocco in Panoramica mostra due numeri, **Dalla batteria**, che è misurato, e **Al carico, stima**. Il numero unico di prima poteva essere molto più alto del vero se l'auto dormiva prima della sessione: con un contatore che ha misurato 45 Wh, diceva 101. *Statistiche → Totale V2L* ora è quello che è uscito dalla batteria, con sotto la stima, e le sessioni passate vengono ricalcolate. In Home Assistant c'è un sensore nuovo, **`V2L Battery Energy`**; `V2L Power` e `V2L Session Energy` sono la stima, quindi possono dare valori più bassi di prima.
+
+### Novità della 5.15.1
+
+- **Ricariche** (#558): cancellare una ricarica unita ne cancella tutti i pezzi, come per i viaggi. Prima spariva solo il primo: gli altri non erano su nessuna pagina, ma Statistiche li contava. Mate unisce da solo una ricarica che una pausa ha diviso in due, quindi poteva succedere anche senza unire niente. I pezzi già rimasti tornano nella pagina Ricariche come ricariche a sé, dove li puoi guardare e cancellare.
+- **Prezzi di ricarica** (#559): una ricarica di casa col prezzo da un sensore di Home Assistant non resta più senza costo. Con *Sempre a casa* attivo Mate cercava solo un prezzo fisso e saltava il sensore, e anche le fasce orarie: ora contano tutti e due, e le ricariche rimaste senza costo vengono prezzate fin dove arriva lo storico del sensore. Il costo si calcola entro pochi minuti dalla fine della ricarica, senza aspettare che apri Mate, e se Home Assistant non risponde Mate glielo richiede. Se manca il prezzo di riserva, la pagina lo dice e mostra il campo.
+
+### Novità della 5.15.0
+
+- **Preparazione veicolo → Preparazioni programmate** (#556): una programmazione scritta dall'app ufficiale su Android non impedisce più a Mate di salvare o cancellare le altre. Prima la pagina rispondeva *unsupported payload fields* o *preparation items must be explicitly enabled*. Una voce spenta nell'app non compare più come accesa, e *Modifica* non la seleziona più. Quando la lista non si riesce a leggere dal cloud Leapmotor la pagina lo dice e non manda niente: prima un salvataggio lasciava sull'auto solo la programmazione nuova, e una cancellazione le toglieva tutte.
+- **Grafici** (#557, @arekm): ogni linea ha il nome sopra la sua fascia, nel suo colore e dal lato della sua scala: Viaggi, Ricariche, Wallbox, *Veicolo → Pressione gomme per giorno* e *Statistiche → Grafici*, dove hanno un nome anche le strisce degli eventi. Il nome accende e spegne la linea, come faceva la legenda, e le scelte già fatte nel browser restano. *Statistiche → Consumi* chiama le sue serie allo stesso modo. Dopo un aggiornamento il browser carica da solo gli script nuovi; una pagina rimasta aperta durante l'aggiornamento mostra i nomi quando la ricarichi.
+- **Impostazioni → Backup automatico**: nell'add-on di Home Assistant la cartella può stare dentro `/share`, quindi le copie possono andare su un NAS aggiunto a Home Assistant come archiviazione di rete con utilizzo *Share*. Nell'add-on e in Docker una cartella che non sta su un volume montato viene rifiutata: il backup risultava riuscito e si perdeva quando il container veniva ricreato. Se ne avevi salvata una, il prossimo backup non riesce e la carta dice perché; vedi [Impostazioni](#7-impostazioni).
+
+### Novità della 5.14.0
 
 - **Viaggi: vento e meteo** (#554, @moknik): la pagina di un viaggio mostra il meteo del viaggio, il vento con le raffiche, e quanto era contrario o a favore lungo il percorso. I dati vengono da Open-Meteo e arrivano anche per i viaggi già registrati: Mate li riempie da solo, fino a dodici ogni cinque minuti. Usa la stessa traccia GPS dell'altimetria, quindi funziona solo con quell'interruttore acceso; *Impostazioni → Valori predefiniti viaggio → Vento e meteo del viaggio* spegne solo il meteo.
 - **Impostazioni → Backup automatico** (#555, @moknik): una cartella che non è un percorso completo (`\\nas\condivisione` su Linux, `smb://…`, un nome da solo) riceve un messaggio che dice cosa inserire, invece di essere rifiutata come interna all'installazione di Mate. `//nas/condivisione` ora viene rifiutata fuori da Windows: era presa per una cartella locale, quindi in Docker e nell'add-on il backup risultava riuscito e restava dentro il container. Se l'avevi salvata, il prossimo backup non riesce e ne dice il motivo: inserisci una cartella montata o, nell'add-on, una dentro `/data`.
@@ -1537,12 +1553,17 @@ lo stato dal vivo:
   perché non carica?».
 
 Quando l'auto alimenta un dispositivo esterno tramite l'adattatore **V2L** (vehicle-to-load), la
-Panoramica mostra un **blocco V2L** con lo **stato** (Attivo / Non attivo), la **potenza istantanea**
-in watt — riportata **al netto dell'overhead dell'auto (~300 W)**, così da corrispondere a ciò che il
-dispositivo consuma davvero — con una barra 0–3500 W, e l'**energia prelevata nella sessione**; si
-aggiorna circa ogni **10 s** mentre una sessione è in corso. È **di sola lettura**: il V2L si attiva
-dall'auto (cambio in P + un dispositivo collegato), non da Mate. È accurato da circa **42 W** in su
-(la risoluzione del sensore di corrente dell'auto — un carico minuscolo da ~10 W resta invisibile).
+Panoramica mostra un **blocco V2L** con lo **stato** (Attivo / Non attivo) e due righe, ognuna con la
+potenza e l'energia della sessione:
+**Dalla batteria** è quello che l'auto misura: tutto ciò che esce dalla batteria, per il tuo dispositivo e
+per l'auto stessa. **Al carico, stima** è quella cifra meno il consumo dell'auto, e ha davanti una **~**.
+L'auto non dice quanto arriva alla presa, quindi Mate toglie quello che consumava subito prima, e mai meno
+di 300 W. Il consumo dell'auto sale e scende, perciò con carichi piccoli la stima può sbagliare molto: su una
+B10 che alimentava una casa attraverso un contatore, Mate ha stimato 60 Wh dove il contatore ne ha misurati
+45, mentre dalla batteria ne sono usciti 118. Per una cifra esatta metti un contatore sul carico.
+La potenza è la media dell'ultimo minuto, e la barra arriva a 3500 W. Il blocco si aggiorna circa ogni
+**10 s** mentre una sessione è in corso. Se l'auto resta senza rete, non si conta niente finché non torna.
+È **di sola lettura**: il V2L si attiva dall'auto (cambio in P + un dispositivo collegato), non da Mate.
 
 Più in basso trovi mini-statistiche e un **indicatore di "reattività auto"** (un pallino
 🟢/🟡/🔴, ⚪ se non ci sono dati): riassume quanto l'auto ha risposto agli ultimi comandi inviati.
@@ -1696,7 +1717,7 @@ soddisfatta **a ogni aggiornamento, tutto l'anno**.
   sopra lo zero erogata, sotto lo zero rientrata), **batteria** (SoC e autonomia stimata dall'auto)
   e **altitudine con la temperatura della batteria** (quella della cella più fredda). Una fascia ha
   al massimo due scale, una per lato, ognuna con l'unità in alto e i numeri nel colore della sua
-  linea. Ogni voce della legenda accende e spegne la sua linea — un quadratino vuoto indica una
+  linea. Il nome di ogni linea sopra la sua fascia la accende e la spegne — un quadratino vuoto indica una
   linea spenta — e una fascia con tutte le linee spente si chiude. Tutte le linee partono accese; la
   scelta viene ricordata nel browser per tutti i viaggi. Il riquadro si apre con l'ora del giorno,
   al secondo, e il minuto del viaggio. Mentre l'auto viaggia, lo stesso grafico compare in diretta in
@@ -1878,7 +1899,7 @@ Il tipo è classificato con un'etichetta:
   viaggio: **ricarica** (la potenza DC dell'auto, accanto la potenza AC della wallbox in una ricarica a
   casa con wallbox associata, e quanti minuti mancavano secondo l'auto), **batteria** (SoC) e
   **temperature** (quella della cella più fredda e, se la temperatura esterna è attiva nelle Impostazioni,
-  l'aria esterna dove si trova l'auto). Ogni voce della legenda accende e spegne la sua linea, una fascia
+  l'aria esterna dove si trova l'auto). Il nome di ogni linea sopra la sua fascia la accende e la spegne, una fascia
   con tutte le linee spente si ripiega, il browser ricorda la scelta e il riquadro al passaggio del mouse
   si apre con l'ora e il tempo dalla prima lettura. Il confronto AC-DC della pagina Wallbox è questo
   stesso grafico. Mentre una ricarica è in corso, lo stesso grafico compare in diretta tra le schede in
@@ -1896,7 +1917,10 @@ tra:
 - **Dinamico (sensore Home Assistant) 🆕** — Mate legge il prezzo da un'entità che **cambia nel
   tempo** (Nordpool, Tibber, l'integrazione del tuo fornitore) e lo pesa sulla curva di potenza
   della sessione: una ricarica a cavallo di un cambio di prezzo viene addebitata per quello che
-  ogni sua parte è costata davvero.
+  ogni sua parte è costata davvero. Il **prezzo di riserva** serve quando il sensore non ha niente da
+  dire per una ricarica: Home Assistant di norma tiene dieci giorni di storico. Finché manca, la pagina
+  mostra il campo e avvisa che una ricarica così resterebbe senza costo; una volta salvato, il campo si
+  nasconde di nuovo.
 - **kWh personalizzati (Home Assistant) 🆕** — serve quando il prezzo è fisso ma **quanta parte della
   ricarica hai pagato** non lo è. Col fotovoltaico solo una parte della sessione viene dalla rete, e
   quella divisione non la conosce né l'auto né il cloud: la conosce un helper di Home Assistant.
@@ -1942,7 +1966,8 @@ contachilometri dell'auto) e numero di viaggi,
 **migliore**, **energia usata e ricaricata** (l'energia caricata è quella che le colonnine hanno
 **erogato**, con sotto la cifra **in batteria** — la stessa coppia della pagina Ricariche 🆕), **recupero** totale e medio, numero di **sessioni di
 ricarica**, con le relative **tendenze** (efficienza e recupero nel tempo). Tra i totali c'è anche una
-scheda **Totale V2L** con l'energia cumulativa prelevata via V2L in tutto lo storico. C'è anche la
+scheda **Totale V2L**: l'energia uscita dalla batteria con il V2L in tutto lo storico, con sotto la stima di
+quella arrivata ai dispositivi. C'è anche la
 **ricerca consumo per intervallo** (date libere + preset) e la scheda **"Cumulativo Totale del
 Veicolo"** 🆕 — energia totale, chilometraggio e media kWh/100 km **da consegna** (dal contatore
 dell'auto, quindi non intaccata dai rari viaggi che il cloud non registra), con una barra
@@ -2344,6 +2369,21 @@ volta. È divisa in tre colonne.
   database grande deve stare tutto in memoria. Il ripristino accetta **sia** il file compresso **sia**
   un `.db` salvato prima di questa modifica, quindi niente di quello che hai già smette di
   funzionare — e un file più piccolo è più comodo da tenere o da sincronizzare dove fai i backup.
+- **Backup automatico** — una volta al giorno, dall'ora scelta, una copia datata del database in una
+  cartella a tua scelta; restano le più recenti (14 di base). *Backup ora* ne scrive una subito. Quale
+  cartella:
+  - **Add-on di Home Assistant**: una dentro `/data` o `/share`. Per un NAS, aggiungilo a Home Assistant
+    come archiviazione di rete con utilizzo *Share*: compare in `/share` con il nome che gli dai, quindi
+    `/share/NAS/mate` è una cartella sul NAS. `/data/backup` esce dalla macchina solo con i backup di
+    Home Assistant, quando comprendono l'add-on.
+  - **Docker**: una cartella su un volume montato, con il suo percorso nel container
+    (`-v /srv/mate-backup:/backup` e poi `/backup`).
+  - **MateDesktop**: qualunque cartella del computer, anche una caricata da un client di sincronizzazione.
+
+  Una cartella dentro il container viene rifiutata: il backup sparirebbe quando il container viene
+  ricreato, cosa che succede a ogni aggiornamento.
+  Mate prepara la copia accanto al suo database e poi porta il file finito nella cartella: durante il
+  backup sul suo disco serve spazio per una seconda copia del database.
 - **🩺 Diagnostica** — una fotografia del sistema (versione, modello, conteggi, ultimo poll,
   integrazioni attive), la possibilità di **vedere i log** (poller/web) e soprattutto di **scaricare
   un pacchetto diagnostico** spuntando le parti volute (info, log poller, log web, **segnali grezzi**).
@@ -2412,8 +2452,8 @@ Invia la telemetria dell'auto ad ABRP per la pianificazione viaggi in tempo real
 
 ### MQTT → Home Assistant
 Pubblica lo stato dell'auto (carica, autonomia, posizione, porte, stato ricarica…) come **entità in
-Home Assistant**, con **auto-discovery**. Tra queste, tre nuove entità V2L **di sola lettura**:
-**`V2L Active`** (binary sensor), **`V2L Power`** (W) e **`V2L Session Energy`** (Wh), un binary sensor **`Ready`** che si accende appena l'auto viene accesa — prima che si muova, cioè finché un'automazione fa ancora in tempo ad agire, più i dati del
+Home Assistant**, con **auto-discovery**. Tra queste, quattro entità V2L **di sola lettura**:
+**`V2L Active`** (binary sensor), **`V2L Power`** (W) e **`V2L Session Energy`** (Wh), che sono la stima di quello che arriva al carico, e **`V2L Battery Energy`** (Wh), quello che è uscito dalla batteria nella sessione; un binary sensor **`Ready`** che si accende appena l'auto viene accesa — prima che si muova, cioè finché un'automazione fa ancora in tempo ad agire, più i dati del
 clima letti dall'auto: il **Livello ventola** (`number` scrivibile, 1–7, o di più se l'auto ne ha di più, ad es. 1–9), il **Ricircolo**
 (interruttore scrivibile) e la **Modalità clima** (sensore: AUTO / Raffreddamento / Riscaldamento /
 Ventilazione). Puoi anche **comandare** l'auto dalle entità di HA — incluso un **limite di carica**

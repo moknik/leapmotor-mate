@@ -55,8 +55,8 @@
 >
 > Accounts, keys, prices and addresses are stored only in your own `data` folder, never in this repository.
 
-**v5.14.0:** a trip's page shows its wind and weather, for past trips too ([#554](https://github.com/ProtossBlaster/leapmotor-mate/pull/554), @moknik); a backup folder that is not a full path says what is wrong ([#555](https://github.com/ProtossBlaster/leapmotor-mate/pull/555), @moknik).
-See [release notes and upgrade impact](docs/releases/v5.14.0.md).
+**v5.15.2:** a backup to a NAS over SMB finishes, and a NAS that does not answer no longer holds up reading the car ([#555](https://github.com/ProtossBlaster/leapmotor-mate/pull/555#issuecomment-8154680621)); V2L shows what left the battery, measured, and what reached the load, an estimate.
+See [release notes and upgrade impact](docs/releases/v5.15.2.md).
 
 [![CI](https://github.com/ProtossBlaster/leapmotor-mate/actions/workflows/ci.yml/badge.svg)](https://github.com/ProtossBlaster/leapmotor-mate/actions/workflows/ci.yml)
 [![Docker](https://github.com/ProtossBlaster/leapmotor-mate/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/ProtossBlaster/leapmotor-mate/actions/workflows/docker-publish.yml)
@@ -129,7 +129,7 @@ LeapMotor Mate is free and open-source, developed in my spare time. If it's usef
 **Control**
 - **Remote control** — locks, windows, trunk, the roof's sunshade (its tile says how far it is open), **climate** (cool / heat / ventilation / defrost, target temperature), **heated and ventilated seats** per seat, heated steering wheel and mirrors, find car, battery preheat, **unlock the charge cable**.
 - **Navigation** — search an address and send the destination **straight to the car's own navigator**. Keyless by default (OpenStreetMap), with an optional API key for better house-number coverage.
-- **V2L (vehicle-to-load)** — while the car powers an external device through the V2L adapter, Mate shows live **net power** and the **energy drawn this session**, tracks the all-time total, and publishes three Home Assistant entities. Read-only. *A first for any Leapmotor tool — found by on-car testing.*
+- **V2L (vehicle-to-load)** — while the car powers an external device through the V2L adapter, Mate shows live power and the energy of the session twice, **from the battery** (measured) and **to the load** (an estimate), tracks the all-time total, and publishes four Home Assistant entities. Read-only. *A first for any Leapmotor tool — found by on-car testing.*
 
 **At home**
 - **Home Assistant via MQTT** — MQTT Discovery publishes the car as **native entities** — sensors, binary sensors, GPS tracker — plus command buttons. Two installs on one broker are noticed: sharing a topic prefix makes them **one device** to Home Assistant and runs **every command twice**, so the BetaTester build steps aside onto a prefix of its own and says so. *(Optional.)*
@@ -147,7 +147,7 @@ LeapMotor Mate is free and open-source, developed in my spare time. If it's usef
 - **The money and the kilometres are from the same period** — a charge that ended before the first recorded trip has no kilometres of its own to be divided by, so it no longer enters the figure. Typing in a year of old charges used to divide months of spending by one afternoon's kilometres.
 - **Charges can carry the odometer** — written automatically on everything Mate sees, and **typable by hand** on the manual form or as the CSV's last column. That is the only way a session from before Mate existed can carry kilometres at all — and with it the cost per 100 km is measured against the car's own counter, brim to brim, **even with no recorded trips**. The Charges page then also shows **how far the car went between one charge and the next**.
 - **Re-importing a CSV completes instead of duplicating** — a line matching a session already recorded fills in its odometer rather than adding a second copy, so an archive built by hand can be topped up without deleting anything.
-- **Export** — **CSV** for trips and charges, **GPX** per trip, and a full **database backup** you can restore.
+- **Export and automatic backup** 🆕 — **CSV** for trips and charges, **GPX** per trip, and a full **database backup** you can restore, by hand or **once a day** in a folder of your choice, a NAS included.
 
 **Setup and the rest**
 - **Demo mode** — the whole app on a realistic month of sample data — commutes, home and DC charging, costs, battery health — with **no car and no account**. One click on the welcome screen. *Nothing in it is real.*
@@ -331,7 +331,7 @@ Set what each kWh costs on the dedicated **Charge Prices** page (💰 in the sid
 
 - **Fixed (24h)** — one price per charge type (Home / AC / DC / HPC).
 - **Time-of-use bands** — add one or more time windows, choose the **days of the week** each applies to (All / Weekdays / Weekend shortcuts), and set a price per charge type for every band. Leave a price blank to fall back to the base price, or enter `0` if it's free in that band. A session spanning two bands is split by its real power curve, and one crossing midnight on a Sat→Sun boundary is priced per day correctly.
-- **Dynamic (Home Assistant sensor)** — the price comes from an entity that changes over time (Nordpool, Tibber, your utility's own integration), weighted across the session's own power curve, so a charge that ran across a price change is billed at what each part of it really cost.
+- **Dynamic (Home Assistant sensor)** — the price comes from an entity that changes over time (Nordpool, Tibber, your utility's own integration), weighted across the session's own power curve, so a charge that ran across a price change is billed at what each part of it really cost. Give Home a fallback price too: it is used when the sensor has nothing to say for a charge, and Home Assistant keeps ten days of history by default.
 - **Custom kWh (Home Assistant)** — for a fixed price where what varies is *how much of the charge you paid for*: with solar on the roof only part of a session comes off the grid, and only your own HA helper knows the split. Pick the entity holding the kWh to bill; Mate reads it when the charge ends and multiplies by your fixed price. The energy Mate reports for the charge is untouched — that stays what reached the battery.
 - **Solar kWh (manual)** — the same case without Home Assistant: type, charge by charge, how many kWh came off your own roof and Mate subtracts them from what the wallbox measured, billing only the rest. The opened charge row spells the sum out — *20.0 delivered − 8.0 solar = 12.0 paid* — so a number typed the wrong way round shows itself immediately, and a figure above what the wallbox measured is refused. Offered only on home charges the wallbox actually measured; the energy Mate reports is untouched.
 
@@ -397,7 +397,7 @@ Publish the car to Home Assistant as **native entities** (in parallel to the Mat
 
   Any other key is silently ignored. Sending fewer than five keys **merges** into the car's current plan: everything you omit keeps its value, with one exception — an omitted `soc` is taken from the charge limit the car last reported rather than from the stored plan (in practice the same number, since setting the charge limit also writes the plan's `soc`), and if the car has never reported one the command is refused. An invalid value is refused too — a `soc` outside 50–100, a malformed time, invalid JSON, or JSON that isn't an object — and **nothing is written**: the existing plan is left exactly as it was. `days` is the exception to that check: it is handed to the car as written, so a mask that isn't seven flags is not caught here. On a successful write the entity echoes the applied plan back as its state, always with all five keys. Two plan fields the car's cloud stores are not exposed through this JSON at all — the repeat mode, and the flag behind the app's "keep charging past the window" checkbox (identified on a real car by [@juan-conca](https://github.com/juan-conca)); Mate reads both and writes them back unchanged.
 
-- **V2L** — a read-only group (`V2L Active` / `V2L Power` / `V2L Session Energy`).
+- **V2L** — a read-only group (`V2L Active` / `V2L Power` / `V2L Session Energy` / `V2L Battery Energy`).
 
 - **`Ready`** — a binary sensor that turns on as soon as the car is powered up, before it moves, while an automation still has time to act.
 
@@ -436,8 +436,8 @@ Works with any MQTT broker (e.g. the Mosquitto add‑on). Use **Test connection*
 
 # LeapMotor Mate · Italiano
 
-**v5.14.0:** la pagina di un viaggio mostra vento e meteo, anche per i viaggi passati ([#554](https://github.com/ProtossBlaster/leapmotor-mate/pull/554), @moknik); una cartella del backup che non è un percorso completo dice cosa non va ([#555](https://github.com/ProtossBlaster/leapmotor-mate/pull/555), @moknik).
-Vedi [note di rilascio e impatto dell'aggiornamento](docs/releases/v5.14.0.md#italiano).
+**v5.15.2:** il backup su un NAS via SMB arriva in fondo, e un NAS che non risponde non ferma più la lettura dell'auto ([#555](https://github.com/ProtossBlaster/leapmotor-mate/pull/555#issuecomment-8154680621)); il V2L mostra quello che è uscito dalla batteria, misurato, e quello che è arrivato al carico, una stima.
+Vedi [note di rilascio e impatto dell'aggiornamento](docs/releases/v5.15.2.md#italiano).
 
 **Tracciamento viaggi, registro ricariche e controllo remoto per veicoli Leapmotor** — un companion self‑hosted (un *TeslaMate* per Leapmotor). Funziona come **add‑on di Home Assistant** o come **container Docker standalone**.
 
@@ -496,7 +496,7 @@ LeapMotor Mate è gratuito e open-source, sviluppato nel tempo libero. Se ti è 
 **Controllo**
 - **Comandi a distanza** — chiusure, finestrini, bagagliaio, il parasole del tetto (il riquadro dice quanto è aperto), **clima** (raffresca / riscalda / ventila / sbrina, temperatura obiettivo), **sedili riscaldati e ventilati** uno per uno, volante e specchietti riscaldati, trova l'auto, preriscaldo batteria, **sblocco del cavo**.
 - **Navigazione** — cerchi un indirizzo e mandi la destinazione **direttamente al navigatore dell'auto**. Senza chiave di default (OpenStreetMap), con una chiave API opzionale per i numeri civici.
-- **V2L (vehicle-to-load)** — mentre l'auto alimenta un dispositivo esterno con l'adattatore V2L, Mate mostra la **potenza netta** dal vivo e l'**energia della sessione**, tiene il totale di sempre e pubblica tre entità in Home Assistant. Sola lettura. *Primo strumento Leapmotor a farlo — scoperto provando sull'auto.*
+- **V2L (vehicle-to-load)** — mentre l'auto alimenta un dispositivo esterno con l'adattatore V2L, Mate mostra dal vivo potenza ed energia della sessione due volte, **dalla batteria** (misurate) e **al carico** (una stima), tiene il totale di sempre e pubblica quattro entità in Home Assistant. Sola lettura. *Primo strumento Leapmotor a farlo — scoperto provando sull'auto.*
 
 **A casa**
 - **Home Assistant via MQTT** — MQTT Discovery pubblica l'auto come **entità native** — sensori, sensori binari, tracciatore GPS — più i pulsanti di comando. Due installazioni sullo stesso broker vengono riconosciute: con lo stesso prefisso topic Home Assistant le vede come **un solo dispositivo** e **ogni comando parte due volte**, quindi la versione BetaTester si sposta su un prefisso suo e lo dice. *(Facoltativo.)*
@@ -511,7 +511,7 @@ LeapMotor Mate è gratuito e open-source, sviluppato nel tempo libero. Se ti è 
 - **Report** — distanza, efficienza e costo in una pagina sola, con la divisione **casa/pubblico**, le differenze rispetto al mese prima, i grafici giornalieri e la **mappa di tutti i viaggi del mese**. Si apre sempre sul **mese in cui sei** — se è vuoto te lo dice, invece di mostrarti in silenzio quello prima — e quando al totale ufficiale dell'auto mancano viaggi che non è riuscita a caricare, mostra **il numero di Mate** dicendo qual è quale.
 - **Range extender (REEV)** — supportato sulla build normale dalla **4.7.0**. Una pagina REEV tutta sua, la benzina di ogni guidata e di ogni periodo, e i pacchi batteria REEV nella procedura guidata. I litri sono **la cifra dell'auto**, presa dallo storico per viaggio di Leapmotor — lo stesso numero che mostra l'app ufficiale — col livello del serbatoio come riserva dove il cloud non ha il record di una guidata, e un'etichetta su ogni cifra che dice quale delle due è a schermo. Un viaggio che non ha bruciato niente legge `0 L · tutto elettrico`, che non è la stessa cosa di un viaggio di cui non si è potuto leggere il serbatoio. Il recupero in frenata non viene mostrato: un generatore che ricarica il pacco mentre guidi non si distingue da una frenata. Spostarsi dalla build BetaTester è un backup e un ripristino — [come si fa](docs/BETA-TO-OFFICIAL.md#italiano).
 - **Statistiche** — la ripartizione dell'energia fra guida, clima e altro, e l'andamento dei consumi, dal cloud Leapmotor, più il **costo per 100 km**: tutti gli euro spesi su tutti i chilometri percorsi, l'elettrico e — su una versione con range extender — la benzina **bruciata** accanto (non l'intero rifornimento: un pieno pagato è quasi tutto ancora nel serbatoio), e vicino ai soldi **quanti kWh sono serviti per quei 100 km** (un bilancio, quindi ci sono dentro le soste e le perdite del caricatore). La pagina dice subito che i suoi numeri sono quelli registrati da Mate dall'installazione, non il totale del contachilometri.
-- **Esportazione** — **CSV** di viaggi e ricariche, **GPX** per viaggio, e un **backup completo del database** che puoi ripristinare.
+- **Esportazione e backup automatico** 🆕 — **CSV** di viaggi e ricariche, **GPX** per viaggio, e un **backup completo del database** che puoi ripristinare, a mano o **una volta al giorno** in una cartella a tua scelta, anche su un NAS.
 
 **Configurazione e tutto il resto**
 - **Modalità demo** — l'app intera su un mese realistico di dati di esempio — pendolarismo, ricariche di casa e in DC, costi, salute della batteria — **senza auto e senza account**. Un clic sulla schermata di benvenuto. *Niente di quello che vedi è reale.*
@@ -750,7 +750,7 @@ Pubblica l'auto a Home Assistant come **entità native** (in parallelo all'inter
 
   Qualsiasi altra chiave viene ignorata in silenzio. Mandandone meno di cinque il piano si **fonde** con quello attuale dell'auto: tutto ciò che ometti resta com'è, con un'eccezione — un `soc` omesso viene preso dal limite di carica che l'auto ha riportato per ultimo e non dal piano salvato (in pratica lo stesso numero, perché impostare il limite di carica scrive anche il `soc` del piano), e se l'auto non ne ha mai riportato uno il comando viene rifiutato. Anche un valore non valido viene rifiutato — un `soc` fuori da 50–100, un orario malformato, un JSON non valido o un JSON che non è un oggetto — e **non viene scritto niente**: il piano esistente resta esattamente com'era. L'eccezione a questo controllo è `days`: viene passato all'auto così com'è, quindi una maschera che non sia di sette valori non viene intercettata qui. A scrittura riuscita l'entità riporta come proprio stato il piano applicato, sempre con tutte e cinque le chiavi. Due campi del piano che il cloud dell'auto conserva non passano affatto da questo JSON — la modalità di ripetizione e il flag dietro la casella «continua a caricare oltre la finestra» dell'app (individuato su un'auto vera da [@juan-conca](https://github.com/juan-conca)); Mate li legge entrambi e li riscrive invariati.
 
-- **V2L** — un gruppo in sola lettura (`V2L Active` / `V2L Power` / `V2L Session Energy`).
+- **V2L** — un gruppo in sola lettura (`V2L Active` / `V2L Power` / `V2L Session Energy` / `V2L Battery Energy`).
 
 - **`Ready`** — un binary sensor che si accende appena l'auto viene accesa, prima che si muova, cioè finché un'automazione fa ancora in tempo ad agire.
 

@@ -3,6 +3,38 @@
 All notable changes to LeapMotor Mate are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [5.15.2] — 2026-12-29
+
+See [the notes](docs/releases/v5.15.2.md).
+
+- **Automatic backup: a backup to a NAS over SMB finishes** ([#555](https://github.com/ProtossBlaster/leapmotor-mate/pull/555#issuecomment-8154680621)). It left an
+  empty file and never ended. The copy is prepared beside the database, and only the finished file goes to the folder. A
+  NAS that does not answer no longer holds up reading the car.
+- **V2L: two numbers, what left the battery and what reached the load.** The first is measured, the second is an estimate.
+  The single number there was could be more than twice what the load took. New Home Assistant sensor `V2L Battery Energy`.
+
+## [5.15.1] — 2026-12-28
+
+See [the notes](docs/releases/v5.15.1.md).
+
+- **Charges: deleting a merged charge deletes every piece of it** ([#558](https://github.com/ProtossBlaster/leapmotor-mate/issues/558)). One piece stayed in the database, on no
+  page, and Statistics counted it. The pieces left behind come back on the Charges page.
+- **Charge prices: a home charge priced by a Home Assistant sensor, or by time bands, is not left without a cost**
+  ([#559](https://github.com/ProtossBlaster/leapmotor-mate/issues/559)). The cost no longer waits for Mate to be opened, a Home Assistant that does not answer is asked again, and
+  the page says when there is no fallback price.
+
+## [5.15.0] — 2026-12-28
+
+See [the notes](docs/releases/v5.15.0.md).
+
+- **Prepare car: a schedule written by the official app on Android no longer blocks saving and deleting** ([#556](https://github.com/ProtossBlaster/leapmotor-mate/issues/556)).
+  An item switched off in the app is no longer listed as on. A list that cannot be read is no longer taken for an
+  empty one, which cleared the schedules on the car.
+- **Charts: each line is named above its band** ([#557](https://github.com/ProtossBlaster/leapmotor-mate/pull/557), @arekm), in its colour and on the side of its scale. The name
+  switches the line on and off, as the legend did. An updated page loads its updated scripts.
+- **Automatic backup: the Home Assistant add-on can write to `/share`**, so to a NAS. In the add-on and in Docker a
+  folder that is not on a mounted volume is refused: the backup was reported as done and lost at the next update.
+
 ## [5.14.0] — 2026-12-26
 
 See [the notes](docs/releases/v5.14.0.md).

@@ -1,8 +1,24 @@
 # LeapMotor Mate — Benutzerhandbuch
 
-> **Mate-Version:** v5.14.0 · **Sprache:** Deutsch
+> **Mate-Version:** v5.15.2 · **Sprache:** Deutsch
 
-## Neu in Version 5.14.0
+## Neu in Version 5.15.2
+
+- **Einstellungen → Automatische Sicherung** (#555, @ikorpershoek): Eine Sicherung auf ein NAS über SMB wird jetzt fertig. Vorher konnte sie im Ordner eine leere `.tmp.db`-Datei hinterlassen und nie enden, ohne jede Meldung. Mate erstellt die Kopie neben seiner Datenbank und legt nur die fertige Datei in den Ordner. Die tägliche Sicherung hält das Auslesen des Autos nicht mehr auf, wenn der Ordner langsam ist oder nicht antwortet; nach einer Stunde ohne Antwort sagt es die Karte. Bereits vorhandene leere `.tmp.db`-Dateien können gelöscht werden.
+- **V2L**: Der Block in der Übersicht zeigt zwei Werte, **Aus der Batterie**, das ist gemessen, und **Am Verbraucher, geschätzt**. Der frühere einzelne Wert konnte viel zu hoch sein, wenn das Auto vor der Sitzung geschlafen hatte: Bei einem Zähler, der 45 Wh maß, zeigte er 101. *Statistik → V2L gesamt* ist jetzt, was die Batterie verlassen hat, mit der Schätzung darunter, und frühere Sitzungen werden neu berechnet. In Home Assistant gibt es einen neuen Sensor, **`V2L Battery Energy`**; `V2L Power` und `V2L Session Energy` sind die Schätzung und können daher niedriger sein als vorher.
+
+### Neu in Version 5.15.1
+
+- **Ladevorgänge** (#558): Das Löschen eines zusammengeführten Ladevorgangs löscht alle seine Teile, wie bei den Fahrten. Vorher verschwand nur der erste: Die übrigen standen auf keiner Seite, wurden in der Statistik aber gezählt. Mate führt einen durch eine Pause geteilten Ladevorgang von selbst zusammen, es konnte also auch ohne eigenes Zutun passieren. Bereits zurückgebliebene Teile erscheinen wieder als eigene Ladevorgänge auf der Seite, wo Sie sie ansehen und löschen können.
+- **Ladepreise** (#559): Ein Ladevorgang zu Hause, dessen Preis von einem Home-Assistant-Sensor kommt, bleibt nicht mehr ohne Kosten. Mit *Immer zu Hause* suchte Mate nur einen Festpreis und überging den Sensor, ebenso die Zeitfenster: Jetzt zählt beides, und Ladevorgänge ohne Kosten werden berechnet, soweit der Verlauf des Sensors zurückreicht. Die Kosten entstehen wenige Minuten nach dem Ende des Ladevorgangs, ohne dass Mate geöffnet wird, und antwortet Home Assistant nicht, fragt Mate erneut. Fehlt der Ersatzpreis, sagt die Seite es und zeigt das Feld.
+
+### Neu in Version 5.15.0
+
+- **Fahrzeug vorbereiten → Geplante Vorbereitungen** (#556): Ein Plan, den die offizielle App unter Android geschrieben hat, hindert Mate nicht mehr daran, die anderen zu speichern oder zu löschen. Vorher antwortete die Seite *unsupported payload fields* oder *preparation items must be explicitly enabled*. Ein in der App ausgeschalteter Punkt erscheint nicht mehr als eingeschaltet, und *Bearbeiten* wählt ihn nicht mehr aus. Lässt sich die Liste nicht aus der Leapmotor-Cloud lesen, sagt die Seite es und sendet nichts: Vorher ließ ein Speichern nur den neuen Plan im Auto, und ein Löschen entfernte alle.
+- **Diagramme** (#557, @arekm): Jede Linie hat ihren Namen über ihrem Streifen, in ihrer Farbe und auf der Seite ihrer Skala: Fahrten, Ladevorgänge, Wallbox, *Fahrzeug → Reifendruck pro Tag* und *Statistik → Diagramme*, wo auch die Ereignisstreifen einen Namen haben. Der Name schaltet die Linie ein und aus, wie vorher die Legende, und die im Browser gemerkte Auswahl bleibt. *Statistik → Verbrauch* benennt seine Reihen ebenso. Nach einem Update lädt der Browser die neuen Skripte von selbst; eine während des Updates offene Seite zeigt die Namen nach dem Neuladen.
+- **Einstellungen → Automatische Sicherung**: Im Home-Assistant-Add-on kann der Ordner in `/share` liegen, die Kopien können also auf ein NAS gehen, das in Home Assistant als Netzwerkspeicher mit der Verwendung *Share* hinzugefügt ist. Im Add-on und in Docker wird ein Ordner abgelehnt, der nicht auf einem eingebundenen Volume liegt: Die Sicherung galt als erledigt und ging verloren, wenn der Container neu erstellt wurde. War ein solcher gespeichert, schlägt die nächste Sicherung fehl und die Karte nennt den Grund.
+
+### Neu in Version 5.14.0
 
 - **Fahrten: Wind und Wetter** (#554, @moknik): Die Seite einer Fahrt zeigt das Wetter der Fahrt, den Wind mit seinen Böen und wie viel davon entlang der Strecke Gegen- oder Rückenwind war. Die Daten kommen von Open-Meteo, auch für die bereits aufgezeichneten Fahrten: Mate ergänzt sie von selbst, bis zu zwölf alle fünf Minuten. Es nutzt dieselbe GPS-Spur wie das Höhenprofil und läuft daher nur, solange dieser Schalter an ist; *Einstellungen → Fahrt-Standardwerte → Wind und Wetter der Fahrt* schaltet nur das Wetter ab.
 - **Einstellungen → Automatische Sicherung** (#555, @moknik): Ein Ordner, der kein vollständiger Pfad ist (`\\nas\freigabe` unter Linux, `smb://…`, ein bloßer Name), bekommt eine Meldung, die sagt, was einzugeben ist, statt als innerhalb der Mate-Installation abgelehnt zu werden. `//nas/freigabe` wird außerhalb von Windows jetzt abgelehnt: Es galt als lokaler Ordner, sodass die Sicherung in Docker und im Add-on als erledigt gemeldet wurde und im Container blieb. War es gespeichert, schlägt die nächste Sicherung mit diesem Grund fehl: Geben Sie einen eingebundenen Ordner an oder, im Add-on, einen innerhalb von `/data`.
@@ -1581,12 +1597,17 @@ Live-Status:
   steckt, warum wird nicht geladen?".
 
 Wenn das Auto über den **V2L-Adapter** (Vehicle-to-Load) ein externes Gerät versorgt, erscheint ein **V2L-Block**
-mit dem **Status** (Aktiv / Inaktiv), der **Momentanleistung** in Watt — angegeben **abzüglich des Eigenverbrauchs
-des Autos (~300 W)**, sodass sie dem entspricht, was Ihr Gerät tatsächlich zieht — mit einem **0–3500-W-Balken**
-und der **in der Sitzung entnommenen Energie**. Er aktualisiert sich etwa alle **10 s**, solange eine Sitzung
-läuft. Der Block ist **schreibgeschützt**: V2L wird am Auto gestartet (Gang auf **P** + ein angeschlossenes Gerät),
-nicht aus Mate. Erkannt wird ab etwa **42 W** (der Auflösung des Stromsensors des Autos — eine winzige ~10-W-Last
-bleibt unsichtbar).
+mit dem **Status** (Aktiv / Inaktiv) und zwei Zeilen, jede mit ihrer Leistung und der Energie der Sitzung:
+**Aus der Batterie** ist, was das Auto misst: alles, was die Batterie verlässt, für Ihr Gerät und für das Auto
+selbst. **Am Verbraucher, geschätzt** ist dieser Wert abzüglich des Eigenverbrauchs des Autos und trägt ein **~**
+davor. Das Auto sagt nicht, wie viel an der Steckdose ankommt; Mate zieht deshalb ab, was es unmittelbar vorher
+verbraucht hat, und nie weniger als 300 W. Der Eigenverbrauch schwankt, bei kleinen Lasten kann die Schätzung daher
+weit danebenliegen: Bei einem B10, der ein Haus über einen Zähler versorgte, schätzte Mate 60 Wh, wo der Zähler 45
+maß, während 118 die Batterie verließen. Für einen genauen Wert setzen Sie einen Zähler an die Last.
+Die Leistung ist der Durchschnitt der letzten Minute, und der Balken reicht bis 3500 W. Der Block aktualisiert sich
+etwa alle **10 s**, solange eine Sitzung läuft. Verliert das Auto das Netz, wird nichts gezählt, bis es wieder da
+ist. Er ist **schreibgeschützt**: V2L wird am Auto gestartet (Gang auf **P** + ein angeschlossenes Gerät), nicht aus
+Mate.
 
 Weiter unten finden Sie Ministatistiken und einen **Indikator für die „Fahrzeug-Reaktion"** (ein Punkt
 🟢/🟡/🔴, ⚪ wenn keine Daten vorliegen): Er fasst zusammen, wie zuverlässig das Auto auf die zuletzt gesendeten
@@ -1748,8 +1769,8 @@ Verbrauch (kWh/100 km), zurückgewonnene Energie** beim Bremsen und die geschät
   Linien nach Streifen gruppiert: **Fahrt** (Geschwindigkeit und Batterieleistung — über null
   abgegeben, unter null zurückfließend), **Batterie** (SoC und vom Auto geschätzte Reichweite) und
   **Höhe mit Batterietemperatur** (der kältesten Zelle). Ein Streifen hat höchstens zwei Skalen, je
-  eine pro Seite, jede mit der Einheit oben und den Zahlen in der Farbe ihrer Linie. Jeder Eintrag
-  der Legende schaltet seine Linie ein und aus — ein leeres Quadrat steht für eine ausgeschaltete
+  eine pro Seite, jede mit der Einheit oben und den Zahlen in der Farbe ihrer Linie. Der Name jeder
+  Linie über ihrem Streifen schaltet sie ein und aus — ein leeres Quadrat steht für eine ausgeschaltete
   Linie —, und ein Streifen, dessen Linien alle aus sind, klappt zu. Anfangs sind alle Linien
   eingeschaltet; die Auswahl merkt sich der Browser für alle Fahrten. Das Hover-Fenster beginnt mit
   der Uhrzeit auf die Sekunde und der Minute der Fahrt. Während das Auto fährt, steht dasselbe Diagramm
@@ -1921,7 +1942,7 @@ Der Typ ist mit einem Etikett klassifiziert:
   Fahrt: **Laden** (die DC-Leistung des Autos, bei einer Heimladung mit zugeordneter Wallbox daneben deren
   AC-Leistung, und wie viele Minuten das Auto noch veranschlagte), **Batterie** (SoC) und **Temperaturen**
   (die der kältesten Zelle und, wenn die Außentemperatur in den Einstellungen eingeschaltet ist, die
-  Außenluft am Standort des Autos). Jeder Eintrag der Legende schaltet seine Linie ein und aus, ein Band
+  Außenluft am Standort des Autos). Der Name jeder Linie über ihrem Band schaltet sie ein und aus, ein Band
   ohne eingeschaltete Linie klappt zusammen, die Wahl merkt sich der Browser, und das Hover-Feld beginnt
   mit der Uhrzeit und der Zeit seit der ersten Messung. Der AC-DC-Vergleich auf der Wallbox-Seite ist
   dasselbe Diagramm. Während eine Ladung läuft, steht dasselbe Diagramm live bei den Karten oben auf der
@@ -1938,7 +1959,10 @@ kann. Sie können einen Preis **für jeden Ladetyp** (Zuhause, AC, Schnell, HPC)
 - **Dynamisch (Home-Assistant-Sensor) 🆕** — Mate liest den Preis aus einer Entität, die sich **über
   die Zeit ändert** (Nordpool, Tibber, die Integration Ihres Versorgers), und gewichtet ihn über die
   Leistungskurve der Sitzung: Ein Ladevorgang über einen Preiswechsel hinweg wird mit dem
-  abgerechnet, was jeder seiner Teile wirklich gekostet hat.
+  abgerechnet, was jeder seiner Teile wirklich gekostet hat. Der **Ersatzpreis** gilt, wenn der Sensor zu
+  einem Ladevorgang nichts sagen kann: Home Assistant behält standardmäßig zehn Tage Verlauf. Solange er
+  fehlt, zeigt die Seite das Feld und weist darauf hin, dass ein solcher Ladevorgang ohne Kosten bliebe;
+  nach dem Speichern wird das Feld wieder ausgeblendet.
 - **Eigene kWh (Home Assistant) 🆕** — für den Fall, dass der Preis fest ist, **wie viel des
   Ladevorgangs Sie bezahlt haben** aber nicht. Mit Solar auf dem Dach kommt nur ein Teil der Sitzung
   aus dem Netz, und diese Aufteilung kennt weder das Auto noch die Cloud — ein Home-Assistant-Helper
@@ -1986,8 +2010,8 @@ Strecke) und **bester**, **verbrauchte und geladene Energie** (die geladene Ener
 **geliefert** haben, mit der Zahl **in der Batterie** darunter — dasselbe Paar wie auf der
 Ladeseite 🆕), **Rekuperation** insgesamt und im Durchschnitt,
 Anzahl der **Ladesitzungen**, mit den entsprechenden **Trends** (Effizienz und Rekuperation über die Zeit). Die
-Summen enthalten jetzt auch eine Karte **V2L gesamt** mit der über die gesamte Historie via V2L entnommenen
-kumulierten Energie.
+Summen enthalten auch eine Karte **V2L gesamt**: die Energie, die über die gesamte Historie bei V2L die Batterie
+verlassen hat, darunter die Schätzung dessen, was bei den Geräten ankam.
 
 **Verbrauch über der Außentemperatur 🆕** — ein Punkt je Fahrt ab 3 km aus den letzten zwei Jahren (eine zusammengeführte Fahrt ist ein
 Punkt): ihr Verbrauch, wie ihn *Fahrten* zeigt, über der Lufttemperatur, in der sie gefahren wurde, mit einer gestrichelten Trendkurve hindurch,
@@ -2397,6 +2421,21 @@ ist in drei Spalten unterteilt.
   **sowohl** die komprimierte Datei **als auch** ein vor dieser Änderung gesichertes `.db` an — nichts
   von dem, was Sie schon haben, hört auf zu funktionieren, und eine kleinere Datei lässt sich
   leichter aufbewahren oder dorthin synchronisieren, wo Sie sichern.
+- **Automatische Sicherung** — einmal am Tag, ab der gewählten Stunde, eine datierte Kopie der Datenbank in
+  einem Ordner Ihrer Wahl; die neuesten bleiben erhalten (standardmäßig 14). *Jetzt sichern* schreibt
+  sofort eine. Welcher Ordner:
+  - **Home-Assistant-Add-on**: einer in `/data` oder `/share`. Ein NAS fügen Sie in Home Assistant als
+    Netzwerkspeicher mit der Verwendung *Share* hinzu: Es erscheint in `/share` unter dem vergebenen Namen,
+    `/share/NAS/mate` ist also ein Ordner auf dem NAS. `/data/backup` verlässt den Rechner nur mit den
+    Sicherungen von Home Assistant, wenn sie das Add-on enthalten.
+  - **Docker**: ein Ordner auf einem eingebundenen Volume, mit seinem Pfad im Container
+    (`-v /srv/mate-backup:/backup`, dann `/backup`).
+  - **MateDesktop**: jeder Ordner des Computers, auch einer, den ein Sync-Client hochlädt.
+
+  Ein Ordner im Container wird abgelehnt: Die Sicherung wäre weg, wenn der Container neu erstellt wird, und
+  das geschieht bei jedem Update.
+  Mate erstellt die Kopie neben seiner Datenbank und legt dann die fertige Datei in den Ordner: Während der
+  Sicherung braucht der eigene Datenträger Platz für eine zweite Kopie der Datenbank.
 - **🩺 Diagnose** — eine Momentaufnahme des Systems (Version, Modell, Zählwerte, letzte Abfrage, aktive
   Integrationen), die Möglichkeit, die **Logs anzusehen** (Poller/Web) und vor allem ein **Diagnosepaket
   herunterzuladen**, indem Sie die gewünschten Teile ankreuzen (Info, Poller-Log, Web-Log, **Rohsignale**). Das
@@ -2459,7 +2498,7 @@ Sendet die Telemetrie des Autos an ABRP für die Routenplanung in Echtzeit.
 
 ### MQTT → Home Assistant
 Veröffentlicht den Zustand des Autos (Ladung, Reichweite, Position, Türen, Ladezustand…) als **Entitäten in Home
-Assistant**, mit **Auto-Discovery**. Sie können das Auto auch über die Entitäten von HA **steuern** — einschließlich eines beschreibbaren **Ladelimits** (`number`) zum Einstellen des Ziel-SoC und einer beschreibbaren **Ladeplan**-`text`-Entität, die einen JSON-Plan für Automationen entgegennimmt (`{"start":"23:00","soc":90}` — jedes Feld ist optional, und was Sie weglassen, bleibt unverändert). Zum Klima kommen die **beschreibbare Lüfterstufe** (`number`, 1–7, bei Autos mit mehr Stufen mehr, z. B. 1–9), der **beschreibbare Umluft-Schalter** (Frischluft ↔ Umluft) und ein **Klimamodus**-Sensor (AUTO / Kühlen / Heizen / Lüften) hinzu. Außerdem gibt es drei **schreibgeschützte** V2L-Entitäten: **`V2L Active`** (Binärsensor), **`V2L Power`** (W) und **`V2L Session Energy`** (Wh) sowie einen Binärsensor **`Ready`**, der angeht, sobald das Auto eingeschaltet ist — noch bevor es losfährt, also solange eine Automatisierung überhaupt noch handeln kann. Ein Sensor **`Sunshade Position`** zeigt, wie weit die Sonnenblende offen ist, in % (0 = geschlossen); der Binärsensor **`Sunshade`** bleibt, wie er war, und ist bei jeder Öffnung an. Bei einem Auto mit Range Extender gibt es drei Kraftstoff-Sensoren: **`Fuel Level`** (%), **`Fuel Volume`** (L, die Liter, die das Auto zählt) und **`Fuel Range`** (km allein mit Kraftstoff); ein leerer Tank zeigt 0, und ein reines Elektroauto bekommt sie nicht. Die vier Zahlen des Trends des Verbrauchs über der Temperatur (siehe *Statistiken*) sind die Sensoren **`Consumption Trend a`**, **`b`**, **`c`**, **`d`** (kWh/100 km, mit T in °C), bei einem Range Extender zusätzlich **`Fuel Trend a`**…**`d`** (L/100 km); sie sind nicht gerundet, und ihre Attribute nennen `t_min` und `t_max`, die Temperaturen, auf denen die Kurve berechnet ist (außerhalb davon ist sie eine Vermutung), `n` Fahrten und `r2`. Sie werden alle 5 Minuten neu berechnet und sind unbekannt, nie 0, solange es keine Kurve gibt.
+Assistant**, mit **Auto-Discovery**. Sie können das Auto auch über die Entitäten von HA **steuern** — einschließlich eines beschreibbaren **Ladelimits** (`number`) zum Einstellen des Ziel-SoC und einer beschreibbaren **Ladeplan**-`text`-Entität, die einen JSON-Plan für Automationen entgegennimmt (`{"start":"23:00","soc":90}` — jedes Feld ist optional, und was Sie weglassen, bleibt unverändert). Zum Klima kommen die **beschreibbare Lüfterstufe** (`number`, 1–7, bei Autos mit mehr Stufen mehr, z. B. 1–9), der **beschreibbare Umluft-Schalter** (Frischluft ↔ Umluft) und ein **Klimamodus**-Sensor (AUTO / Kühlen / Heizen / Lüften) hinzu. Außerdem gibt es vier **schreibgeschützte** V2L-Entitäten: **`V2L Active`** (Binärsensor), **`V2L Power`** (W) und **`V2L Session Energy`** (Wh), die Schätzung dessen, was beim Verbraucher ankommt, und **`V2L Battery Energy`** (Wh), was in der Sitzung die Batterie verlassen hat, sowie einen Binärsensor **`Ready`**, der angeht, sobald das Auto eingeschaltet ist — noch bevor es losfährt, also solange eine Automatisierung überhaupt noch handeln kann. Ein Sensor **`Sunshade Position`** zeigt, wie weit die Sonnenblende offen ist, in % (0 = geschlossen); der Binärsensor **`Sunshade`** bleibt, wie er war, und ist bei jeder Öffnung an. Bei einem Auto mit Range Extender gibt es drei Kraftstoff-Sensoren: **`Fuel Level`** (%), **`Fuel Volume`** (L, die Liter, die das Auto zählt) und **`Fuel Range`** (km allein mit Kraftstoff); ein leerer Tank zeigt 0, und ein reines Elektroauto bekommt sie nicht. Die vier Zahlen des Trends des Verbrauchs über der Temperatur (siehe *Statistiken*) sind die Sensoren **`Consumption Trend a`**, **`b`**, **`c`**, **`d`** (kWh/100 km, mit T in °C), bei einem Range Extender zusätzlich **`Fuel Trend a`**…**`d`** (L/100 km); sie sind nicht gerundet, und ihre Attribute nennen `t_min` und `t_max`, die Temperaturen, auf denen die Kurve berechnet ist (außerhalb davon ist sie eine Vermutung), `n` Fahrten und `r2`. Sie werden alle 5 Minuten neu berechnet und sind unbekannt, nie 0, solange es keine Kurve gibt.
 
 Entitäten, die **Ihr** Auto nicht unterstützt, bleiben Ihnen nicht: Was das Modell nicht hat (Sitzheizung,
 Lenkrad…), wird gar nicht erst erzeugt, und eine **Temperatur-Entität**, deren Sensor das Auto nie gemeldet

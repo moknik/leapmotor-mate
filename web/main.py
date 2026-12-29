@@ -3,6 +3,8 @@ import mate_api  # explicit independent runtime; no sitecustomize hook
 from runtime_paths import prepare_installation
 prepare_installation()
 import asyncio
+import functools
+import hashlib
 import json
 import logging
 import os
@@ -35,13 +37,14 @@ import auth
 import security
 import update_check
 
-MATE_VERSION = "5.14.0"  # bump together with the git tag + add-on config.yaml at release
+MATE_VERSION = "5.15.2"  # bump together with the git tag + add-on config.yaml at release
 
 import diagnostics
 import demo
 import maintenance
 import research
 import ec_enrich
+import charge_pricing
 import efftemp_trend
 import elevation_enrich
 import addons
@@ -163,6 +166,17 @@ def _repair_merged_charge_pieces() -> None:
         pass
 
 
+def _repair_charge_pieces_left_behind() -> None:
+    """#558 (@mrskizzex): the pieces of a merged charge deleted up to 5.15.0 come back as charges of their
+    own. Safe to run twice."""
+    try:
+        n = db_reader.repair_charge_pieces_left_behind()
+        if n:
+            log.info("Merged-charge repair: %d piece(s) left by a deleted charge are charges of their own again (#558)", n)
+    except Exception:  # noqa: BLE001 — never block startup over a repair
+        pass
+
+
 def _pin_auto_timezone() -> None:
     """Runs BEFORE the repair below, and the order is the point: the repair refuses to convert while
     the zone is Auto (it will not bake in a guess), so an install left on Auto could never have its
@@ -194,6 +208,7 @@ _check_secret_key()
 _pin_auto_timezone()
 _repair_manual_charge_timezones()
 _repair_merged_charge_pieces()
+_repair_charge_pieces_left_behind()
 
 
 def _keep_earlier_wallbox_lines() -> None:
@@ -271,6 +286,8 @@ briefing.start_background()
 place_lookup.start_background()
 # …and the consumption-vs-temperature trend each car's MQTT bridge publishes (D#498).
 efftemp_trend.start_background()
+# …and the type and the cost of the charges that ended, which the pages also see to (#559).
+charge_pricing.start_background()
 
 
 def _nice(x) -> str:
@@ -508,6 +525,16 @@ templates.env.globals.update(
 app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
 
 
+@functools.lru_cache(maxsize=None)
+def _script(name: str) -> str:
+    """The address of one of Mate's own scripts, new whenever the file is: a browser keeps a script it has for
+    as long as it sees fit, and an updated page would run with the script of the version before."""
+    return f"static/{name}?v={hashlib.sha256((Path(__file__).parent / 'static' / name).read_bytes()).hexdigest()[:8]}"
+
+
+templates.env.globals["script"] = _script
+
+
 def _via_ingress(request: Request) -> bool:
     """Whether Home Assistant's ingress brought this request, and so has already authenticated it."""
     return security.via_ingress(request.client.host if request.client else None)
@@ -702,6 +729,8 @@ def _ctx(**kwargs):
     # counting none of them. Same lazy sweep, same update_charge_type path, and it catches the
     # backlog of whoever turned that switch on weeks ago.
     db_reader.price_default_charges()
+    # And the charges whose price sensor Home Assistant did not answer for, every ten minutes at most (#559).
+    db_reader.price_charges_the_sensor_missed()
     # Same piggyback for the rows one plug-in was cut into by a wallbox pause (#374): a cursor read
     # and one indexed SELECT per render, and each charge is examined exactly once.
     db_reader.join_charges_split_by_a_pause()
@@ -1908,7 +1937,7 @@ def _stats_totals() -> dict:
     """What Mate recorded, added up: the tiles, the cost per 100 km, the range-extender's spend and
     break-even, and the kilometres covered out of contact."""
     totals = db_reader.get_stats_summary()
-    totals["v2l_total_kwh"] = db_reader.get_v2l_total_kwh()
+    totals["v2l_kwh"] = db_reader.get_v2l_totals_kwh()
     _reev = db_reader.is_reev_car()
     # What was actually bought on a range-extender, which Mate measures rather than derives.
     totals["reev_spend"] = db_reader.reev_actual_spend() if _reev else None
@@ -6245,6 +6274,17 @@ def _auto_backup_module():
     return auto_backup
 
 
+def _auto_backup_refusal(ab, t, reason: str) -> str | None:
+    """Why the folder is refused, in the page's language; None when `reason` is not a refusal. Each has its
+    own: the install is served by the web, the data folder is not, a path that is not a full one here cannot
+    be told apart from either, and a folder inside the container is gone at the next update."""
+    addon = "_addon" if auth.is_addon() else ""
+    key = {ab.REFUSED_INSTALL: "auto_backup_own_folder", ab.REFUSED_DATA: "auto_backup_data_folder",
+           ab.REFUSED_NOT_FULL: "auto_backup_full_path" + addon,
+           ab.REFUSED_NOT_KEPT: "auto_backup_not_kept" + addon}.get(reason)
+    return t(key) if key else None
+
+
 def _auto_backup_status_html(t) -> str:
     """The last attempt and what is in the folder — the card's status line."""
     from html import escape as _esc
@@ -6259,7 +6299,7 @@ def _auto_backup_status_html(t) -> str:
                          f"{_esc(last.get('file', ''))} · {last.get('size_kb', 0)} kB</div>")
         else:
             parts.append(f"<div class='text-red-400'>⚠️ {t('auto_backup_last_failed')}: {when} · "
-                         f"{_esc(last.get('error', ''))}</div>")
+                         f"{_auto_backup_refusal(ab, t, last.get('error', '')) or _esc(last.get('error', ''))}</div>")
     else:
         parts.append(f"<div class='text-slate-500'>{t('auto_backup_never')}</div>")
     if cfg["dir"]:
@@ -6285,12 +6325,7 @@ async def save_auto_backup(request: Request):
     ab = _auto_backup_module()
     refused = ab.refused_folder(folder, db_reader.DB_PATH) if folder else ""
     if refused:
-        # each refusal has its own reason: the install is served by the web, the data folder is not,
-        # and a path that is not a full one here cannot be told apart from either
-        key = {ab.REFUSED_INSTALL: "auto_backup_own_folder",
-               getattr(ab, "REFUSED_NOT_FULL", None): "auto_backup_full_path_addon" if auth.is_addon()
-               else "auto_backup_full_path"}.get(refused, "auto_backup_data_folder")
-        return HTMLResponse(f"<span class='text-red-400 text-xs'>⚠️ {t(key)}</span>")
+        return HTMLResponse(f"<span class='text-red-400 text-xs'>⚠️ {_auto_backup_refusal(ab, t, refused)}</span>")
     db_reader.set_setting("auto_backup_enabled", "1" if enabled else "0")
     db_reader.set_setting("auto_backup_dir", folder)
     db_reader.set_setting("auto_backup_hour", str(ab._int(form.get("auto_backup_hour"), ab.DEFAULT_HOUR, 0, 23)))
@@ -8482,8 +8517,9 @@ async def prepare_car_schedules_api(request: Request):
     """Render the current one-touch prepare-car schedule list (cmd 361, read-only)."""
     import asyncio
     entries = await asyncio.get_event_loop().run_in_executor(None, command_client.get_prepare_car_schedule)
-    return templates.TemplateResponse(request, "partials/prepare_car_list.html",
-                                      _ctx(entries=entries or []))
+    return templates.TemplateResponse(request, "partials/prepare_car_list.html", _ctx(
+        unreadable=entries is None,
+        entries=[command_client.items_switched_on(e) for e in entries or []]))
 
 
 @app.post("/api/prepare-car/schedule", response_class=HTMLResponse)
@@ -8504,7 +8540,9 @@ async def save_prepare_car_schedule_api(request: Request):
         return HTMLResponse(f'<span style="color:#ef4444">✗ {t("prep_pick_one")}</span>', status_code=400)
 
     def _save():
-        cur = command_client.get_prepare_car_schedule() or []
+        cur = command_client.get_prepare_car_schedule()
+        if cur is None:      # not read is not empty: this write replaces the whole list on the car
+            return False, t("prep_unreadable")
         entry = command_client.build_prepare_entry(
             bundle=bundle, start_hhmm=start, day_positions=days, set_id=set_id)
         others = []
@@ -8514,7 +8552,7 @@ async def save_prepare_car_schedule_api(request: Request):
             e = dict(e)
             e.setdefault("update_time", str(int(_t.time() * 1000)))  # keep preserved entries writable
             others.append(e)
-        return command_client.set_prepare_car_schedule(others + [entry])
+        return command_client.set_prepare_car_schedule(others, entry)
 
     ok, msg = await asyncio.get_event_loop().run_in_executor(None, _save)
     if ok:
@@ -8532,7 +8570,9 @@ async def delete_prepare_car_schedule_api(request: Request):
     set_id = (form.get("set_id") or "").strip()
 
     def _del():
-        cur = command_client.get_prepare_car_schedule() or []
+        cur = command_client.get_prepare_car_schedule()
+        if cur is None:      # not read is not empty: this write replaces the whole list on the car
+            return False, t("prep_unreadable")
         remaining = []
         for e in cur:
             if e.get("set_id") == set_id:

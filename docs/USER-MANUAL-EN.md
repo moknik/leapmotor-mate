@@ -1,8 +1,24 @@
 # LeapMotor Mate — User Manual
 
-> **Mate version:** v5.14.0 · **Language:** English
+> **Mate version:** v5.15.2 · **Language:** English
 
-## New in 5.14.0
+## New in 5.15.2
+
+- **Settings → Automatic backup** (#555, @ikorpershoek): a backup to a NAS over SMB now finishes. Before, it could leave an empty `.tmp.db` file in the folder and never end, with no message. Mate prepares the copy next to its own database and moves only the finished file to the folder. The daily backup no longer holds up reading the car when the folder is slow or does not answer; after an hour without an answer the card says so. The empty `.tmp.db` files already there can be deleted.
+- **V2L**: the Overview block shows two numbers, **From the battery**, which is measured, and **To the load, estimate**. The single number there was could be far too high when the car had been asleep before the session: with a meter that counted 45 Wh, it said 101. *Statistics → Total V2L* is now what left the battery, with the estimate under it, and past sessions are worked out again. In Home Assistant there is a new sensor, **`V2L Battery Energy`**; `V2L Power` and `V2L Session Energy` are the estimate, so they can read lower than before.
+
+### New in 5.15.1
+
+- **Charges** (#558): deleting a merged charge deletes every piece of it, as for trips. Before, only the first one went: the others were on no page, while Statistics counted them. Mate joins by itself a charge that a pause split in two, so it could happen without merging anything. The pieces already left behind come back on the Charges page as charges of their own, where you can look at them and delete them.
+- **Charge Prices** (#559): a home charge priced by a Home Assistant sensor is no longer left without a cost. With *Always at home* turned on, Mate looked only for a fixed price and skipped the sensor, and the time-of-use bands too: now both count, and the charges left without a cost are priced as far as the sensor's history goes. The cost is worked out within minutes of the end of the charge, without waiting for Mate to be opened, and when Home Assistant does not answer Mate asks again. If there is no fallback price, the page says so and shows the field.
+
+### New in 5.15.0
+
+- **Prepare car → Scheduled preparations** (#556): a schedule written by the official app on Android no longer stops Mate from saving or deleting the others. Before, the page answered *unsupported payload fields* or *preparation items must be explicitly enabled*. An item switched off in the app is no longer listed as on, and *Edit* no longer ticks it. When the list cannot be read from the Leapmotor cloud the page says so and sends nothing: before, a save left only the new schedule on the car, and a delete removed them all.
+- **Charts** (#557, @arekm): each line is named above its band, in its colour and on the side of its scale: Trips, Charges, Wallbox, *Vehicle → Tyre pressure by day* and *Statistics → Charts*, where the event strips have a name too. The name switches its line on and off, as the legend did, and the choices already made in the browser stay. *Statistics → Consumption* names its series the same way. After an update the browser loads the new scripts by itself; a page left open during the update shows the names once it is reloaded.
+- **Settings → Automatic backup**: in the Home Assistant add-on the folder can be inside `/share`, so the copies can go to a NAS added to Home Assistant as network storage with usage *Share*. In the add-on and in Docker, a folder that is not on a mounted volume is refused: the backup was reported as done and was lost when the container was recreated. If you had saved one, the next backup fails and the card says why; see [Settings](#7-settings).
+
+### New in 5.14.0
 
 - **Trips: wind and weather** (#554, @moknik): a trip's page shows the weather of the drive, the wind with its gusts, and how much of it was headwind or tailwind along the route. It comes from Open-Meteo, and the trips already recorded get it too: Mate fills them in by itself, up to twelve every five minutes. It uses the same GPS track as the elevation, so it runs only while that switch is on; *Settings → Trip defaults → Wind and weather of a trip* turns off the weather alone.
 - **Settings → Automatic backup** (#555, @moknik): a folder that is not a full path (`\\nas\share` on Linux, `smb://…`, a name on its own) gets a message that says what to enter, instead of being refused as inside Mate's installation. `//nas/share` is now refused outside Windows: it was taken for a local folder, so in Docker and in the add-on the backup was reported as done and stayed inside the container. If you had saved it, the next backup fails with that reason: enter a mounted folder or, in the add-on, one inside `/data`.
@@ -1482,12 +1498,17 @@ status:
   example **"Charge 01:50 – 12:00"**) — the answer to "the cable is in, so why isn't it charging?".
 
 When the car is **powering an external device through the V2L (vehicle-to-load) adapter**, the
-Overview shows a **V2L block** with the **status** (Active / Inactive), the **instantaneous power** in
-watts — reported **net of the car's own ~300 W overhead**, so it matches what your device actually
-draws — with a 0–3500 W bar, and the **energy drawn this session**. It refreshes about every **10 s**
-while a session is running. It is **read-only**: V2L is started **on the car** (gear in Park + a device
-connected), not from Mate. It is accurate from about **42 W** upward (the car's own current-sensor
-resolution — a tiny ~10 W load stays invisible).
+Overview shows a **V2L block** with the **status** (Active / Inactive) and two rows, each with its power
+and the energy of the session:
+**From the battery** is what the car measures: everything that leaves the battery, for your device and for
+the car itself. **To the load, estimate** is that less what the car uses itself, and has a **~** in front.
+The car does not say how much reaches the socket, so Mate takes off what it was using just before, and never
+less than 300 W. The car's own use goes up and down, so with small loads the estimate can be far off: on a
+B10 feeding a house through a meter, Mate estimated 60 Wh where the meter counted 45, while 118 left the
+battery. For an exact figure put a meter on the load.
+The power is the average of the last minute, and the bar goes up to 3500 W. The block refreshes about every
+**10 s** while a session is running. If the car loses its network, nothing is counted until it is back. It is
+**read-only**: V2L is started **on the car** (gear in Park + a device connected), not from Mate.
 
 Further down you'll find mini-statistics and a **"Car responsiveness" indicator** (a 🟢/🟡/🔴 dot, ⚪
 if there's no data): it summarizes how well the car has responded to the latest commands sent.
@@ -1628,7 +1649,7 @@ duration, consumption (kWh/100 km), energy recovered** in braking and the estima
   (speed, and the battery power — above zero out of the battery, below zero back into it),
   **battery** (SoC and the car's range estimate) and **altitude with the battery temperature** (the
   coldest cell's). A band has at most two scales, one on each side, each with its unit at the top
-  and its numbers in its line's colour. Each entry of the legend switches its line on and off — an
+  and its numbers in its line's colour. Each line's name above its band switches it on and off — an
   empty square marks a line switched off — and a band whose lines are all off folds away. All lines
   start switched on; the choice is remembered in the browser for every trip. The hover box opens
   with the time of day, to the second, and the minute of the drive. While the car drives, the same chart
@@ -1797,8 +1818,8 @@ The type is classified with a label:
   average power; then one chart in bands on the session's time axis, like a trip's: **charging** (the
   car's DC power, the wallbox's AC power beside it on a home charge with a mapped wallbox, and how many
   minutes the car said were left), **battery** (SoC) and **temperatures** (the coldest cell's and, when
-  the outside temperature is switched on in Settings, the outside air at the car's spot). Each entry of
-  the legend switches its line on and off, a band with every line off folds away, the choice is remembered
+  the outside temperature is switched on in Settings, the outside air at the car's spot). Each line's
+  name above its band switches it on and off, a band with every line off folds away, the choice is remembered
   in the browser, and the hover box opens with the time of day and the time since the first reading. The
   AC-vs-DC comparison on the Wallbox page is this same chart. While a charge runs, the same chart sits
   with the cards at the top of the page, live, the wallbox's line beside the car's when the charge is at
@@ -1814,7 +1835,9 @@ costs. You can define a price **for each type** of charge (Home, AC, Fast, HPC) 
 - **Dynamic (Home Assistant sensor) 🆕** — Mate reads the price from an entity that **changes over
   time** (Nordpool, Tibber, your utility's own integration) and weighs it across the session's own
   power curve, so a charge that ran across a price change is billed at what each part of it really
-  cost.
+  cost. The **fallback price** is used when the sensor has nothing to say for a charge: Home Assistant
+  keeps ten days of history by default. While there is none, the page shows the field and says that
+  such a charge would stay without a cost; once it is saved, the field hides again.
 - **Custom kWh (Home Assistant) 🆕** — for when the price is fixed but **how much of the charge you
   paid for** is not. With solar on the roof only part of a session comes off the grid, and nothing
   in the car or in the cloud knows the split — a Home Assistant helper does. Pick the entity that
@@ -1858,7 +1881,8 @@ odometer) and number of trips,
 **average distance per trip**, **drive time**, **average consumption** (weighted by distance) and
 **best**, **energy used and charged** (the energy charged is what the chargers **delivered**, with the **in battery** figure under it — the same pair the Charges page shows 🆕), total and average **regen**, number of **charge sessions**,
 with the related **trends** (efficiency and regen over time). The totals also include a **Total V2L**
-card showing the cumulative energy drawn via V2L over all time.
+card: the energy that left the battery during V2L over all time, with the estimate of what reached the
+devices under it.
 
 **Consumption against outside temperature 🆕** — one dot per trip of at least 3 km from the last two years (a merged trip is one dot): its
 consumption, the one *Trips* shows, against the air temperature it was driven in, with a dashed trend curve through them,
@@ -2238,6 +2262,20 @@ divided into three columns.
   database never has to fit in memory whole. Restore takes **both** the compressed file and a plain
   `.db` saved before this change, so nothing you already have stops working — and a smaller file is
   easier to keep or to sync wherever you back things up.
+- **Automatic backup** — once a day, from the hour you pick, a dated copy of the database in a folder of
+  your choice, the newest ones kept (14 by default). *Back up now* writes one at once. Which folder:
+  - **Home Assistant add-on**: one inside `/data` or `/share`. For a NAS, add it to Home Assistant as
+    network storage with usage *Share* (*Settings → System → Storage*): it appears in `/share` under the
+    name you give it, so `/share/NAS/mate` is a folder on it. `/data/backup` leaves the machine only with
+    Home Assistant's own backups, when they include the add-on.
+  - **Docker**: a folder on a mounted volume, by its path in the container (`-v /srv/mate-backup:/backup`
+    and then `/backup`).
+  - **MateDesktop**: any folder of the computer, one a sync client uploads included.
+
+  A folder inside the container is refused: the backup would be gone when the container is recreated,
+  which every update does.
+  Mate prepares the copy next to its database and then moves the finished file to the folder, so its own
+  disk needs room for a second copy of the database while the backup runs.
 - **🩺 Diagnostics** — a snapshot of the system (version, model, counts, last poll, active
   integrations), the ability to **view the logs** (poller/web) and, above all, to **download a
   diagnostics bundle** by ticking the parts you want (info, poller log, web log, **raw signals**). The
@@ -2301,7 +2339,7 @@ Sends the car's telemetry to ABRP for real-time trip planning.
 
 ### MQTT → Home Assistant
 Publishes the car's status (charge, range, position, doors, charge status…) as **entities in Home
-Assistant**, with **auto-discovery**. You can also **command** the car from the HA entities — including a writable **Charge Limit** number to set the target SoC, a writable **Charge Schedule** text entity that takes a JSON plan for automations (`{"start":"23:00","soc":90}` — every key optional, and anything you omit keeps its current value), a writable **Fan Level** number (1–7, or more on a car that has more, such as 1–9), a writable **AC Target Temperature** number (18–32 °C: only the target changes, the climate keeps its mode, fan and recirculation) and a writable **Recirculation** switch, plus a **Climate Mode** sensor (AUTO / Cool / Heat / Vent). The published entities also include three read-only V2L ones: **`V2L Active`** (binary sensor), **`V2L Power`** (W) and **`V2L Session Energy`** (Wh), and a **`Ready`** binary sensor that turns on the moment the car is powered up — before it moves, which is when an automation still has time to act. A **`Sunshade Position`** sensor says how far the sunshade is open, in % (0 = closed); the binary **`Sunshade`** stays as it was, on for any opening. On a range-extender, three fuel sensors: **`Fuel Level`** (%), **`Fuel Volume`** (L, the litres the car counts) and **`Fuel Range`** (km on fuel alone); an empty tank reads 0, and a plain electric car does not get them. The four numbers of the consumption-vs-temperature trend (see *Statistics*) are the sensors **`Consumption Trend a`**, **`b`**, **`c`**, **`d`** (kWh/100 km, with T in °C), and on a range extender **`Fuel Trend a`**…**`d`** (L/100 km); they are not rounded, and their attributes give `t_min` and `t_max`, the temperatures the curve was fitted on (outside them it is a guess), `n` trips and `r2`. They are recomputed every 5 minutes, and read unknown, never 0, while there is no curve.
+Assistant**, with **auto-discovery**. You can also **command** the car from the HA entities — including a writable **Charge Limit** number to set the target SoC, a writable **Charge Schedule** text entity that takes a JSON plan for automations (`{"start":"23:00","soc":90}` — every key optional, and anything you omit keeps its current value), a writable **Fan Level** number (1–7, or more on a car that has more, such as 1–9), a writable **AC Target Temperature** number (18–32 °C: only the target changes, the climate keeps its mode, fan and recirculation) and a writable **Recirculation** switch, plus a **Climate Mode** sensor (AUTO / Cool / Heat / Vent). The published entities also include four read-only V2L ones: **`V2L Active`** (binary sensor), **`V2L Power`** (W) and **`V2L Session Energy`** (Wh), which are the estimate of what reaches the load, and **`V2L Battery Energy`** (Wh), what left the battery this session, and a **`Ready`** binary sensor that turns on the moment the car is powered up — before it moves, which is when an automation still has time to act. A **`Sunshade Position`** sensor says how far the sunshade is open, in % (0 = closed); the binary **`Sunshade`** stays as it was, on for any opening. On a range-extender, three fuel sensors: **`Fuel Level`** (%), **`Fuel Volume`** (L, the litres the car counts) and **`Fuel Range`** (km on fuel alone); an empty tank reads 0, and a plain electric car does not get them. The four numbers of the consumption-vs-temperature trend (see *Statistics*) are the sensors **`Consumption Trend a`**, **`b`**, **`c`**, **`d`** (kWh/100 km, with T in °C), and on a range extender **`Fuel Trend a`**…**`d`** (L/100 km); they are not rounded, and their attributes give `t_min` and `t_max`, the temperatures the curve was fitted on (outside them it is a guess), `n` trips and `r2`. They are recomputed every 5 minutes, and read unknown, never 0, while there is no curve.
 
 Entities **your** car doesn't support aren't left on your hands: the ones the model lacks (heated seats,
 steering wheel…) are never created, and a **temperature entity** whose sensor the car has never reported

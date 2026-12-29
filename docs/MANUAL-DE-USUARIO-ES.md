@@ -1,8 +1,24 @@
 # LeapMotor Mate — Manual de usuario
 
-> **Versión de Mate:** v5.14.0 · **Idioma:** Español
+> **Versión de Mate:** v5.15.2 · **Idioma:** Español
 
-## Novedades de la versión 5.14.0
+## Novedades de la versión 5.15.2
+
+- **Ajustes → Copia de seguridad automática** (#555, @ikorpershoek): una copia a un NAS por SMB ahora termina. Antes podía dejar en la carpeta un archivo `.tmp.db` vacío y no acabar nunca, sin ningún mensaje. Mate prepara la copia junto a su base de datos y lleva a la carpeta solo el archivo terminado. La copia diaria ya no detiene la lectura del coche cuando la carpeta va lenta o no responde; tras una hora sin respuesta, la tarjeta lo dice. Los archivos `.tmp.db` vacíos que ya estén allí se pueden borrar.
+- **V2L**: el bloque del Resumen muestra dos cifras, **De la batería**, que está medida, y **Al aparato, estimación**. La cifra única de antes podía ser demasiado alta si el coche dormía antes de la sesión: con un contador que midió 45 Wh, decía 101. *Estadísticas → Total V2L* es ahora lo que salió de la batería, con la estimación debajo, y las sesiones pasadas se recalculan. En Home Assistant hay un sensor nuevo, **`V2L Battery Energy`**; `V2L Power` y `V2L Session Energy` son la estimación, así que pueden dar valores más bajos que antes.
+
+### Novedades de la versión 5.15.1
+
+- **Cargas** (#558): borrar una carga unida borra todas sus partes, como en los trayectos. Antes solo desaparecía la primera: las demás no estaban en ninguna página, pero Estadísticas las contaba. Mate une por su cuenta una carga que una pausa partió en dos, así que podía pasar sin unir nada. Las partes que ya habían quedado vuelven a la página Cargas como cargas propias, donde puedes verlas y borrarlas.
+- **Precios de la carga** (#559): una carga en casa cuyo precio viene de un sensor de Home Assistant ya no se queda sin coste. Con *Siempre en casa* activado, Mate buscaba solo un precio fijo y se saltaba el sensor, y también las franjas horarias: ahora cuentan los dos, y las cargas que quedaron sin coste se calculan hasta donde llega el historial del sensor. El coste se calcula a los pocos minutos de terminar la carga, sin esperar a que abras Mate, y si Home Assistant no responde, Mate vuelve a preguntar. Si falta el precio de reserva, la página lo dice y muestra el campo.
+
+### Novedades de la versión 5.15.0
+
+- **Preparar el coche → Preparaciones programadas** (#556): una programación escrita por la aplicación oficial en Android ya no impide a Mate guardar o borrar las demás. Antes la página respondía *unsupported payload fields* o *preparation items must be explicitly enabled*. Un elemento desactivado en la aplicación ya no aparece como activado, y *Editar* ya no lo marca. Cuando la lista no se puede leer de la nube de Leapmotor, la página lo dice y no envía nada: antes, guardar dejaba en el coche solo la programación nueva, y borrar las quitaba todas.
+- **Gráficos** (#557, @arekm): cada línea tiene su nombre sobre su franja, en su color y en el lado de su escala: Trayectos, Cargas, Wallbox, *Vehículo → Presión de neumáticos por día* y *Estadísticas → Gráficos*, donde también tienen nombre las franjas de eventos. El nombre muestra y oculta la línea, como hacía la leyenda, y se conservan las elecciones ya hechas en el navegador. *Estadísticas → Consumo* nombra sus series igual. Tras una actualización, el navegador carga por sí solo los scripts nuevos; una página que quedó abierta durante la actualización muestra los nombres al recargarla.
+- **Ajustes → Copia de seguridad automática**: en el complemento de Home Assistant la carpeta puede estar dentro de `/share`, así que las copias pueden ir a un NAS añadido a Home Assistant como almacenamiento de red con el uso *Share*. En el complemento y en Docker se rechaza una carpeta que no está en un volumen montado: la copia constaba como hecha y se perdía al recrear el contenedor. Si tenías guardada una, la próxima copia falla y la tarjeta dice por qué.
+
+### Novedades de la versión 5.14.0
 
 - **Trayectos: viento y tiempo** (#554, @moknik): la página de un trayecto muestra el tiempo que hacía, el viento con sus rachas y cuánto soplaba en contra o a favor a lo largo del recorrido. Los datos vienen de Open-Meteo, también para los trayectos ya registrados: Mate los completa por su cuenta, hasta doce cada cinco minutos. Usa la misma traza GPS que la altimetría, así que solo funciona con ese interruptor activado; *Ajustes → Valores por defecto de los trayectos → Viento y tiempo del viaje* desactiva solo el tiempo.
 - **Ajustes → Copia de seguridad automática** (#555, @moknik): una carpeta que no es una ruta completa (`\\nas\carpeta` en Linux, `smb://…`, un nombre solo) recibe un mensaje que dice qué introducir, en lugar de rechazarse como interna a la instalación de Mate. `//nas/carpeta` ahora se rechaza fuera de Windows: se tomaba por una carpeta local, así que en Docker y en el complemento la copia constaba como hecha y se quedaba dentro del contenedor. Si la tenías guardada, la próxima copia falla con ese motivo: introduce una carpeta montada o, en el complemento, una dentro de `/data`.
@@ -1553,13 +1569,17 @@ estado en directo:
   carga?».
 
 Cuando el coche está **alimentando un aparato externo con el adaptador V2L (vehicle-to-load)**, el
-Resumen muestra un **bloque V2L** con el **estado** (Activo / Inactivo), la **potencia instantánea** en
-vatios — indicada **descontando los ~300 W de consumo propio del coche**, para que coincida con lo que
-de verdad consume tu aparato — con una barra de 0 a 3500 W, y la **energía consumida en esta sesión**.
-Se actualiza cada **10 s** mientras hay una sesión en marcha. Es de **solo lectura**: el V2L se
-arranca **en el coche** (marcha en Park + un aparato conectado), no desde Mate. Es fiable a partir de
-unos **42 W** (la resolución del propio sensor de corriente del coche — una carga minúscula de ~10 W
-queda invisible).
+Resumen muestra un **bloque V2L** con el **estado** (Activo / Inactivo) y dos filas, cada una con su
+potencia y la energía de la sesión:
+**De la batería** es lo que mide el coche: todo lo que sale de la batería, para tu aparato y para el propio
+coche. **Al aparato, estimación** es esa cifra menos lo que consume el coche, y lleva una **~** delante.
+El coche no dice cuánto llega al enchufe, así que Mate resta lo que consumía justo antes, y nunca menos de
+300 W. Ese consumo sube y baja, por lo que con cargas pequeñas la estimación puede fallar mucho: en un B10
+que alimentaba una casa a través de un contador, Mate estimó 60 Wh donde el contador midió 45, mientras de la
+batería salieron 118. Para una cifra exacta, pon un contador en la carga.
+La potencia es la media del último minuto, y la barra llega a 3500 W. El bloque se actualiza cada **10 s**
+mientras hay una sesión en marcha. Si el coche se queda sin red, no se cuenta nada hasta que vuelve. Es de
+**solo lectura**: el V2L se arranca **en el coche** (marcha en Park + un aparato conectado), no desde Mate.
 
 Más abajo encontrarás miniestadísticas y un indicador de **«Respuesta del coche»** (un punto 🟢/🟡/🔴,
 ⚪ si no hay datos): resume con qué fiabilidad ha respondido el coche a los últimos comandos enviados.
@@ -1714,7 +1734,7 @@ temperatura **desconocida** no dispara la preparación, y lo dice en el registro
   por encima de cero la entrega, por debajo vuelve a ella), **batería** (SoC y autonomía que estima
   el coche) y **altitud con la temperatura de la batería** (la de la celda más fría). Una franja
   tiene como mucho dos escalas, una a cada lado, cada una con la unidad arriba y los números en el
-  color de su línea. Cada entrada de la leyenda muestra u oculta su línea — un cuadrado vacío señala
+  color de su línea. El nombre de cada línea sobre su franja la muestra u oculta — un cuadrado vacío señala
   una línea oculta — y una franja con todas sus líneas ocultas se pliega. Todas las líneas empiezan
   visibles; la elección se recuerda en el navegador para todos los trayectos. El recuadro empieza
   con la hora del día, al segundo, y el minuto del trayecto. Mientras el coche circula, el mismo gráfico
@@ -1895,7 +1915,7 @@ El tipo se clasifica con una etiqueta:
   un viaje: **carga** (la potencia DC del coche, al lado la potencia AC del wallbox en una carga en casa
   con wallbox asignado, y cuántos minutos decía el coche que faltaban), **batería** (SoC) y
   **temperaturas** (la de la celda más fría y, si la temperatura exterior está activada en Ajustes, el
-  aire exterior donde está el coche). Cada entrada de la leyenda enciende y apaga su línea, una banda con
+  aire exterior donde está el coche). El nombre de cada línea sobre su banda la enciende y la apaga, una banda con
   todas las líneas apagadas se pliega, el navegador recuerda la elección y el cuadro al pasar el ratón
   empieza por la hora y el tiempo desde la primera lectura. La comparación AC-DC de la página Wallbox es
   este mismo gráfico. Mientras una carga está en curso, el mismo gráfico aparece en directo junto a las
@@ -1913,7 +1933,10 @@ HPC) y elegir entre:
 - **Dinámico (sensor de Home Assistant) 🆕** — Mate lee el precio de una entidad que **cambia con el
   tiempo** (Nordpool, Tibber, la integración de tu comercializadora) y lo pondera sobre la curva de
   potencia de la sesión: una carga a caballo de un cambio de precio se factura por lo que cada parte
-  costó de verdad.
+  costó de verdad. El **precio de reserva** se usa
+  cuando el sensor no tiene nada que decir de una carga: Home Assistant guarda diez días de historial por
+  defecto. Mientras falte, la página muestra el campo y avisa de que una carga así se quedaría sin coste;
+  una vez guardado, el campo vuelve a ocultarse.
 - **kWh personalizados (Home Assistant) 🆕** — sirve cuando el precio es fijo pero **cuánta parte de
   la carga has pagado** no lo es. Con solar en el tejado solo una parte de la sesión viene de la
   red, y ese reparto no lo conoce ni el coche ni la nube: lo conoce un helper de Home Assistant.
@@ -1960,8 +1983,8 @@ trayecto**, **tiempo al volante**, **consumo medio** (ponderado por distancia) y
 **energía consumida y cargada** (la energía cargada es la que los cargadores **entregaron**, con la
 cifra **en la batería** debajo — el mismo par que muestra la página de Cargas 🆕), **regeneración** total y media, número de **sesiones de carga**, con
 sus **evoluciones** correspondientes (consumo y regeneración a lo largo del tiempo). Los totales
-incluyen además una tarjeta **Total V2L** con la energía acumulada consumida por V2L en todo el
-histórico.
+incluyen además una tarjeta **Total V2L**: la energía que salió de la batería con V2L en todo el histórico, y
+debajo la estimación de la que llegó a los aparatos.
 
 **Consumo frente a temperatura exterior 🆕** — un punto por cada trayecto de al menos 3 km de los dos últimos años (un trayecto unido es un solo
 punto): su consumo, el que muestra *Trayectos*, frente a la temperatura del aire en la que se condujo, con una curva de tendencia discontinua que los
@@ -2361,6 +2384,21 @@ dividida en tres columnas.
   acepta **tanto** el archivo comprimido **como** un `.db` guardado antes de este cambio, así que
   nada de lo que ya tienes deja de funcionar — y un archivo más pequeño es más cómodo de guardar o
   de sincronizar donde hagas las copias.
+- **Copia de seguridad automática** — una vez al día, a partir de la hora elegida, una copia fechada de la
+  base de datos en una carpeta a tu elección; se conservan las más recientes (14 por defecto). *Copiar
+  ahora* escribe una al momento. Qué carpeta:
+  - **Complemento de Home Assistant**: una dentro de `/data` o `/share`. Para un NAS, añádelo a Home
+    Assistant como almacenamiento de red con el uso *Share*: aparece en `/share` con el nombre que le des,
+    así que `/share/NAS/mate` es una carpeta del NAS. `/data/backup` solo sale de la máquina con las copias
+    de seguridad de Home Assistant, cuando incluyen el complemento.
+  - **Docker**: una carpeta en un volumen montado, con su ruta en el contenedor
+    (`-v /srv/mate-backup:/backup` y luego `/backup`).
+  - **MateDesktop**: cualquier carpeta del ordenador, también una que suba un cliente de sincronización.
+
+  Una carpeta dentro del contenedor se rechaza: la copia desaparecería al recrear el contenedor, cosa que
+  hace cada actualización.
+  Mate prepara la copia junto a su base de datos y luego lleva el archivo terminado a la carpeta: durante
+  la copia, su disco necesita espacio para una segunda copia de la base de datos.
 - **🩺 Diagnóstico** — una foto del sistema (versión, modelo, recuentos, última consulta, integraciones
   activas), la posibilidad de **ver los registros** (poller/web) y, sobre todo, de **descargar un
   paquete de diagnóstico** marcando las partes que quieras (información, registro del poller, registro
@@ -2432,8 +2470,9 @@ objetivo, una entidad de texto **Programación de carga** escribible que acepta 
 automatizaciones (`{"start":"23:00","soc":90}` — cada clave es opcional, y lo que omitas conserva su
 valor actual), un número **Nivel del ventilador** escribible (1–7, o más si el coche tiene más, p. ej. 1–9) y un interruptor **Recirculación**
 escribible, más un sensor **Modo de climatización** (AUTO / Frío / Calor / Ventilación). Las entidades
-publicadas incluyen además tres de V2L de solo lectura: **`V2L Active`** (sensor binario), **`V2L
-Power`** (W) y **`V2L Session Energy`** (Wh), y un sensor binario **`Ready`** que se enciende en cuanto
+publicadas incluyen además cuatro de V2L de solo lectura: **`V2L Active`** (sensor binario), **`V2L
+Power`** (W) y **`V2L Session Energy`** (Wh), que son la estimación de lo que llega al aparato, y
+**`V2L Battery Energy`** (Wh), lo que salió de la batería en la sesión, y un sensor binario **`Ready`** que se enciende en cuanto
 el coche se pone en marcha — antes de que se mueva, que es cuando a una automatización todavía le da
 tiempo a actuar. Un sensor **`Sunshade Position`** indica cuánto está abierto el parasol, en % (0 = cerrado); el sensor binario **`Sunshade`** sigue como estaba, encendido con cualquier apertura. En un coche con extensor de autonomía hay tres sensores de combustible: **`Fuel Level`** (%), **`Fuel Volume`** (L, los litros que cuenta el coche) y **`Fuel Range`** (km solo con combustible); un depósito vacío vale 0, y un coche solo eléctrico no los recibe. Los cuatro números de la tendencia del consumo con la temperatura (ver *Estadísticas*) son los sensores **`Consumption Trend a`**, **`b`**, **`c`**, **`d`** (kWh/100 km, con T en °C), y en un coche con extensor de autonomía **`Fuel Trend a`**…**`d`** (L/100 km); no se redondean, y sus atributos dan `t_min` y `t_max`, las temperaturas sobre las que se calculó la curva (fuera de ellas es una suposición), `n` trayectos y `r2`. Se recalculan cada 5 minutos, y mientras no hay curva valen desconocido, nunca 0.
 

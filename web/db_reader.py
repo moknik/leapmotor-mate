@@ -32,6 +32,7 @@ try:
     import battery
     import charge_kind
     from charge_signals import _sf, _si, is_charging, is_plugged_in
+    import v2l_meter
 finally:
     sys.path.remove(_POLLER_DIR)
 
@@ -2257,13 +2258,22 @@ def _charge_group_span(db, charge_id: int, started_at, ended_at):
     return min(starts), (max(ends) if all(ends) else None), (charge_id, *kids)
 
 
+# The charges Home Assistant did not answer for, with no fixed price to use instead: asked for again some
+# minutes later (price_charges_the_sensor_missed). The setting keeps them through a restart.
+_SENSOR_WAITING = "sensor_price_waiting"
+_SENSOR_RETRY_S = 600
+_unanswered: set = set()
+_sensor_ask_at = 0.0             # time.monotonic() before which a Home Assistant that was silent is left alone
+
+
 def _dynamic_sensor_cost(charge, energy: float, base: float, ctype: str = None) -> Optional[float]:
     """Cost from a live HA price-sensor history (Nordpool/Tibber/ENTSO-E-style dynamic
     tariffs): integrate the charge's real power curve same as TOU 'split', but price each
     interval by the sensor's value AT that instant (step-hold — these sensors update once
     an hour) instead of a static band. Falls back to the flat base price whenever the sensor
-    isn't configured, HA is unreachable, or it has no history for the window (never leaves
-    a charge silently uncosted just because one live lookup failed).
+    isn't configured, HA is unreachable, or it has no history for the window. With no base price
+    either (the Costs page hides it beside a sensor), a charge HA did not answer for is noted in
+    `_unanswered`, to be asked for again (#559).
     `ctype` (#106): the charge type, to resolve its own per-type sensor; None = legacy single."""
     entity_id = get_dynamic_price_entity_for(ctype) if ctype else get_dynamic_price_entity()
     if not entity_id or not charge["ended_at"]:
@@ -2288,8 +2298,10 @@ def _dynamic_sensor_cost(charge, energy: float, base: float, ctype: str = None) 
     if len(samples) < 2:
         return round(energy * base, 2) if base else None
 
-    price_hist = ha_client.get_history(entity_id, lo, hi)
+    price_hist = ha_client.read_history(entity_id, lo, hi)
     if not price_hist:
+        if price_hist is None and not base and "id" in charge.keys():
+            _unanswered.add(charge["id"])
         return round(energy * base, 2) if base else None
 
     idx, total_e, weighted = 0, 0.0, 0.0
@@ -2550,9 +2562,61 @@ def update_charge_type(charge_id: int, location_type: str,
     manually-priced charge's TYPE can never silently touch its PRICE. It still feeds the WAC like
     any priced charge (rate = cost ÷ billed DC energy)."""
     with _conn_rw() as db:
-        return _update_charge_type(db, charge_id, location_type, manual_cost, solar_kwh=solar_kwh,
-                                   cost_manual=cost_manual, _segment=_segment, _free=_free,
-                                   _no_cost=_no_cost, gross_kwh=gross_kwh)
+        out = _update_charge_type(db, charge_id, location_type, manual_cost, solar_kwh=solar_kwh,
+                                  cost_manual=cost_manual, _segment=_segment, _free=_free,
+                                  _no_cost=_no_cost, gross_kwh=gross_kwh)
+    waiting = _sensor_waiting()
+    if not _unanswered <= waiting:
+        set_setting(_SENSOR_WAITING, json.dumps(sorted(waiting | _unanswered)))
+    return out
+
+
+def _sensor_waiting() -> set:
+    try:
+        return {int(i) for i in json.loads(get_setting(_SENSOR_WAITING, "[]"))}
+    except (ValueError, TypeError):
+        return set()
+
+
+def price_charges_the_sensor_missed() -> int:
+    """Ask Home Assistant again for the charges it did not answer for (#559); returns how many got their
+    price. At most every ten minutes, and it stops at the first silence: each question can take the eight
+    seconds of the timeout. An empty history is an answer, and ends the wait.
+
+    One row at a time: the other pieces of a merged charge may have been priced from a history Home
+    Assistant no longer has. What the owner said meanwhile stands: another type, a typed cost, free."""
+    global _sensor_ask_at
+    try:
+        waiting = _sensor_waiting()
+    except sqlite3.Error:            # fresh install: no settings yet
+        return 0
+    if not waiting or time.monotonic() < _sensor_ask_at:
+        return 0
+    _sensor_ask_at = time.monotonic() + _SENSOR_RETRY_S
+    priced, vehicle = 0, _current_vehicle_id()
+    for charge_id in sorted(waiting):
+        row = get_charge(charge_id)
+        if row and vehicle is not None and row["vehicle_id"] != vehicle:
+            continue                 # its readings are looked up for the car on screen: it waits for its own
+        _unanswered.discard(charge_id)
+        if row and row["location_type"] == "HOME" and row["cost"] is None and not _paid_by_its_group(row):
+            if update_charge_type(charge_id, "HOME", _segment=True).get("cost") is not None:
+                priced += 1
+            elif charge_id in _unanswered:
+                break
+        waiting.discard(charge_id)
+    else:
+        _sensor_ask_at = 0.0         # it answers
+    set_setting(_SENSOR_WAITING, json.dumps(sorted(waiting)))
+    return priced
+
+
+def _paid_by_its_group(row: dict) -> bool:
+    """Whether this charge has no cost of its own because a total typed for the whole group pays for it."""
+    if row.get("cost_manual"):
+        return True
+    parent = get_charge(row["merged_into_id"]) if row.get("merged_into_id") else {}
+    return bool(parent.get("cost_manual") or (parent.get("gross_kwh") or 0) > 0)
 
 
 def _update_charge_type(db, charge_id: int, location_type: str,
@@ -2888,6 +2952,10 @@ def auto_confirm_home_charges() -> int:
     return len(rows)
 
 
+# The charges the prices in effect could not cost, so that they are not asked for on every page.
+_unpriceable: dict = {"prices": None, "charges": set()}
+
+
 def price_default_charges() -> int:
     """Price the charges that «I always charge at home» (v3.14.15, disc #255) created ALREADY typed.
 
@@ -2910,17 +2978,30 @@ def price_default_charges() -> int:
     cost, or one typed in without it, was left so by its owner.
 
     ⚠️ Bails out unless a tariff for the type is actually configured: with nothing to price with, the rows
-    would stay in the set and be re-selected on every single page render.
+    would stay in the set and be re-selected on every single page render. A sensor or a band is a tariff as
+    much as a fixed price is (#559, @mrskizzex: with the sensor alone, no home charge was ever priced). A
+    charge that still gets no cost is remembered until the prices change or Mate restarts.
 
-    Runs on page renders, like its siblings (a settings probe + one SELECT, normally 0 rows).
+    Runs on page renders and on charge_pricing's timer (a settings probe + one SELECT, normally 0 rows).
     Returns how many were priced."""
+    global _sensor_ask_at
     try:
         default = get_setting("home_charges_default", "0")
         types = {"1": ("HOME",), "2": ("AC", "FAST")}.get(default, ())
         if not types:
             return 0
-        prices = get_charge_prices()
-        types = [k for k in types if float(prices.get(PRICE_KEYS[k]) or 0)]
+        prices, config = get_charge_prices(), get_cost_config()
+        sensor = get_dynamic_price_entity_for("HOME")
+        in_effect = json.dumps([prices, config, sensor], sort_keys=True, default=str)
+        if _unpriceable["prices"] != in_effect:
+            _unpriceable.update(prices=in_effect, charges=set())
+
+        def can_price(kind):
+            mode = config["modes"].get(kind)
+            return (float(prices.get(PRICE_KEYS[kind]) or 0) > 0
+                    or (mode == "dynamic" and bool(sensor) and time.monotonic() >= _sensor_ask_at)
+                    or (mode == "tou" and _band_priced(config["bands"], kind)))
+        types = [k for k in types if can_price(k)]
         if not types:
             return 0
         query = (f"SELECT id, location_type FROM charges WHERE vehicle_id = COALESCE(?, vehicle_id) "
@@ -2931,11 +3012,21 @@ def price_default_charges() -> int:
             query += " AND id > ? AND COALESCE(manual_entry, 0) = 0"
             params.append(int(get_setting(PUBLIC_DEFAULT_FROM_KEY, "0") or 0))
         rows = _get().execute(query, params).fetchall()
+        skip = _unpriceable["charges"] | _sensor_waiting()
     except (sqlite3.Error, TypeError, ValueError):   # fresh install, or no usable price
         return 0
+    priced = 0
     for r in rows:
-        update_charge_type(r["id"], r["location_type"])
-    return len(rows)
+        if r["id"] in skip:
+            continue
+        if update_charge_type(r["id"], r["location_type"]).get("cost") is not None:
+            priced += 1
+        elif r["id"] in _unanswered:                 # silent: the others would each wait for the timeout
+            _sensor_ask_at = time.monotonic() + _SENSOR_RETRY_S
+            break
+        else:
+            _unpriceable["charges"].add(r["id"])
+    return priced
 
 
 PUBLIC_DEFAULT_FROM_KEY = "public_charges_default_from"   # the last charge closed before it was turned on
@@ -5185,12 +5276,27 @@ def revert_trip_ec(trip_id: int) -> bool:
 
 
 def delete_charge(charge_id: int) -> bool:
-    """Permanently remove a charge session. Returns True if one was deleted. Day/month/lifetime
-    charge totals recompute from the DB automatically. The shared per-poll positions log is untouched."""
+    """Permanently remove a charge session, with every piece merged into it, as delete_trip does. Returns
+    True if one was deleted. Day/month/lifetime charge totals recompute from the DB automatically. The
+    shared per-poll positions log is untouched."""
     db = _conn_rw()
-    cur = db.execute("DELETE FROM charges WHERE id=?", (charge_id,))
+    pieces = " OR merged_into_id=:id" if _charges_have_merge(db) else ""
+    cur = db.execute(f"DELETE FROM charges WHERE id=:id{pieces}", {"id": charge_id})
     db.commit()
     return cur.rowcount > 0
+
+
+def repair_charge_pieces_left_behind() -> int:
+    """Make a charge of its own of every piece whose first row is gone; returns how many. Up to 5.15.0
+    deleting a merged charge deleted that row alone (#558, @mrskizzex): the others were on no page, so
+    nothing could delete them, while the cost per 100 km and the energy in the battery counted them."""
+    db = _conn_rw()
+    if not _charges_have_merge(db):
+        return 0
+    cur = db.execute("UPDATE charges SET merged_into_id=NULL WHERE merged_into_id IS NOT NULL "
+                     "AND merged_into_id NOT IN (SELECT id FROM charges)")
+    db.commit()
+    return cur.rowcount
 
 
 # ── Command responsiveness log (car↔cloud reachability proxy) ────────────────
@@ -12440,95 +12546,72 @@ def get_vampire_drain(min_hours: float = 1.0, min_drop_pct: float = 0.2,
 # ── V2L (vehicle-to-load) discharge sessions ───────────────────────────────────
 # Reconstructed ON-READ from the per-poll `positions` log (ac_port_mode + battery current/voltage)
 # — same "pure read, no extra table" approach as get_vampire_drain. A session = a run of samples
-# with ac_port_mode==2 (V2L mode active, signal 47). Reported power is NET of the idle baseline
-# captured just before the session, so the car's own awake overhead (~300 W) is not attributed to
-# the external load. Battery current (charge_current_a / signal 1178) is SIGNED: positive = discharge.
+# with ac_port_mode==2 (V2L mode active, signal 47). v2l_meter does the sums, for the poller's MQTT too:
+# what left the battery is measured, what reached the load is an estimate.
 
 def get_v2l_sessions(lookback_days: int = 90, limit: int = 50, vehicle_id: int | None = None) -> dict:
     db = _get()
+    vid = vehicle_id if vehicle_id is not None else _current_vehicle_id()
+    car, args = ("vehicle_id = ?", (vid,)) if vid is not None else ("1 = 1", ())
     cutoff = (datetime.now(timezone.utc) - timedelta(days=lookback_days)).isoformat()
-    # A V2L session leaves a mark — ac_port_mode = 2 — and a window without one holds no session to
-    # find. Ask that first: the walk below materialises EVERY frame in the window and builds a row
-    # per sample, which on an add-on measured 57.4 ms for the Overview's card alone, on a page that
-    # refreshes it every 10 s, on a car that had never used V2L.
+    # Only the V2L readings are walked, from their own index: the rest of the log is asked for one row at a time,
+    # where a session starts or could have ended. Reading every frame took 480 ms on a 662 000-row log.
     # → tests/test_the_v2l_card_does_not_read_a_week_of_frames.py
-    used = db.execute(
-        "SELECT 1 FROM positions WHERE vehicle_id = COALESCE(?, vehicle_id) AND recorded_at >= ? "
-        "AND ac_port_mode = 2 LIMIT 1",
-        (vehicle_id if vehicle_id is not None else _current_vehicle_id(), cutoff)).fetchone()
-    if used is None:
-        return {"sessions": [], "count": 0, "total_energy_wh": 0.0, "lookback_days": lookback_days}
-    if vehicle_id is not None:   # use idx_positions_vehicle(vehicle_id, recorded_at) → fast range scan
-        rows = db.execute(
-            "SELECT recorded_at, soc, charge_current_a, charge_voltage_v, ac_port_mode FROM positions "
-            "WHERE vehicle_id = ? AND recorded_at >= ? ORDER BY recorded_at", (vehicle_id, cutoff),
-        ).fetchall()
-    else:
-        rows = db.execute(
-            "SELECT recorded_at, soc, charge_current_a, charge_voltage_v, ac_port_mode FROM positions "
-            "WHERE vehicle_id = COALESCE(?, vehicle_id) AND recorded_at >= ? ORDER BY recorded_at",
-            (_current_vehicle_id(), cutoff),
-        ).fetchall()
+    rows = db.execute(
+        "SELECT recorded_at, soc, charge_current_a a, charge_voltage_v v, frame_ts FROM positions "
+        f"WHERE {car} AND recorded_at >= ? AND ac_port_mode = 2 ORDER BY recorded_at", (*args, cutoff)).fetchall()
 
-    def _close(c, ongoing=False):
-        s = c["samples"]
-        # Integrate net power over time (left-rectangle per gap). Gaps outside (0, 1h] are skipped so
-        # a sleep/offline hole between two V2L samples can never invent energy.
-        energy_wh, peak_w = 0.0, 0.0
-        for k in range(len(s)):
-            peak_w = max(peak_w, s[k][1])
-            if k:
-                dt_h = (s[k][0] - s[k - 1][0]).total_seconds() / 3600.0
-                if 0 < dt_h <= 1.0:
-                    energy_wh += s[k - 1][1] * dt_h
-        soc_used = round((c["soc0"] or 0) - (c["soc_last"] or 0), 1)
-        return {
-            "start": c["t0"].isoformat(), "end": c["t_last"].isoformat(),
-            "duration_min": round((c["t_last"] - c["t0"]).total_seconds() / 60.0, 1),
-            "energy_wh": round(energy_wh, 1),
-            "peak_w": round(peak_w),
-            "current_w": round(s[-1][1]) if s else 0,    # latest sample's net power (instantaneous)
-            "baseline_w": round(c["i0"] * (c["v_ref"] or 0.0)),
-            "soc_used_pct": soc_used if soc_used > 0 else 0.0,
-            "ongoing": ongoing,
-        }
+    def _not_v2l(after, before, more=""):
+        """The last reading out of V2L between two times. A row with no mode at all is not one: it neither splits a
+        session nor says what the car was using."""
+        return db.execute(
+            f"SELECT charge_current_a a, charge_voltage_v v FROM positions WHERE {car} AND recorded_at > ? "
+            f"AND recorded_at < ? AND ac_port_mode <> 2 {more} ORDER BY recorded_at DESC LIMIT 1",
+            (*args, after, before)).fetchone()
 
-    sessions, cur, baseline_a = [], None, 0.0   # baseline_a = last non-V2L (awake idle) discharge current
+    sessions, cur, last = [], None, None
     for r in rows:
-        mode = r["ac_port_mode"]
-        if mode is None:
-            continue   # web-side live writes can leave ac_port_mode NULL — skip so they neither SPLIT a
-                       # session (NULL != 2 would close it) NOR corrupt baseline_a with their own current
-        i = float(r["charge_current_a"] or 0.0)
-        v = float(r["charge_voltage_v"] or 0.0)
-        if mode != 2:                            # not in V2L → close any open session, refresh baseline
-            if cur is not None:
-                sessions.append(_close(cur)); cur = None
-            if i > 0:                            # positive = discharge → the awake idle overhead (I0)
-                baseline_a = i
-            continue
         t = _local_dt(r["recorded_at"])
         if t is None:
             continue
-        if cur is None:                          # V2L just started → open a session, freeze its baseline
-            cur = {"t0": t, "t_last": t, "i0": max(0.0, baseline_a), "v_ref": v,
-                   "soc0": r["soc"], "soc_last": r["soc"], "samples": []}
-        cur["samples"].append((t, max(0.0, i - cur["i0"]) * v))    # NET power, clamped at 0
-        cur["t_last"], cur["soc_last"] = t, r["soc"]
-
+        # In V2L the car is read every 10 s: nothing fits between two readings closer than 15.
+        if cur is not None and (t - cur["t_last"]).total_seconds() > 15 and _not_v2l(last, r["recorded_at"]):
+            sessions.append(cur)
+            cur = None
+        if cur is None:
+            idle = _not_v2l("", r["recorded_at"], "AND charge_current_a > 0")
+            cur = {"t0": t, "soc0": r["soc"], "ongoing": False,
+                   "meter": v2l_meter.Session((idle["a"] or 0.0) * (idle["v"] or 0.0) if idle else 0.0)}
+        cur["meter"].add(t.timestamp(), r["a"], r["v"], r["frame_ts"])
+        cur["t_last"], cur["soc_last"], last = t, r["soc"], r["recorded_at"]
     if cur is not None:
-        sessions.append(_close(cur, ongoing=True))
+        cur["ongoing"] = _not_v2l(last, "9999") is None
+        sessions.append(cur)
 
-    sessions = sessions[-limit:]
+    def _summary(c):
+        m, used = c["meter"], round((c["soc0"] or 0) - (c["soc_last"] or 0), 1)
+        if not c["ongoing"]:
+            m.settle()
+        return {
+            "start": c["t0"].isoformat(), "end": c["t_last"].isoformat(),
+            "duration_min": round((c["t_last"] - c["t0"]).total_seconds() / 60.0, 1),
+            "battery_wh": round(m.battery_wh, 1), "load_wh": round(m.load_wh, 1),
+            "battery_w": round(m.battery_w), "load_w": round(m.load_w),
+            "peak_w": round(m.peak_w), "own_w": round(m.own_w),
+            "soc_used_pct": max(0.0, used), "ongoing": c["ongoing"],
+        }
+
+    sessions = [_summary(c) for c in sessions[-limit:]]
     return {"sessions": sessions, "count": len(sessions),
-            "total_energy_wh": round(sum(s["energy_wh"] for s in sessions), 1),
+            "battery_wh": round(sum(s["battery_wh"] for s in sessions), 1),
+            "load_wh": round(sum(s["load_wh"] for s in sessions), 1),
             "lookback_days": lookback_days}
 
 
 def get_v2l_status(lookback_days: int = 7) -> dict:
     """Compact V2L summary for the Overview card — ALWAYS shown (we don't gate on model; the data
-    decides). Idle until a V2L session appears, then live net power. `ever_used` separates
-    idle-with-history from never-used; `power_max_w` (3500 W) scales the UI bar. Vehicle-scoped + a
+    decides). Idle until a V2L session appears, then live power, averaged over the last minute. `ever_used`
+    separates idle-with-history from never-used; `power_max_w` (3500 W) scales the UI bar. Vehicle-scoped + a
     short lookback so the Overview's 10 s htmx auto-refresh stays a cheap indexed range scan."""
     try:
         veh, _ = get_vehicle()
@@ -12543,25 +12626,26 @@ def get_v2l_status(lookback_days: int = 7) -> dict:
         "has_data": True,                          # always visible — never hide a feature on a guess
         "ever_used": last is not None,
         "active": active,
-        "power_w": last["current_w"] if active else 0,
-        "energy_wh": last["energy_wh"] if last else 0.0,
-        "peak_w": last["peak_w"] if last else 0,
+        "battery_w": last["battery_w"] if active else 0,
+        "load_w": last["load_w"] if active else 0,
+        "battery_wh": last["battery_wh"] if last else 0.0,
+        "load_wh": last["load_wh"] if last else 0.0,
         "end": last["end"] if last else None,
         "duration": f"{dur_min // 60:02d}:{dur_min % 60:02d}",   # session length, hh:mm
         "power_max_w": 3500,
     }
 
 
-def get_v2l_total_kwh() -> float:
-    """All-time total energy DRAWN via V2L (sum of every reconstructed session), in kWh — for the
-    Statistics 'total summary' card. Reconstructed from the positions log (no table), vehicle-scoped."""
+def get_v2l_totals_kwh() -> dict:
+    """Every V2L session together, in kWh, for the Statistics card: `battery` left the pack, `load` is the estimate
+    of what reached the devices. Reconstructed from the positions log (no table), vehicle-scoped."""
     try:
         veh, _ = get_vehicle()
         vid = veh.get("id") if veh else None
     except Exception:  # noqa: BLE001
         vid = None
-    wh = get_v2l_sessions(lookback_days=36500, limit=1_000_000, vehicle_id=vid)["total_energy_wh"]
-    return round((wh or 0) / 1000.0, 2)
+    every = get_v2l_sessions(lookback_days=36500, limit=1_000_000, vehicle_id=vid)
+    return {"battery": round(every["battery_wh"] / 1000.0, 2), "load": round(every["load_wh"] / 1000.0, 2)}
 
 
 # ── Global map (all tracks + frequent places) ──────────────────────────────────
