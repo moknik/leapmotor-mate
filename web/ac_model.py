@@ -324,20 +324,27 @@ def calibration_tick(now_utc=None, pods_now=None) -> list[str]:
             log.warning("ac_model: switching %s back on failed: %s", c["room"], e)
             done.append(f"{c['room']}: switch-on failed ({e})")
         _update(c["id"], restored=tries + 1, status="restoring")
-    # 2. evaluate tests whose meter data arrived
+    # 2. evaluate tests whose meter data arrived; first the ones measured on the portal's zeros for
+    #    hours it had not published (home_meter.drop_unpublished) are opened again
+    for c in tests:
+        if c["status"] == "done" and c["before_kwh"] == 0 and c["off_kwh"] == 0:
+            _update(c["id"], status="waiting_data", before_kwh=None, off_kwh=None, delta_kw=None)
+            c["status"] = "waiting_data"
     for c in tests:
         if c["status"] != "waiting_data":
             continue
         qb = datetime.fromisoformat(c["q_before"].replace("Z", "+00:00"))
         qo = datetime.fromisoformat(c["q_off"].replace("Z", "+00:00"))
         meter = home_meter.profile(qb, qo + timedelta(minutes=15))
-        if qb not in meter or qo not in meter:
+        if qb not in meter or qo not in meter or not (meter[qb] or meter[qo]):
             if now_utc - qo > timedelta(days=3):
                 _update(c["id"], status="void")
             continue
         car = home_meter.car_profile(qb, qo + timedelta(minutes=15))
-        b = meter[qb] * 0.25 - min(car.get(qb, 0.0), meter[qb] * 0.25)
-        o = meter[qo] * 0.25 - min(car.get(qo, 0.0), meter[qo] * 0.25)
+        if car.get(qb) or car.get(qo):                 # the car's kilowatts would drown the unit's
+            _update(c["id"], status="void")
+            continue
+        b, o = meter[qb] * 0.25, meter[qo] * 0.25
         _update(c["id"], before_kwh=round(b, 4), off_kwh=round(o, 4), delta_kw=round((b - o) * 4, 3), status="done")
         done.append(f"{c['room']}: measured {(b - o) * 4:.2f} kW")
     # 3. start a new test when due

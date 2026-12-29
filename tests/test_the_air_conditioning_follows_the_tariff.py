@@ -152,6 +152,51 @@ def test_a_calibration_test_runs_restores_and_measures(home, monkeypatch):
     assert M.calibration_tick(now + timedelta(days=1), SB.poll_once()) == []              # once a day: done today
 
 
+def _measured(before, off, kwh=(None, None), status="waiting_data"):
+    db = M._rw()
+    db.execute("INSERT INTO ac_calibration (pod_id, room, off_at, q_before, q_off, before_kwh, off_kwh, delta_kw, status) "
+               "VALUES ('abc', 'Obývák', '2026-12-28T09:00:00Z', ?, ?, ?, ?, ?, ?)",
+               (before, off, *kwh, 0.0 if status == "done" else None, status))
+    db.commit()
+    db.close()
+
+
+def test_hours_the_portal_has_not_published_are_not_zero_consumption(home):
+    """25-29/12/2026: the portal sent 0 kW for them, and every test came out at 0.00 kW."""
+    _measured("2026-12-28T08:45:00Z", "2026-12-28T09:15:00Z")
+    now = datetime(2026, 12, 28, 12, 0, tzinfo=timezone.utc)
+    HM.store_profile([("2026-12-28T05:00:00Z", 0.0), ("2026-12-28T06:00:00Z", 2.3),
+                      ("2026-12-28T08:45:00Z", 0.0), ("2026-12-28T09:15:00Z", 0.0)])
+    assert M.calibration_tick(now, []) == []                      # even before they are dropped
+    assert HM.drop_unpublished() == 2 and HM.last_stored_ts() == "2026-12-28T06:00:00Z"
+    assert M.calibration_tick(now, []) == [] and M.calibrations()[0]["status"] == "waiting_data"
+    HM.store_profile([("2026-12-28T08:45:00Z", 0.91), ("2026-12-28T09:15:00Z", 0.22)])
+    assert HM.drop_unpublished() == 0
+    assert M.calibration_tick(now, []) == ["Obývák: measured 0.69 kW"]
+
+
+def test_a_test_measured_on_those_zeros_is_measured_again(home):
+    _measured("2026-12-28T08:45:00Z", "2026-12-28T09:15:00Z", (0.0, 0.0), "done")
+    HM.store_profile([("2026-12-28T08:45:00Z", 0.91), ("2026-12-28T09:15:00Z", 0.22)])
+    assert M.calibration_tick(datetime(2027, 1, 5, tzinfo=timezone.utc), []) == ["Obývák: measured 0.69 kW"]
+
+
+def test_a_meter_of_zeros_only_ends_the_test_instead_of_measuring_it_forever(home):
+    _measured("2026-12-28T08:45:00Z", "2026-12-28T09:15:00Z", (0.0, 0.0), "done")
+    HM.store_profile([("2026-12-28T08:45:00Z", 0.0), ("2026-12-28T09:15:00Z", 0.0)])
+    assert HM.drop_unpublished() == 0
+    assert M.calibration_tick(datetime(2027, 1, 5, tzinfo=timezone.utc), []) == []
+    assert M.calibrations()[0]["status"] == "void"
+
+
+def test_a_test_while_the_car_charged_is_not_counted(home, monkeypatch):
+    _measured("2026-12-28T08:45:00Z", "2026-12-28T09:15:00Z")
+    HM.store_profile([("2026-12-28T08:45:00Z", 3.9), ("2026-12-28T09:15:00Z", 0.4)])
+    monkeypatch.setattr(HM, "car_profile", lambda a, b: {datetime(2026, 12, 28, 8, 45, tzinfo=timezone.utc): 0.5})
+    M.calibration_tick(datetime(2026, 12, 28, 20, 0, tzinfo=timezone.utc), [])
+    assert M.calibrations()[0]["status"] == "void"
+
+
 def test_three_tests_take_over_from_the_regression(home):
     db = M._rw()
     for kw in (1.6, 1.8, 2.0):

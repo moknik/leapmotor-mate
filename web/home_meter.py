@@ -109,6 +109,20 @@ def store_hdo(days: list[dict]) -> int:
     return len(days)
 
 
+def drop_unpublished() -> int:
+    """Remove the zeros after the last quarter hour with a reading. The portal answers the hours it has
+    not published yet with 0 kW, not with nothing: taken for readings, they made every calibration test of
+    the air conditioning 0.00 kW (25-29/12/2026). A real zero at the end comes back with the next sync,
+    once something follows it. A meter with nothing but zeros is left alone."""
+    db = _rw()
+    try:
+        cur = db.execute("DELETE FROM home_meter WHERE ts > (SELECT MAX(ts) FROM home_meter WHERE kw <> 0)")
+        db.commit()
+        return cur.rowcount
+    finally:
+        db.close()
+
+
 def last_stored_ts():
     db = _rw()
     try:
@@ -582,6 +596,7 @@ def sync_now() -> dict:
             end = (now_local + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
             for a, b in _month_chunks(start, end):
                 result["profile"] += store_profile(parse_pnd_series(c.pnd_profile(device_set, a, b), tz))
+            result["profile"] -= drop_unpublished()
             if ean:
                 c.dip_login()
                 result["hdo"] = store_hdo(parse_signals(c.dip_signals(ean)))
@@ -659,6 +674,10 @@ def start_background(interval_s: int = 900) -> None:
         _bg_started = True
 
     def _loop():
+        try:                       # the zeros stored before 29/12/2026
+            drop_unpublished()
+        except Exception as e:  # noqa: BLE001
+            log.debug("home_meter: zeros not dropped: %s", e)
         while True:
             try:
                 time.sleep(interval_s)
