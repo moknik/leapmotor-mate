@@ -7,6 +7,7 @@ import functools
 import hashlib
 import json
 import logging
+import math
 import os
 import re
 import sys
@@ -3859,6 +3860,19 @@ def _meter_year(months: list[dict], year: int) -> dict:
     return {"bars": bars, "totals": totals, "n": len(rows)}
 
 
+def _meter_grid(highest: float, unit: str) -> tuple[float, list[dict]]:
+    """(top of the chart, its lines [{"v", "label"}]): round steps, five at most, and the top on the last of
+    them. A year's kWh go by whole MWh up to ten."""
+    if unit == "kWh" and 1000 < highest <= 10000:
+        step = 1000.0
+    else:
+        mag = 10.0 ** math.floor(math.log10(highest))
+        step = next(s * mag for s in (0.1, 0.2, 0.5, 1, 2) if highest / (s * mag) <= 5 + 1e-9)
+    n = math.ceil(highest / step - 1e-9)
+    div, name = (1000, "MWh") if unit == "kWh" and step >= 1000 else (1, unit)
+    return n * step, [{"v": i * step, "label": f"{_dec(i * step / div, 0 if step / div >= 1 else 1 if step / div >= 0.1 else 2)} {name}"} for i in range(1, n + 1)]
+
+
 def _meter_view(view: str, day: str):
     from datetime import date, datetime, timedelta
     tz = db_reader._local_tz()
@@ -3904,7 +3918,7 @@ def _meter_view(view: str, day: str):
             p["nt_kwh"] += s["kwh"] if s["nt"] else 0.0
         bars = [dict(v, nt=False, kwh=v["total"], car_kwh=v["car"], ac_kwh=v["ac"]) for _, v in sorted(per.items())]
         unit = "kWh"
-    top = max([x["total"] for x in bars] + [0.5])
+    top, grid = _meter_grid(max([x["total"] for x in bars] + [0.5]), unit)
     stored = home_meter.hdo_days()
     week = []
     for i in range(7):
@@ -3927,7 +3941,7 @@ def _meter_view(view: str, day: str):
         r["cost_total"] = (r["cost"] + fixed) if (r["cost"] is not None and fixed is not None) else None
         months.append(r)
     return {"view": view, "day": d, "start": start, "prev": prev_d, "next": next_d,
-            "bars": bars, "top": top, "unit": unit, "totals": totals, "week": week,
+            "bars": bars, "top": top, "grid": grid, "unit": unit, "totals": totals, "week": week,
             "months": months, "fixed": fixed}
 
 

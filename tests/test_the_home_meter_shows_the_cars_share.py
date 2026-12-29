@@ -243,3 +243,14 @@ def test_a_year_is_its_twelve_months(tmp_path, monkeypatch):
     page = c.get("/meter?view=year&d=2026-12-20").text
     assert 'data-when="02/2026 (from the invoice, estimate)"' in page and 'data-when="09/2026 (from the invoice)"' in page
     assert 'data-when="10/2026"' in page
+
+
+def test_the_charts_lines_are_round_and_a_year_goes_by_megawatt_hours():
+    import main
+    top, grid = main._meter_grid(2871.3, "kWh")
+    assert top == 3000 and [g["label"] for g in grid] == ["1 MWh", "2 MWh", "3 MWh"]
+    assert len(main._meter_grid(8200, "kWh")[1]) == 9
+    for highest, unit in ((5.2, "kW"), (0.5, "kW"), (0.83, "kW"), (143.0, "kWh"), (1000, "kWh"), (23000, "kWh"), (99.9, "kWh")):
+        top, grid = main._meter_grid(highest, unit)
+        assert highest <= top <= highest * 1.7 and 2 <= len(grid) <= 5 and grid[-1]["v"] == pytest.approx(top)
+        assert len({g["label"] for g in grid}) == len(grid)

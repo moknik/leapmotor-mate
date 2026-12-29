@@ -30,9 +30,9 @@
     {% if m.bars %}
     {% set n = m.bars|length %}
     {% set bw = 960 / n %}
+    {# The chart is drawn 1000 wide and shrinks with the screen, its letters with it: larger on a phone. #}
+    <style>.meter-t { font-size: 11px } @media (max-width: 640px) { .meter-t { font-size: 26px } }</style>
     <svg viewBox="0 0 1000 250" class="w-full h-auto" role="img" aria-label="{{ t('meter_title') }}">
-      <text x="0" y="12" fill="#94a3b8" font-size="11">{{ m.top|dec(1) }} {{ m.unit }}</text>
-      <line x1="40" y1="20" x2="1000" y2="20" stroke="#334155" stroke-dasharray="3 3"/>
       <line x1="40" y1="220" x2="1000" y2="220" stroke="#475569"/>
       {% for b in m.bars %}
         {% set x = 40 + loop.index0 * bw %}
@@ -51,8 +51,13 @@
               data-car="{{ b.car_kwh|dec(2) }}" data-ac="{{ (b.ac_kwh or 0)|dec(2) }}" data-rest="{{ (b.kwh - b.car_kwh - (b.ac_kwh or 0))|dec(2) }}"
               data-tariff="{% if m.view == 'day' %}{{ t('meter_nt') if b.nt else t('meter_vt') }}{% else %}{{ t('meter_nt') }} {{ b.nt_kwh|dec(1) }} kWh{% endif %}"></rect>
         {% if b.tick and (m.view != 'month' or loop.index0 % 2 == 0) %}
-        <text x="{{ x + bw / 2 }}" y="236" fill="#94a3b8" font-size="11" text-anchor="middle">{{ b.label }}</text>
+        <text class="meter-t" x="{{ x + bw / 2 }}" y="223" fill="#94a3b8" dominant-baseline="hanging" text-anchor="middle">{{ b.label }}</text>
         {% endif %}
+      {% endfor %}
+      {# After the bars, so that a line can be followed across them. #}
+      {% for g in m.grid %}{% set gy = 220 - g.v / m.top * 200 %}
+      <line x1="40" y1="{{ gy }}" x2="1000" y2="{{ gy }}" stroke="#cbd5e1" stroke-opacity="0.35" stroke-dasharray="3 3" pointer-events="none"/>
+      <text class="meter-t" x="2" y="{{ gy - 4 }}" fill="#cbd5e1" stroke="#1e293b" stroke-width="3" paint-order="stroke" pointer-events="none">{{ g.label }}</text>
       {% endfor %}
       <rect id="meter-sel" x="0" y="20" width="0" height="200" fill="none" stroke="#f8fafc" stroke-width="1.5" pointer-events="none"/>
     </svg>
@@ -198,6 +203,22 @@
   </div>
   {% endif %}
 
+  {% if addon("tariffs") %}
+  <!-- The bill forecast (web/billing.py) -->
+  <div class="card p-4">
+    <h2 class="text-white font-medium mb-1">🧾 {{ t('bill_title') }}</h2>
+    <p class="text-xs text-slate-400 mb-3">{{ t('bill_hint') }}</p>
+    <div id="billing-card" hx-get="api/meter/billing" hx-trigger="load" hx-swap="innerHTML"><span class="text-xs text-slate-500">…</span></div>
+  </div>
+
+  <!-- The tariff comparison (web/tariff_compare.py), evaluated once a month -->
+  <div class="card p-4">
+    <h2 class="text-white font-medium mb-1">⚖️ {{ t('cmp_title') }}</h2>
+    <p class="text-xs text-slate-400 mb-3">{{ t('cmp_hint') }}</p>
+    <div id="compare-card" hx-get="api/meter/compare" hx-trigger="load" hx-swap="innerHTML"><span class="text-xs text-slate-500">…</span></div>
+  </div>
+  {% endif %}
+
   <!-- Months from an invoice -->
   <details class="card p-4">
     <summary class="text-white font-medium cursor-pointer">🧾 {{ t('meter_invoice_title') }}</summary>
@@ -247,21 +268,5 @@
       {% endif %}
     </div>
   </div>
-
-  {% if addon("tariffs") %}
-  <!-- The bill forecast (web/billing.py) -->
-  <div class="card p-4">
-    <h2 class="text-white font-medium mb-1">🧾 {{ t('bill_title') }}</h2>
-    <p class="text-xs text-slate-400 mb-3">{{ t('bill_hint') }}</p>
-    <div id="billing-card" hx-get="api/meter/billing" hx-trigger="load" hx-swap="innerHTML"><span class="text-xs text-slate-500">…</span></div>
-  </div>
-
-  <!-- The tariff comparison (web/tariff_compare.py), evaluated once a month -->
-  <div class="card p-4">
-    <h2 class="text-white font-medium mb-1">⚖️ {{ t('cmp_title') }}</h2>
-    <p class="text-xs text-slate-400 mb-3">{{ t('cmp_hint') }}</p>
-    <div id="compare-card" hx-get="api/meter/compare" hx-trigger="load" hx-swap="innerHTML"><span class="text-xs text-slate-500">…</span></div>
-  </div>
-  {% endif %}
 </div>
 {% endblock %}
