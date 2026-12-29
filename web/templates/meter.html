@@ -40,14 +40,14 @@
         {% set ht = (b.total / m.top * 200) %}
         {% set hc = (b.car / m.top * 200) %}
         {% set ha = ((b.ac or 0) / m.top * 200) %}
-        <rect x="{{ x + 0.5 }}" y="{{ 220 - ht }}" width="{{ [bw - 1, 0.5]|max }}" height="{{ [ht - hc - ha, 0]|max }}" fill="#64748b">
+        <rect x="{{ x + 0.5 }}" y="{{ 220 - ht }}" width="{{ [bw - 1, 0.5]|max }}" height="{{ [ht - hc - ha, 0]|max }}" fill="{{ '#a78bfa' if b.invoice else '#64748b' }}"{% if b.estimate %} opacity="0.6"{% endif %}>
           <title>{{ b.label }} · {{ b.total|dec(2) }} {{ m.unit }}{% if b.car > 0.005 %} · {{ t('meter_car') }} {{ b.car|dec(2) }} {{ m.unit }}{% endif %}{% if b.nt_kwh is defined %} · NT {{ b.nt_kwh|dec(1) }} kWh{% endif %}</title>
         </rect>
         {% if ha > 0 %}<rect x="{{ x + 0.5 }}" y="{{ 220 - hc - ha }}" width="{{ [bw - 1, 0.5]|max }}" height="{{ ha }}" fill="#f97316"><title>{{ b.label }} · {{ t('ac_title') }} {{ (b.ac or 0)|dec(2) }} {{ m.unit }}</title></rect>{% endif %}
         {% if hc > 0 %}<rect x="{{ x + 0.5 }}" y="{{ 220 - hc }}" width="{{ [bw - 1, 0.5]|max }}" height="{{ hc }}" fill="#22c55e">
           <title>{{ b.label }} · {{ t('meter_car') }} {{ b.car|dec(2) }} {{ m.unit }}</title></rect>{% endif %}
         <rect class="meter-hit" x="{{ x }}" y="20" width="{{ bw }}" height="200" fill="transparent" style="cursor:pointer"
-              data-when="{{ b.when }}" data-kwh="{{ b.kwh|dec(2) }}" data-kw="{{ (b.kwh * 4)|dec(2) }}"
+              data-when="{{ b.when }}{% if b.invoice %} ({{ t('meter_invoice') }}{% if b.estimate %}, {{ t('meter_invoice_estimate') }}{% endif %}){% endif %}" data-kwh="{{ b.kwh|dec(2) }}" data-kw="{{ (b.kwh * 4)|dec(2) }}"
               data-car="{{ b.car_kwh|dec(2) }}" data-ac="{{ (b.ac_kwh or 0)|dec(2) }}" data-rest="{{ (b.kwh - b.car_kwh - (b.ac_kwh or 0))|dec(2) }}"
               data-tariff="{% if m.view == 'day' %}{{ t('meter_nt') if b.nt else t('meter_vt') }}{% else %}{{ t('meter_nt') }} {{ b.nt_kwh|dec(1) }} kWh{% endif %}"></rect>
         {% if b.tick and (m.view != 'month' or loop.index0 % 2 == 0) %}
@@ -84,6 +84,7 @@
       {% if m.totals.has_ac %}<span><span style="color:#f97316">■</span> {{ t('ac_estimate') }}</span>{% endif %}
       <span><span style="color:#64748b">■</span> {{ t('meter_rest') }}</span>
       {% if m.view == 'day' %}<span><span style="color:#1e3a5f">■</span> {{ t('meter_nt') }}</span>{% endif %}
+      {% if m.bars|selectattr('invoice', 'defined')|selectattr('invoice')|list %}<span><span style="color:#a78bfa">■</span> {{ t('meter_invoice') }}</span>{% endif %}
     </div>
     {% set tt = m.totals %}
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-sm">
@@ -182,7 +183,7 @@
       <tbody>
         {% for r in m.months|reverse %}
         <tr class="border-t border-slate-800">
-          <td class="py-1"><a class="text-sky-300 hover:underline" href="meter?view=month&d={{ r.month }}-01">{{ r.month[5:] }}/{{ r.month[:4] }}</a></td>
+          <td class="py-1">{% if r.invoice %}{{ r.month[5:] }}/{{ r.month[:4] }} <span class="text-xs text-violet-300">{{ t('meter_invoice') }}{% if r.estimate %}, {{ t('meter_invoice_estimate') }}{% endif %}</span>{% else %}<a class="text-sky-300 hover:underline" href="meter?view=month&d={{ r.month }}-01">{{ r.month[5:] }}/{{ r.month[:4] }}</a>{% endif %}</td>
           <td class="text-right text-white">{{ r.kwh|dec(0) }} kWh</td>
           <td class="text-right">{{ r.nt|dec(0) }}</td>
           <td class="text-right">{{ r.vt|dec(0) }}</td>
@@ -196,6 +197,20 @@
     </table>
   </div>
   {% endif %}
+
+  <!-- Months from an invoice -->
+  <details class="card p-4">
+    <summary class="text-white font-medium cursor-pointer">🧾 {{ t('meter_invoice_title') }}</summary>
+    <p class="text-xs text-slate-400 my-3">{{ t('meter_invoice_hint') }}</p>
+    <form hx-post="api/meter/invoice" hx-target="#invoice-feedback" hx-swap="innerHTML" class="space-y-3 text-sm">
+      <textarea name="months" rows="8" spellcheck="false" placeholder="2026-03 250 1600&#10;~2026-02 300 1900"
+                class="w-full sm:w-96 bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-white font-mono text-xs">{{ invoice_text }}</textarea>
+      <div class="flex items-center gap-3">
+        <button type="submit" class="rounded-lg bg-brand text-white px-3 py-1.5 text-sm">{{ t('save') }}</button>
+        <span id="invoice-feedback"></span>
+      </div>
+    </form>
+  </details>
 
   <!-- ČEZ login -->
   <div class="card p-4">

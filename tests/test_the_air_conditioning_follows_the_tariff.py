@@ -168,7 +168,7 @@ def test_hours_the_portal_has_not_published_are_not_zero_consumption(home):
     HM.store_profile([("2026-12-28T05:00:00Z", 0.0), ("2026-12-28T06:00:00Z", 2.3),
                       ("2026-12-28T08:45:00Z", 0.0), ("2026-12-28T09:15:00Z", 0.0)])
     assert M.calibration_tick(now, []) == []                      # even before they are dropped
-    assert HM.drop_unpublished() == 2 and HM.last_stored_ts() == "2026-12-28T06:00:00Z"
+    assert HM.drop_unpublished() == 3 and HM.last_stored_ts() == "2026-12-28T06:00:00Z"      # and the one before it began
     assert M.calibration_tick(now, []) == [] and M.calibrations()[0]["status"] == "waiting_data"
     HM.store_profile([("2026-12-28T08:45:00Z", 0.91), ("2026-12-28T09:15:00Z", 0.22)])
     assert HM.drop_unpublished() == 0

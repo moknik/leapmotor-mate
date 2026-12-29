@@ -211,10 +211,12 @@ def test_a_year_is_its_twelve_months(tmp_path, monkeypatch):
     def fill(a, b, kw):
         a, b = (datetime(*x, tzinfo=PRG).astimezone(timezone.utc) for x in (a, b))
         HM.store_profile([(HM._iso(a + timedelta(minutes=15 * i)), kw) for i in range(int((b - a) / HM.SLOT))])
+    fill((2026, 9, 1), (2026, 9, 28), 0.0)           # what the portal says of the time before
     fill((2026, 9, 28), (2026, 10, 1), 3.0)          # the data begins at the end of September
     fill((2026, 10, 1), (2026, 11, 1), 1.0)          # whole, with the hour the clocks give back
     fill((2026, 11, 1), (2026, 11, 20), 1.0)         # ten days lost
     fill((2026, 12, 1), (2026, 12, 21), 2.0)         # still running
+    HM.drop_unpublished()
     assert [(r["month"], r["complete"]) for r in HM.monthly(PRG)] == [
         ("2026-09", False), ("2026-10", True), ("2026-11", False), ("2026-12", True)]
     v = main._meter_view("year", "2026-12-20")
@@ -230,3 +232,14 @@ def test_a_year_is_its_twelve_months(tmp_path, monkeypatch):
     assert 'data-when="10/2026"' in page and "meter?view=year&d=2025-12-01" in page
     empty = c.get("/meter?view=year&d=2024-02-29")
     assert empty.status_code == 200 and "data-when" not in empty.text
+    # The months the meter lacks, from the supplier's invoice.
+    bad = c.post("/api/meter/invoice", data={"months": "2026-03 250 1600\nMarch 5"})
+    assert "March 5" in bad.text and HM.invoice_months() == {}
+    c.post("/api/meter/invoice", data={"months": "2026-09 60,5 400\n~2026-02 300 1900\n\n2026-10 1 1"})
+    assert HM.invoice_text().splitlines() == ["~2026-02 300 1900", "2026-09 60.5 400", "2026-10 1 1"]
+    v = main._meter_view("year", "2026-12-20")
+    assert [round(b["kwh"], 1) for b in v["bars"]] == [0, 2200, 0, 0, 0, 0, 0, 0, 460.5, 745, 0, 960]   # October is the meter's
+    assert v["totals"]["cost_total"] == pytest.approx(v["totals"]["cost"] + 4 * 1000)
+    page = c.get("/meter?view=year&d=2026-12-20").text
+    assert 'data-when="02/2026 (from the invoice, estimate)"' in page and 'data-when="09/2026 (from the invoice)"' in page
+    assert 'data-when="10/2026"' in page

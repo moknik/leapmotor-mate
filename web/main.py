@@ -3854,7 +3854,8 @@ def _meter_year(months: list[dict], year: int) -> dict:
     for m in range(1, 13) if rows else ():
         r = rows.get(m) or dict.fromkeys(keys, 0.0)
         bars.append({"label": str(m), "when": f"{m:02d}/{year}", "tick": True, "nt": False, "nt_kwh": r["nt"],
-                     "total": r["kwh"], "kwh": r["kwh"], "car": r["car"], "car_kwh": r["car"], "ac": r["ac"], "ac_kwh": r["ac"]})
+                     "total": r["kwh"], "kwh": r["kwh"], "car": r["car"], "car_kwh": r["car"], "ac": r["ac"], "ac_kwh": r["ac"],
+                     "invoice": r.get("invoice"), "estimate": r.get("estimate")})
     return {"bars": bars, "totals": totals, "n": len(rows)}
 
 
@@ -3879,7 +3880,7 @@ def _meter_view(view: str, day: str):
         start = datetime(d.year, d.month, d.day, tzinfo=tz)
         end = start + timedelta(days=1)
         prev_d, next_d = d - timedelta(days=1), d + timedelta(days=1)
-    by_month = [r for r in home_meter.monthly(tz) if r["complete"]]      # half a month beside whole ones misleads
+    by_month = home_meter.with_invoices(home_meter.monthly(tz))      # half a month beside whole ones misleads
     b = _meter_year(by_month, d.year) if view == "year" else home_meter.breakdown(start, end, tz)
     bars = []
     if view == "year":
@@ -3941,6 +3942,7 @@ async def meter_page(request: Request, view: str = "day", d: str = ""):
     status["at_local"] = at.strftime("%d.%m.%Y %H:%M") if at else ""
     return templates.TemplateResponse(request, "meter.html", _ctx(
         page="meter", vehicle=vehicle, m=data, meter_status=status,
+        invoice_text=home_meter.invoice_text(),
         meter_enabled=home_meter.enabled(), cez_username=db_reader.get_setting("cez_username", ""),
         cez_has_password=bool(db_reader.get_setting("cez_password", "")),
         cez_ean=db_reader.get_setting("cez_ean", ""),
@@ -4157,6 +4159,19 @@ async def meter_compare_settings(request: Request):
 async def meter_compare_run(request: Request):
     await run_in_threadpool(tariff_compare.evaluate)
     return await meter_compare(request)
+
+
+@app.post("/api/meter/invoice", response_class=HTMLResponse)
+async def meter_invoice(request: Request):
+    """The months typed from the supplier's invoice (home_meter.parse_invoice_months)."""
+    from html import escape
+    form = await request.form()
+    t = i18n.get_t(db_reader.get_language())
+    months, bad = home_meter.parse_invoice_months(form.get("months"))
+    if bad:
+        return HTMLResponse(f"<span class='text-red-400 text-xs'>⚠️ {t('ice_bad_lines')}: {escape('; '.join(bad[:5]))}</span>")
+    db_reader.set_setting("home_meter_invoice", json.dumps(months))
+    return HTMLResponse(f"<span class='text-emerald-400 text-xs'>✓ {t('meter_saved')}</span>")
 
 
 @app.post("/api/meter/prices", response_class=HTMLResponse)

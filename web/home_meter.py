@@ -110,13 +110,15 @@ def store_hdo(days: list[dict]) -> int:
 
 
 def drop_unpublished() -> int:
-    """Remove the zeros after the last quarter hour with a reading. The portal answers the hours it has
-    not published yet with 0 kW, not with nothing: taken for readings, they made every calibration test of
-    the air conditioning 0.00 kW (25-29/12/2026). A real zero at the end comes back with the next sync,
-    once something follows it. A meter with nothing but zeros is left alone."""
+    """Remove the zeros after the last quarter hour with a reading, and those before the first. The portal
+    answers the hours it has not published yet, and the ones from before it began to, with 0 kW, not with
+    nothing: taken for readings, the first made every calibration test of the air conditioning 0.00 kW
+    (25-29/12/2026), the second made the month the data begins in a whole one. A real zero at the end comes
+    back with the next sync, once something follows it. A meter with nothing but zeros is left alone."""
     db = _rw()
     try:
-        cur = db.execute("DELETE FROM home_meter WHERE ts > (SELECT MAX(ts) FROM home_meter WHERE kw <> 0)")
+        cur = db.execute("DELETE FROM home_meter WHERE ts > (SELECT MAX(ts) FROM home_meter WHERE kw <> 0) "
+                         "OR ts < (SELECT MIN(ts) FROM home_meter WHERE kw <> 0)")
         db.commit()
         return cur.rowcount
     finally:
@@ -448,6 +450,47 @@ def ac_share(rest_kwh: float, units_on: int, base) -> float:
     if not units_on or base is None:
         return 0.0
     return max(0.0, rest_kwh - base)
+
+
+def parse_invoice_months(text: str) -> tuple[dict, list[str]]:
+    """({"YYYY-MM": {"vt", "nt", "estimate"}}, lines not understood) from lines "2026-03 250 1600": the month
+    and its kWh in the high and the low tariff, with ~ in front of a month that is only an estimate. Pure."""
+    out, bad = {}, []
+    for line in str(text or "").splitlines():
+        if not line.strip():
+            continue
+        m = re.fullmatch(r"\s*(~?)\s*(\d{4})-(0[1-9]|1[0-2])\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s*", line)
+        if not m:
+            bad.append(line.strip()[:60])
+            continue
+        vt, nt = (float(x.replace(",", ".")) for x in m.group(4, 5))
+        out[f"{m.group(2)}-{m.group(3)}"] = {"vt": vt, "nt": nt, "estimate": bool(m.group(1))}
+    return dict(sorted(out.items())), bad
+
+
+def invoice_months() -> dict:
+    try:
+        v = json.loads(db_reader.get_setting("home_meter_invoice", "") or "{}")
+    except ValueError:
+        v = {}
+    return v if isinstance(v, dict) else {}
+
+
+def invoice_text() -> str:
+    return "\n".join(f"{'~' if r['estimate'] else ''}{ym} {r['vt']:g} {r['nt']:g}" for ym, r in invoice_months().items())
+
+
+def with_invoices(months: list[dict]) -> list[dict]:
+    """The whole months of `monthly`, and from the invoices those the meter has no whole data for. The car
+    and the air conditioning are not known in these: their kWh are all in the rest of the house."""
+    out = {r["month"]: r for r in months if r["complete"]}
+    for ym, r in invoice_months().items():
+        kwh = r["vt"] + r["nt"]
+        if ym not in out and kwh > 0:
+            out[ym] = {"month": ym, "complete": True, "invoice": True, "estimate": r["estimate"], "kwh": kwh,
+                       "nt": r["nt"], "vt": r["vt"], "rest": kwh, "car": 0.0, "car_nt": 0.0, "ac": 0.0, "ac_nt": 0.0,
+                       "exact_hdo": True, "has_ac": False, "ac_learned": False}
+    return [out[k] for k in sorted(out)]
 
 
 def monthly(tz) -> list[dict]:
