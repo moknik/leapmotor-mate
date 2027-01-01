@@ -18,6 +18,7 @@ def mate(tmp_path_factory):
     on = "INSERT OR REPLACE INTO settings (key, value) VALUES (?, '1')"
     seed_database(db, "LVIN0000000000001", [
         *[(on, ("addon_" + a,)) for a in ("meter", "tariffs", "smart_charging", "charger", "climate", "briefing")],
+        (on, ("ice_compare_enabled",)),
         (CHARGE_SQL, (1, "2026-07-03T08:00:00+00:00", "2026-07-03T09:00:00+00:00")),
         ("UPDATE charges SET location_type = 'HOME', cost = 2.5", ()),
         (TRIP_SQL, (1, "2026-07-02T08:00:00+00:00", "2026-07-02T08:30:00+00:00"))])
