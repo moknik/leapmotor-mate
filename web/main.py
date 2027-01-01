@@ -4339,7 +4339,7 @@ def _sensibo_html(t) -> str:
             f"{(' · ' + _h.escape(str(p['fan']))) if p.get('fan') else ''}"
             f"{'' if p.get('online') is not False else ' · ⚠️ offline'}</div>"
             f"<div class='flex flex-wrap items-center gap-2 mt-2'>"
-            f"<button class='{btn} {'bg-slate-700' if p['on'] else 'bg-emerald-600'} text-white' hx-post='api/sensibo/set?pod={pid}&do={'off' if p['on'] else 'on'}' hx-target='#sensibo-status'>{'⏻ ' + t('ac_turn_off') if p['on'] else '⏻ ' + t('ac_turn_on')}</button>"
+            f"<button class='{btn} {'bg-slate-700' if p['on'] else 'bg-brand'} text-white' hx-post='api/sensibo/set?pod={pid}&do={'off' if p['on'] else 'on'}' hx-target='#sensibo-status'>{'⏻ ' + t('ac_turn_off') if p['on'] else '⏻ ' + t('ac_turn_on')}</button>"
             f"<select name='mode' class='bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-xs text-white' hx-post='api/sensibo/set?pod={pid}&do=mode' hx-trigger='change' hx-target='#sensibo-status' hx-include='this'>{modes}</select>"
             + (f"<select name='fan' class='bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-xs text-white' hx-post='api/sensibo/set?pod={pid}&do=fan' hx-trigger='change' hx-target='#sensibo-status' hx-include='this'>{fans}</select>" if fans else "")
             + "</div>" + _ac_temps_html(p) +

@@ -9,7 +9,7 @@
     <div id="charger-status" class="mb-3 text-sm" hx-get="api/charger/status" hx-trigger="load, every 60s" hx-swap="innerHTML"></div>
     {% if ch_enabled %}
     <div class="flex gap-2 mb-4">
-      <button type="button" class="rounded-lg bg-emerald-600 text-white px-3 py-1.5 text-sm" hx-post="api/charger/cmd?do=start" hx-target="#charger-status">▶ {{ t('charger_start') }}</button>
+      <button type="button" class="rounded-lg bg-brand text-white px-3 py-1.5 text-sm" hx-post="api/charger/cmd?do=start" hx-target="#charger-status">▶ {{ t('charger_start') }}</button>
       <button type="button" class="rounded-lg bg-slate-700 text-white px-3 py-1.5 text-sm" hx-post="api/charger/cmd?do=stop" hx-target="#charger-status">■ {{ t('charger_stop') }}</button>
     </div>
     {% endif %}
