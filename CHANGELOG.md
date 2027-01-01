@@ -3,6 +3,38 @@
 All notable changes to LeapMotor Mate are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [5.16.1] — 2026-12-31
+
+See [the notes](docs/releases/v5.16.1.md). All of it is the work of @arekm ([#563](https://github.com/ProtossBlaster/leapmotor-mate/pull/563)).
+
+- **Charges: after an edit the card shows the new kWh at once.** A home charge changed to a public type, or a joined
+  charge after typing the charger's kWh, kept the old ones until the day was opened again.
+- **Statistics counts a joined charge once**, as Charges does, and the Wallbox's last home charge shows its whole cost.
+- **Report: the map says how many trips the month has**, the same number as the tile above it.
+- **Decimals follow the language** on Overview, Battery health, Charges and Settings.
+- **Two edits that ended in an error 500 no longer do**: "No place tariff" on a charge with no type, and a charge deleted elsewhere.
+
+## [5.16.0] — 2026-12-31
+
+See [the notes](docs/releases/v5.16.0.md).
+
+- **A light theme** ([#562](https://github.com/ProtossBlaster/leapmotor-mate/pull/562), @m4rt0s). Three buttons at the bottom of the menu choose light, dark or as the device. Mate
+  still starts dark, and the choice is kept in that browser.
+- **The menu in groups** ([#562](https://github.com/ProtossBlaster/leapmotor-mate/pull/562), @m4rt0s). The pages opened most come first, the rest under *Activity*, *Analysis* and
+  *Car*. On a wide screen it folds to its icons. No address changed.
+- **The dark theme's greys are neutral**, where they were blue, and the tiles on Trips and on the Statistics months lose
+  their coloured gradients.
+
+## [5.15.3] — 2026-12-30
+
+See [the notes](docs/releases/v5.15.3.md).
+
+- **Charges: Enter on the price box as it opened no longer turns the estimate into a price paid** ([#560](https://github.com/ProtossBlaster/leapmotor-mate/discussions/560), @m4rt0s).
+  OK or Enter without changing the figure closes the box.
+- **Charges: a joined charge shows its whole cost after an edit.** The row was drawn again from the first piece alone,
+  until the day was opened again. The stored costs were right.
+- **Overview: an open front left door is drawn in front of the rear one** ([#561](https://github.com/ProtossBlaster/leapmotor-mate/pull/561), @m4rt0s).
+
 ## [5.15.2] — 2026-12-29
 
 See [the notes](docs/releases/v5.15.2.md).

@@ -33,33 +33,33 @@
     {# The chart is drawn 1000 wide and shrinks with the screen, its letters with it: larger on a phone. #}
     <style>.meter-t { font-size: 11px } @media (max-width: 640px) { .meter-t { font-size: 26px } }</style>
     <svg viewBox="0 0 1000 250" class="w-full h-auto" style="overflow: visible" role="img" aria-label="{{ t('meter_title') }}">
-      <line x1="40" y1="220" x2="1000" y2="220" stroke="#475569"/>
+      <line x1="40" y1="220" x2="1000" y2="220" stroke="var(--line-strong)"/>
       {% for b in m.bars %}
         {% set x = 40 + loop.index0 * bw %}
-        {% if b.nt %}<rect x="{{ x }}" y="20" width="{{ bw }}" height="200" fill="#1e3a5f" opacity="0.45"/>{% endif %}
+        {% if b.nt %}<rect x="{{ x }}" y="20" width="{{ bw }}" height="200" fill="var(--blue)" opacity="0.16"/>{% endif %}
         {% set ht = (b.total / m.top * 200) %}
         {% set hc = (b.car / m.top * 200) %}
         {% set ha = ((b.ac or 0) / m.top * 200) %}
-        <rect x="{{ x + 0.5 }}" y="{{ 220 - ht }}" width="{{ [bw - 1, 0.5]|max }}" height="{{ [ht - hc - ha, 0]|max }}" fill="{{ '#a78bfa' if b.invoice else '#64748b' }}"{% if b.estimate %} opacity="0.6"{% endif %}>
+        <rect x="{{ x + 0.5 }}" y="{{ 220 - ht }}" width="{{ [bw - 1, 0.5]|max }}" height="{{ [ht - hc - ha, 0]|max }}" fill="{{ 'var(--violet)' if b.invoice else 'var(--edge)' }}"{% if b.estimate %} opacity="0.6"{% endif %}>
           <title>{{ b.label }} · {{ b.total|dec(2) }} {{ m.unit }}{% if b.car > 0.005 %} · {{ t('meter_car') }} {{ b.car|dec(2) }} {{ m.unit }}{% endif %}{% if b.nt_kwh is defined %} · NT {{ b.nt_kwh|dec(1) }} kWh{% endif %}</title>
         </rect>
-        {% if ha > 0 %}<rect x="{{ x + 0.5 }}" y="{{ 220 - hc - ha }}" width="{{ [bw - 1, 0.5]|max }}" height="{{ ha }}" fill="#f97316"><title>{{ b.label }} · {{ t('ac_title') }} {{ (b.ac or 0)|dec(2) }} {{ m.unit }}</title></rect>{% endif %}
-        {% if hc > 0 %}<rect x="{{ x + 0.5 }}" y="{{ 220 - hc }}" width="{{ [bw - 1, 0.5]|max }}" height="{{ hc }}" fill="#22c55e">
+        {% if ha > 0 %}<rect x="{{ x + 0.5 }}" y="{{ 220 - hc - ha }}" width="{{ [bw - 1, 0.5]|max }}" height="{{ ha }}" fill="var(--orange)"><title>{{ b.label }} · {{ t('ac_title') }} {{ (b.ac or 0)|dec(2) }} {{ m.unit }}</title></rect>{% endif %}
+        {% if hc > 0 %}<rect x="{{ x + 0.5 }}" y="{{ 220 - hc }}" width="{{ [bw - 1, 0.5]|max }}" height="{{ hc }}" fill="var(--green)">
           <title>{{ b.label }} · {{ t('meter_car') }} {{ b.car|dec(2) }} {{ m.unit }}</title></rect>{% endif %}
         <rect class="meter-hit" x="{{ x }}" y="20" width="{{ bw }}" height="200" fill="transparent" style="cursor:pointer"
               data-when="{{ b.when }}{% if b.invoice %} ({{ t('meter_invoice') }}{% if b.estimate %}, {{ t('meter_invoice_estimate') }}{% endif %}){% endif %}" data-kwh="{{ b.kwh|dec(2) }}" data-kw="{{ (b.kwh * 4)|dec(2) }}"
               data-car="{{ b.car_kwh|dec(2) }}" data-ac="{{ (b.ac_kwh or 0)|dec(2) }}" data-rest="{{ (b.kwh - b.car_kwh - (b.ac_kwh or 0))|dec(2) }}"
               data-tariff="{% if m.view == 'day' %}{{ t('meter_nt') if b.nt else t('meter_vt') }}{% else %}{{ t('meter_nt') }} {{ b.nt_kwh|dec(1) }} kWh{% endif %}"></rect>
         {% if b.tick and (m.view != 'month' or loop.index0 % 2 == 0) %}
-        <text class="meter-t" x="{{ x + bw / 2 }}" y="223" fill="#94a3b8" dominant-baseline="hanging" text-anchor="middle">{{ b.label }}</text>
+        <text class="meter-t" x="{{ x + bw / 2 }}" y="223" fill="var(--muted)" dominant-baseline="hanging" text-anchor="middle">{{ b.label }}</text>
         {% endif %}
       {% endfor %}
       {# After the bars, so that a line can be followed across them. #}
       {% for g in m.grid %}{% set gy = 220 - g.v / m.top * 200 %}
-      <line x1="40" y1="{{ gy }}" x2="1000" y2="{{ gy }}" stroke="#cbd5e1" stroke-opacity="0.35" stroke-dasharray="3 3" pointer-events="none"/>
-      <text class="meter-t" x="2" y="{{ gy - 4 }}" fill="#cbd5e1" stroke="#1e293b" stroke-width="3" paint-order="stroke" pointer-events="none">{{ g.label }}</text>
+      <line x1="40" y1="{{ gy }}" x2="1000" y2="{{ gy }}" stroke="var(--text-2)" stroke-opacity="0.35" stroke-dasharray="3 3" pointer-events="none"/>
+      <text class="meter-t" x="2" y="{{ gy - 4 }}" fill="var(--text-2)" stroke="var(--surface)" stroke-width="3" paint-order="stroke" pointer-events="none">{{ g.label }}</text>
       {% endfor %}
-      <rect id="meter-sel" x="0" y="20" width="0" height="200" fill="none" stroke="#f8fafc" stroke-width="1.5" pointer-events="none"/>
+      <rect id="meter-sel" x="0" y="20" width="0" height="200" fill="none" stroke="var(--text)" stroke-width="1.5" pointer-events="none"/>
     </svg>
     <div id="meter-pick" class="mt-2 min-h-[1.5rem] text-sm text-slate-300">{{ t('meter_pick_hint') }}</div>
     <script>
@@ -85,11 +85,11 @@
     })();
     </script>
     <div class="flex flex-wrap gap-4 text-xs text-slate-400 mt-2">
-      <span><span style="color:#22c55e">■</span> {{ t('meter_car_estimate') }}</span>
-      {% if m.totals.has_ac %}<span><span style="color:#f97316">■</span> {{ t('ac_estimate') }}</span>{% endif %}
-      <span><span style="color:#64748b">■</span> {{ t('meter_rest') }}</span>
-      {% if m.view == 'day' %}<span><span style="color:#1e3a5f">■</span> {{ t('meter_nt') }}</span>{% endif %}
-      {% if m.bars|selectattr('invoice', 'defined')|selectattr('invoice')|list %}<span><span style="color:#a78bfa">■</span> {{ t('meter_invoice') }}</span>{% endif %}
+      <span><span style="color:var(--green)">■</span> {{ t('meter_car_estimate') }}</span>
+      {% if m.totals.has_ac %}<span><span style="color:var(--orange)">■</span> {{ t('ac_estimate') }}</span>{% endif %}
+      <span><span style="color:var(--edge)">■</span> {{ t('meter_rest') }}</span>
+      {% if m.view == 'day' %}<span><span style="color:var(--blue);opacity:.4">■</span> {{ t('meter_nt') }}</span>{% endif %}
+      {% if m.bars|selectattr('invoice', 'defined')|selectattr('invoice')|list %}<span><span style="color:var(--violet)">■</span> {{ t('meter_invoice') }}</span>{% endif %}
     </div>
     {% set tt = m.totals %}
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-sm">

@@ -83,12 +83,12 @@
     new Chart(document.getElementById('iceChart'), {
       type: 'bar',
       data: { labels: months, datasets: [
-        { label: {{ t('ice_col_elec') | tojson }}, data: elec, backgroundColor: 'rgba(56,189,248,.7)' },
-        { label: {{ t('ice_col_ice') | tojson }}, data: ice, backgroundColor: 'rgba(251,191,36,.7)' }
+        { label: {{ t('ice_col_elec') | tojson }}, data: elec, backgroundColor: mateColor('sky', 0.7) },
+        { label: {{ t('ice_col_ice') | tojson }}, data: ice, backgroundColor: mateColor('amber', 0.7) }
       ] },
       options: { responsive: true, maintainAspectRatio: false,
-                 plugins: { legend: { labels: { color: '#cbd5e1' } } },
-                 scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
+                 plugins: { legend: { labels: { color: mateColor('text-2') } } },
+                 scales: { x: { ticks: { color: mateColor('muted') } }, y: { ticks: { color: mateColor('muted') } } } }
     });
   }
   draw();

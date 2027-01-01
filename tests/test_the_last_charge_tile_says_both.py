@@ -160,18 +160,18 @@ def _energy_tile(html):
     for editor in ('<div id="typed-kwh-', '<div id="gk-','<div id="sk-', '<div style="margin-top:6px;font-size:10px;color:#475569">'):
         if editor in block:
             block = block[:block.index(editor)]
-    return " ".join(block.split())
+    return re.sub(r' id="energy-\d+"', "", " ".join(block.split()))
 
 
 # The energy lines as the opened row prints them. Word for word: the words are the ones the ENERGY
 # tile of the old card used, and the same figures lead for the same reasons.
 _TILE_HOME_METER = (
     '<div class="charge-body"> <div class="text-xs text-slate-400"> '
-    '<span><b style="color:#fbbf24">+14.9 kWh</b> '
-    '<span style="font-size:10px;color:#60a5fa" title="Home charges are billed on the '
+    '<span><b style="color:var(--amber)">+14.9 kWh</b> '
+    '<span style="font-size:10px;color:var(--blue)" title="Home charges are billed on the '
     'energy the wallbox drew (AC, conversion losses included), never less than what reached the '
     'battery.">🔌 wallbox (billed)</span></span> '
-    '<div style="font-size:10px;color:#94a3b8" title="Home charges are billed on the '
+    '<div style="font-size:10px;color:var(--muted)" title="Home charges are billed on the '
     'energy the wallbox drew (AC, conversion losses included), never less than what reached the '
     'battery.">🔋 12.6 kWh In battery (DC) · efficiency 85%</div> </div>')
 _BATTERY_HELP = ('The energy that actually entered the battery (DC). What you draw from the grid is '
@@ -179,11 +179,11 @@ _BATTERY_HELP = ('The energy that actually entered the battery (DC). What you dr
                  'show this figure.')
 _TILE_BATTERY = (
     '<div class="charge-body"> <div class="text-xs text-slate-400"> '
-    '<span><b style="color:#fbbf24">+{kwh} kWh</b> '
-    '<span style="font-size:10px;color:#94a3b8" title="' + _BATTERY_HELP + '">'
+    '<span><b style="color:var(--amber)">+{kwh} kWh</b> '
+    '<span style="font-size:10px;color:var(--muted)" title="' + _BATTERY_HELP + '">'
     '🔋 In battery (DC)</span></span> </div>')
 _GROSS_LINE = (
-    '<span style="font-size:10px;color:#94a3b8" title="What the charger&#39;s display said: the gross '
+    '<span style="font-size:10px;color:var(--muted)" title="What the charger&#39;s display said: the gross '
     'kWh, conversion losses included. You type it, because Mate has no meter on a public charger. It '
     'becomes the charge&#39;s energy, and the cost is computed on it.">🔌 41.50 kWh delivered by the '
     'charger · efficiency 91% (lost 3.9 kWh)</span>')
@@ -309,8 +309,8 @@ def test_a_typed_figure_survives_being_re_tagged_to_home(mate):
 
 # ── the rule lives in one place ────────────────────────────────────────────────
 
-@pytest.mark.parametrize("rel", ["partials/charge_card.html", "partials/charge_gross_kwh.html",
-                                 "overview.html"])
+@pytest.mark.parametrize("rel", ["partials/charge_kwh.html", "partials/charge_energy_lines.html",
+                                 "partials/charge_gross_kwh.html", "overview.html"])
 def test_no_template_computes_the_energy_on_its_own(rel):
     """The rule (which figure leads, whether the efficiency is shown) was inline in two partials
     and drifted between them at exactly 100 %. A template that divides the two columns or tests the

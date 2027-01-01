@@ -94,28 +94,28 @@
     </div>
     <svg viewBox="0 0 1000 250" class="w-full h-auto climate-chart" data-idx="{{ loop.index0 }}">
       {% for b in c.bands %}<rect x="{{ b.x|round(1) }}" y="20" width="{{ b.w|round(2) }}" height="200" fill="{{ b.c }}" opacity="{{ b.o }}"/>{% endfor %}
-      <line x1="50" y1="220" x2="950" y2="220" stroke="#475569"/>
-      <text x="4" y="26" fill="#fb923c" font-size="11">{{ c.thi|dec(1) }} °C</text>
-      <text x="4" y="222" fill="#fb923c" font-size="11">{{ c.tlo|dec(1) }} °C</text>
-      <text x="996" y="26" fill="#38bdf8" font-size="11" text-anchor="end">{{ c.hhi|dec(0) }} %</text>
-      <text x="996" y="222" fill="#38bdf8" font-size="11" text-anchor="end">{{ c.hlo|dec(0) }} %</text>
-      {% for s in c.outside %}<polyline points="{{ s }}" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="2 3"/>{% endfor %}
-      {% for s in c.hum %}<polyline points="{{ s }}" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.8"/>{% endfor %}
-      {% for s in c.target %}<polyline points="{{ s }}" fill="none" stroke="#fde68a" stroke-width="1.2" stroke-dasharray="5 4"/>{% endfor %}
-      {% for s in c.temp %}<polyline points="{{ s }}" fill="none" stroke="#fb923c" stroke-width="2"/>{% endfor %}
-      {% for k in c.ticks %}<text x="{{ k.x|round(1) }}" y="238" fill="#94a3b8" font-size="11" text-anchor="middle">{{ k.label }}</text>{% endfor %}
-      <line class="climate-cursor" x1="0" y1="20" x2="0" y2="220" stroke="#f8fafc" stroke-width="1" opacity="0"/>
+      <line x1="50" y1="220" x2="950" y2="220" stroke="var(--line-strong)"/>
+      <text x="4" y="26" fill="var(--orange)" font-size="11">{{ c.thi|dec(1) }} °C</text>
+      <text x="4" y="222" fill="var(--orange)" font-size="11">{{ c.tlo|dec(1) }} °C</text>
+      <text x="996" y="26" fill="var(--sky)" font-size="11" text-anchor="end">{{ c.hhi|dec(0) }} %</text>
+      <text x="996" y="222" fill="var(--sky)" font-size="11" text-anchor="end">{{ c.hlo|dec(0) }} %</text>
+      {% for s in c.outside %}<polyline points="{{ s }}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2 3"/>{% endfor %}
+      {% for s in c.hum %}<polyline points="{{ s }}" fill="none" stroke="var(--sky)" stroke-width="1.5" opacity="0.8"/>{% endfor %}
+      {% for s in c.target %}<polyline points="{{ s }}" fill="none" stroke="var(--amber)" stroke-width="1.2" stroke-dasharray="5 4"/>{% endfor %}
+      {% for s in c.temp %}<polyline points="{{ s }}" fill="none" stroke="var(--orange)" stroke-width="2"/>{% endfor %}
+      {% for k in c.ticks %}<text x="{{ k.x|round(1) }}" y="238" fill="var(--muted)" font-size="11" text-anchor="middle">{{ k.label }}</text>{% endfor %}
+      <line class="climate-cursor" x1="0" y1="20" x2="0" y2="220" stroke="var(--text)" stroke-width="1" opacity="0"/>
       <rect x="50" y="20" width="900" height="200" fill="transparent" style="cursor:crosshair" class="climate-hit"/>
     </svg>
     <script type="application/json" class="climate-points">{{ c.points|tojson }}</script>
     <div class="climate-pick mt-1 min-h-[1.25rem] text-xs text-slate-300">{{ t('climate_pick_hint') }}</div>
     <div class="flex flex-wrap gap-4 text-xs text-slate-400 mt-1">
-      <span><span style="color:#fb923c">━</span> {{ t('climate_room_temp') }}</span>
-      <span><span style="color:#fde68a">┅</span> {{ t('climate_target') }}</span>
-      {% if c.outside %}<span><span style="color:#94a3b8">┈</span> {{ t('climate_outside') }}{% if c.out_now is not none %} ({{ c.out_now|dec(1) }} °C){% endif %}</span>{% endif %}
-      <span><span style="color:#38bdf8">━</span> {{ t('climate_humidity') }}</span>
-      <span><span style="color:#f97316">■</span> {{ t('ac_mode_heat') }}</span>
-      <span><span style="color:#38bdf8">■</span> {{ t('ac_mode_cool') }}</span>
+      <span><span style="color:var(--orange)">━</span> {{ t('climate_room_temp') }}</span>
+      <span><span style="color:var(--amber)">┅</span> {{ t('climate_target') }}</span>
+      {% if c.outside %}<span><span style="color:var(--muted)">┈</span> {{ t('climate_outside') }}{% if c.out_now is not none %} ({{ c.out_now|dec(1) }} °C){% endif %}</span>{% endif %}
+      <span><span style="color:var(--sky)">━</span> {{ t('climate_humidity') }}</span>
+      <span><span style="color:var(--orange)">■</span> {{ t('ac_mode_heat') }}</span>
+      <span><span style="color:var(--sky)">■</span> {{ t('ac_mode_cool') }}</span>
     </div>
   </div>
   {% else %}

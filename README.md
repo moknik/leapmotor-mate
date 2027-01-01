@@ -55,8 +55,8 @@
 >
 > Accounts, keys, prices and addresses are stored only in your own `data` folder, never in this repository.
 
-**v5.15.2:** a backup to a NAS over SMB finishes, and a NAS that does not answer no longer holds up reading the car ([#555](https://github.com/ProtossBlaster/leapmotor-mate/pull/555#issuecomment-8154680621)); V2L shows what left the battery, measured, and what reached the load, an estimate.
-See [release notes and upgrade impact](docs/releases/v5.15.2.md).
+**v5.16.1:** after an edit a charge shows its new kWh at once; Statistics counts a joined charge once and the Wallbox shows its whole cost; the Report's map says the month's trips; decimals follow the language on more pages ([#563](https://github.com/ProtossBlaster/leapmotor-mate/pull/563), @arekm). In 5.16.0, a light theme and the menu in groups.
+See [release notes and upgrade impact](docs/releases/v5.16.1.md).
 
 [![CI](https://github.com/ProtossBlaster/leapmotor-mate/actions/workflows/ci.yml/badge.svg)](https://github.com/ProtossBlaster/leapmotor-mate/actions/workflows/ci.yml)
 [![Docker](https://github.com/ProtossBlaster/leapmotor-mate/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/ProtossBlaster/leapmotor-mate/actions/workflows/docker-publish.yml)
@@ -92,6 +92,8 @@ LeapMotor Mate is free and open-source, developed in my spare time. If it's usef
 | ![Charges](docs/screenshots/charges.png) | ![Wallbox](docs/screenshots/wallbox.png) |
 | **Statistics** | **Commands** |
 | ![Statistics](docs/screenshots/statistics.png) | ![Commands](docs/screenshots/commands.png) |
+| **Overview, light theme** | **Charges, light theme** |
+| ![Overview, light theme](docs/screenshots/overview-light.png) | ![Charges, light theme](docs/screenshots/charges-light.png) |
 
 ---
 
@@ -151,6 +153,7 @@ LeapMotor Mate is free and open-source, developed in my spare time. If it's usef
 
 **Setup and the rest**
 - **Demo mode** — the whole app on a realistic month of sample data — commutes, home and DC charging, costs, battery health — with **no car and no account**. One click on the welcome screen. *Nothing in it is real.*
+- **Light and dark theme** 🆕 — three buttons at the bottom of the menu: light, dark, or as the device. Each browser keeps its own choice.
 - **Ten languages** — English · Italiano · Français · Deutsch · Polski · Nederlands · Português · Español · Čeština · Hrvatski.
 - **Currency and units** — 30 currencies, and **metric / imperial UK / imperial US**. Display only: what is stored stays metric, so you can switch back with nothing lost.
 - **Editable battery capacity** — pre-filled per model, editable if yours differs, or adopt the value Mate worked out **from your own charges**. Changing it never rewrites past charges. When a default Mate itself shipped has since been disproved by real charges, Settings says so and offers the corrected figure with one button — it never rewrites the number behind you.
@@ -327,7 +330,7 @@ Everything is configured from the web UI (**Settings**), no YAML needed:
 
 ### Charge prices
 
-Set what each kWh costs on the dedicated **Charge Prices** page (💰 in the sidebar), so Mate prices your sessions. Four modes — the last two for **Home** charges only, since a public session is billed by its operator:
+Set what each kWh costs on the dedicated **Charge Prices** page (in the menu, under *Analysis*), so Mate prices your sessions. Four modes — the last two for **Home** charges only, since a public session is billed by its operator:
 
 - **Fixed (24h)** — one price per charge type (Home / AC / DC / HPC).
 - **Time-of-use bands** — add one or more time windows, choose the **days of the week** each applies to (All / Weekdays / Weekend shortcuts), and set a price per charge type for every band. Leave a price blank to fall back to the base price, or enter `0` if it's free in that band. A session spanning two bands is split by its real power curve, and one crossing midnight on a Sat→Sun boundary is priced per day correctly.
@@ -436,8 +439,8 @@ Works with any MQTT broker (e.g. the Mosquitto add‑on). Use **Test connection*
 
 # LeapMotor Mate · Italiano
 
-**v5.15.2:** il backup su un NAS via SMB arriva in fondo, e un NAS che non risponde non ferma più la lettura dell'auto ([#555](https://github.com/ProtossBlaster/leapmotor-mate/pull/555#issuecomment-8154680621)); il V2L mostra quello che è uscito dalla batteria, misurato, e quello che è arrivato al carico, una stima.
-Vedi [note di rilascio e impatto dell'aggiornamento](docs/releases/v5.15.2.md#italiano).
+**v5.16.1:** dopo una modifica una ricarica mostra subito i kWh nuovi; Statistiche conta una volta sola una ricarica unita e la Wallbox ne mostra il costo intero; la mappa del Report dice i viaggi del mese; i decimali seguono la lingua su più pagine ([#563](https://github.com/ProtossBlaster/leapmotor-mate/pull/563), @arekm). Nella 5.16.0, il tema chiaro e il menu a gruppi.
+Vedi [note di rilascio e impatto dell'aggiornamento](docs/releases/v5.16.1.md#italiano).
 
 **Tracciamento viaggi, registro ricariche e controllo remoto per veicoli Leapmotor** — un companion self‑hosted (un *TeslaMate* per Leapmotor). Funziona come **add‑on di Home Assistant** o come **container Docker standalone**.
 
@@ -461,6 +464,8 @@ LeapMotor Mate è gratuito e open-source, sviluppato nel tempo libero. Se ti è 
 | ![Ricariche](docs/screenshots/charges.png) | ![Wallbox](docs/screenshots/wallbox.png) |
 | **Statistiche** | **Comandi** |
 | ![Statistiche](docs/screenshots/statistics.png) | ![Comandi](docs/screenshots/commands.png) |
+| **Panoramica, tema chiaro** | **Ricariche, tema chiaro** |
+| ![Panoramica, tema chiaro](docs/screenshots/overview-light.png) | ![Ricariche, tema chiaro](docs/screenshots/charges-light.png) |
 
 ## Funzionalità
 
@@ -515,6 +520,7 @@ LeapMotor Mate è gratuito e open-source, sviluppato nel tempo libero. Se ti è 
 
 **Configurazione e tutto il resto**
 - **Modalità demo** — l'app intera su un mese realistico di dati di esempio — pendolarismo, ricariche di casa e in DC, costi, salute della batteria — **senza auto e senza account**. Un clic sulla schermata di benvenuto. *Niente di quello che vedi è reale.*
+- **Tema chiaro e scuro** 🆕 — tre pulsanti in fondo al menu: chiaro, scuro, o come il dispositivo. Ogni browser tiene la sua scelta.
 - **Dieci lingue** — Italiano · English · Français · Deutsch · Polski · Nederlands · Português · Español · Čeština · Hrvatski.
 - **Valuta e unità** — 30 valute, e **metrico / imperiale UK / imperiale US**. Solo visualizzazione: quello che è salvato resta metrico, quindi torni indietro senza perdere niente.
 - **Capacità batteria modificabile** — precompilata per modello, modificabile se la tua è diversa, oppure prendi il valore che Mate ha ricavato **dalle tue ricariche**. Cambiarla non riscrive mai le ricariche passate.
@@ -683,7 +689,7 @@ Tutto si configura dalla UI web (**Impostazioni**), senza YAML:
 
 ### Prezzi di ricarica
 
-Imposta quanto costa ogni kWh dalla pagina dedicata **Prezzi di ricarica** (💰 nella barra laterale), così Mate calcola il costo delle ricariche. Due modalità:
+Imposta quanto costa ogni kWh dalla pagina dedicata **Prezzi di ricarica** (nel menu, sotto *Analisi*), così Mate calcola il costo delle ricariche. Due modalità:
 
 - **Fisso (24h)** — un prezzo per tipo di ricarica (Home / AC / DC / HPC).
 - **Fasce orarie** — aggiungi una o più fasce, scegli i **giorni della settimana** in cui valgono (scorciatoie Tutti / Feriali / Weekend) e imposta un prezzo per tipo di ricarica per ogni fascia. Lascia un prezzo vuoto per usare il prezzo base, oppure metti `0` se in quella fascia è gratis. Una sessione a cavallo di due fasce viene ripartita dalla sua curva di potenza reale, e una che attraversa la mezzanotte sab→dom è tariffata per giorno correttamente.

@@ -1,8 +1,28 @@
 # LeapMotor Mate — Manuel utilisateur
 
-> **Version de Mate :** v5.15.2 · **Langue :** Français
+> **Version de Mate :** v5.16.1 · **Langue :** Français
 
-## Nouveautés de la version 5.15.2
+## Nouveautés de la version 5.16.1
+
+- **Recharges** (#563, @arekm) : après une modification, la ligne montre tout de suite les nouveaux kWh. Avant, une recharge à domicile passée à un type public, ou une recharge fusionnée après la saisie des kWh de la borne, gardait les anciens jusqu'à ce que le jour soit rouvert. La case du prix suit aussi le coût.
+- **Statistiques** (#563) : une recharge fusionnée compte une seule fois, comme dans Recharges. Avant, elle comptait une fois par morceau.
+- **Wallbox** (#563) : **Dernière recharge à domicile** montre le coût de la recharge entière. Avant, pour une recharge fusionnée, c'était celui de son dernier morceau.
+- **Rapports** (#563) : le nombre au-dessus de la carte, **Trajets du mois**, est le même que dans *Trajets totaux*. Avant, c'était le nombre de lignes dessinées sur la carte.
+- **Décimales** (#563) : Aperçu, Santé de la batterie, Recharges et Paramètres les écrivent dans la langue de l'interface : 96,1 et non 96.1.
+
+### Nouveautés de la version 5.16.0
+
+- **Thème** (#562, @m4rt0s) : les trois boutons en bas du menu choisissent *Clair*, *Sombre* ou *Comme l'appareil*. Mate démarre toujours en sombre. Une page avec des graphiques se recharge pour les dessiner dans les nouvelles couleurs, et attend si vous avez saisi quelque chose sans l'envoyer.
+- **Menu** (#562, @m4rt0s) : d'abord les pages les plus ouvertes (Aperçu, Trajets, Recharges, Statistiques, Commandes, Véhicule), puis les autres sous *Activité*, *Analyse* et *Voiture*. Sur un écran large, le bouton à côté du thème réduit le menu à ses icônes ; sur téléphone, le bouton du menu est maintenant à gauche. Les adresses des pages sont les mêmes.
+- **Couleurs** : les gris du thème sombre sont neutres, ils étaient bleus, et les tuiles de Trajets et de *Statistiques → Mois* n'ont plus de dégradé coloré.
+
+### Nouveautés de la version 5.15.3
+
+- **Recharges → ✎** (#560, @m4rt0s) : **OK** ou Entrée sans modifier le chiffre ferme la case. Avant, l'estimation était enregistrée comme le total payé, et la recharge ne suivait plus son type, le tarif ou les kWh saisis ensuite. Une recharge à qui c'est arrivé porte encore **facturé** : Mate ne peut pas la distinguer d'un prix réellement payé, et *Réinitialiser*, dans le ✎, ramène la valeur calculée. Une estimation qui est bien ce que vous avez payé se saisit dans la ligne **✎ Manuel** du menu du type.
+- **Recharges** : une recharge fusionnée montre son coût entier dès que vous changez son type, son prix, son lieu ou ses kWh. Avant, la ligne ne montrait que le premier morceau jusqu'à ce que le jour soit rouvert ; les coûts enregistrés étaient justes.
+- **Aperçu** (#561, @m4rt0s) : porte avant gauche ouverte, l'image de la voiture la dessine devant la porte arrière.
+
+### Nouveautés de la version 5.15.2
 
 - **Paramètres → Sauvegarde automatique** (#555, @ikorpershoek) : une sauvegarde vers un NAS en SMB va maintenant jusqu'au bout. Avant, elle pouvait laisser dans le dossier un fichier `.tmp.db` vide et ne jamais finir, sans aucun message. Mate prépare la copie à côté de sa base et ne place dans le dossier que le fichier terminé. La sauvegarde quotidienne ne bloque plus la lecture de la voiture quand le dossier est lent ou ne répond pas ; après une heure sans réponse, la carte le dit. Les fichiers `.tmp.db` vides déjà présents peuvent être supprimés.
 - **V2L** : le bloc de l'Aperçu montre deux chiffres, **De la batterie**, qui est mesuré, et **Vers l'appareil, estimation**. Le chiffre unique d'avant pouvait être bien trop élevé si la voiture dormait avant la session : avec un compteur qui a mesuré 45 Wh, il disait 101. *Statistiques → Total V2L* est maintenant ce qui est sorti de la batterie, avec l'estimation en dessous, et les sessions passées sont recalculées. Dans Home Assistant, il y a un nouveau capteur, **`V2L Battery Energy`** ; `V2L Power` et `V2L Session Energy` sont l'estimation, ils peuvent donc être plus bas qu'avant.
@@ -1535,10 +1555,14 @@ premiers trajets et recharges apparaîtront au fur et à mesure que vous roulez 
 
 L'interface se compose de :
 
-- **Menu latéral (barre latérale)** — la liste des pages (voir ci-dessous). Sur petit écran, il s'ouvre avec
-  l'icône ☰.
+- **Menu latéral (barre latérale)** — la liste des pages (voir ci-dessous) : d'abord les plus ouvertes, puis les
+  autres en trois groupes, *Activité*, *Analyse* et *Voiture*. Sur petit écran, il s'ouvre avec l'icône ☰.
+- **Thème et largeur du menu 🆕** — les trois boutons en bas du menu choisissent le thème : *Clair*, *Sombre* (celui
+  de Mate au départ) ou *Comme l'appareil*, qui suit le téléphone ou l'ordinateur. Le bouton à côté, sur un écran
+  large, réduit le menu à ses icônes. Les deux choix restent dans ce navigateur ;
+  dans MateDesktop, jusqu'à la D1.2.5, ils durent jusqu'à sa fermeture.
 - **En-tête** — titre de la page, éventuel **avis de mise à jour** disponible (↑ vX.Y.Z) et le bouton
-  **🔄 Actualiser**.
+  **Actualiser**.
 - **Bouton Actualiser** — force une lecture immédiate de l'état de la voiture, sans attendre le cycle
   automatique. Utile après avoir envoyé une commande.
 - **Bandeau « jamais configurée » 🆕** — un bandeau orange en haut de chaque page lorsqu'une voiture
@@ -1548,7 +1572,7 @@ L'interface se compose de :
   prix au kWh et sa consommation. Le bouton ouvre l'assistant, où la batterie et le code PIN se
   choisissent.
 
-En bas du menu, vous trouvez **⚙️ Paramètres**, et **🚪 Déconnexion** *uniquement si vous avez
+En bas du menu, vous trouvez **Paramètres**, et **Déconnexion** *uniquement si vous avez
 défini un mot de passe d'accès* — celle-ci ferme la session du mot de passe, rien d'autre. Sans mot
 de passe, elle n'apparaît pas, car il n'y a rien à fermer.
 
@@ -1822,25 +1846,6 @@ journal. Avant, elle comptait pour 0 °C : sur une voiture sans capteur d'habita
   main. Au-dessus des résultats figurent désormais les **trajets, les km et le coût** de cette
   période — les mêmes chiffres, de la même source, que le bandeau du mois sur le calendrier.
 
-### Carte
-**(menu : Carte)** — Tous les endroits où vous avez roulé, sur une seule carte. La position actuelle de la
-voiture y figure (si la dernière donnée du cloud n'a pas de GPS valide, Mate **conserve la dernière position
-valide** au lieu de faire disparaître la carte), et avec elle :
-
-- **Le trajet de chaque déplacement**, tracé comme une ligne continue plutôt qu'en points épars, et jamais
-  raccordé entre deux trajets différents.
-- **Un pont magenta en pointillés là où le signal s'est perdu.** Un tunnel, une zone sans couverture, un
-  hoquet du cloud : quand l'écart entre deux points enregistrés est bien plus grand que la cadence
-  d'échantillonnage *de ce trajet-là*, Mate trace la liaison **en pointillés** au lieu d'un trait plein. Un
-  trait plein signifie *la voiture a vraiment roulé là* ; des pointillés signifient *nous l'avons perdue
-  ici*, et la droite entre les deux extrémités n'est pas une route.
-- **Les lieux fréquents**, sous forme de bulles proportionnelles à la fréquence de vos arrêts, et les
-  **bornes** que vous avez utilisées.
-- **« Trajets affichés »**, une case sur la ligne de légende. Un long historique réduit la carte à une masse
-  de lignes superposées : vous pouvez donc la limiter aux N trajets les plus récents ; **0 signifie tous**,
-  et c'est ainsi qu'elle démarre. Limiter permet aussi à chaque trajet tracé de mieux épouser la vraie
-  route, le budget de points étant réparti sur moins de trajets.
-
 ### Recharges
 **(menu : Recharges)** — La liste des recharges. Pour chacune : **énergie ajoutée (kWh)**, **puissance
 maximale**, **type** et **coût**, avec le **€/kWh effectif** bien en évidence.
@@ -1878,6 +1883,7 @@ Le type est classé par une étiquette :
   une recharge qui a un type le garde. Le coût sur la ligne porte la mention **facturé** au lieu de
   **est.**, et *Réinitialiser*, dans le ✎, ramène la valeur calculée. Les recharges saisies ainsi
   avant la v3.16.0 se lisent de nouveau **✎ Manuel**, avec leur prix : il n'y a rien à faire.
+  Le ✎ s'ouvre sur le chiffre actuel, et **OK** sans le modifier n'enregistre rien.
 - **Domicile / Public 🆕** — à côté de la carte *Répartition AC / DC*, il y en a une deuxième :
   **Domicile**, **Publique**, **🆓 Gratuit**, **✎ Manuel** et **À confirmer**, en anneau et une tuile
   chacune (les trois dernières seulement s'il y en a). Elles font toujours le nombre de recharges écrit
@@ -1973,57 +1979,6 @@ Le type est classé par une étiquette :
   la ligne de la wallbox à côté de celle de la voiture pour une recharge à domicile : il indique quand la
   recharge a commencé et à partir de quel niveau, et s'allonge à chaque relevé.
 
-### Prix de recharge
-**(menu : Prix de recharge)** — Ici, vous définissez **combien vous payez l'énergie**, afin que Mate puisse
-calculer les coûts. Vous pouvez définir un prix **pour chaque type** de recharge (Domicile, AC, Rapide, HPC)
-et choisir entre :
-
-- **Tarif fixe** (un seul €/kWh) ;
-- **Plages horaires (TOU)** — des prix différents selon le jour de la semaine et la plage horaire (ex. F1/F2/F3,
-  nuit moins chère).
-- **Dynamique (capteur Home Assistant) 🆕** — Mate lit le prix depuis une entité qui **change au fil
-  du temps** (Nordpool, Tibber, l'intégration de votre fournisseur) et le pondère sur la courbe de
-  puissance de la session : une recharge à cheval sur un changement de prix est facturée à ce que
-  chacune de ses parties a réellement coûté. Le **prix de secours** sert quand le capteur n'a rien à dire
-  pour une recharge : Home Assistant garde dix jours d'historique par défaut. Tant qu'il n'y en a pas, la
-  page montre le champ et prévient qu'une telle recharge resterait sans coût ; une fois enregistré, le
-  champ se masque de nouveau.
-- **kWh personnalisés (Home Assistant) 🆕** — utile quand le prix est fixe mais que **la part de la
-  recharge que vous avez payée** ne l'est pas. Avec du solaire sur le toit, une partie seulement de
-  la session vient du réseau, et ce partage n'est connu ni de la voiture ni du cloud : une aide
-  (helper) Home Assistant, elle, le connaît. Choisissez l'entité qui contient les kWh à facturer ;
-  à la fin de la recharge Mate la lit et la multiplie par votre prix fixe. **L'énergie que Mate
-  annonce pour la recharge ne change pas** — elle reste celle arrivée dans la batterie ; votre
-  chiffre ne sert qu'au coût. Si l'entité manque ou ne répond pas, la recharge revient au prix fixe
-  sur les kWh mesurés.
-
-- **kWh solaires (manuels) 🆕** — le même cas que ci-dessus, sans Home Assistant. Choisis-le si tu
-  as du solaire et préfères saisir toi-même, recharge par recharge, combien de kWh sont venus de ton
-  installation : Mate les soustrait de ce que la borne a mesuré et ne te facture que le reste. Un
-  champ **☀️ Solaire** apparaît dans la ligne ouverte, sous l'énergie, et à côté s'affiche le
-  calcul en toutes lettres — « 20,0 délivrés − 8,0 solaires = 12,0 payés » — pour qu'un nombre saisi
-  à l'envers se voie tout de suite. Une valeur supérieure à ce que la borne a mesuré est refusée. Le
-  champ n'apparaît que sur les recharges à domicile que la borne a réellement mesurées : sans cette
-  mesure il n'y a rien à soustraire, et une ligne te le dit. **L'énergie que Mate annonce ne change
-  pas** — elle reste celle mesurée ; ton nombre ne fait que le coût.
-
-> Les trois dernières ne valent que pour les recharges à **Domicile** : une session publique est
-> facturée par son opérateur, et une aide qui vous appartient n'a pas à lui donner un prix.
-
-Le prix **Domicile** est celui qui alimente les coûts des recharges à domicile et, par ricochet, le coût des
-trajets (calculé sur le prix « moyen » de l'énergie en batterie au moment du trajet).
-
-> Les modifications de prix ne valent **que pour les recharges futures** : les coûts déjà calculés ne changent
-> pas. Avec les plages horaires, vous pouvez aussi choisir *comment* répartir une session entre les plages —
-> *Répartition précise* (sur la courbe de puissance réelle) ou *Heure de début* (toute la session à la plage
-> où elle a démarré).
-
-> **Plus de plafond sur le prix 🆕** — les champs refusaient toute valeur au-dessus de `9,99`, une
-> limite qui ne convenait qu'aux tarifs en euros ou en dollars. L'Islande, le Japon, la Corée et la
-> Hongrie facturent l'électricité en dizaines ou en centaines d'unités par kWh : saisissez le
-> chiffre tel quel. La **couronne islandaise** figure dans la liste des devises, et tout montant
-> affiche désormais **au moins deux décimales**, pour que rien ne soit arrondi à l'écran.
-
 ### Statistiques
 **Onglets et Graphiques 🆕** (5.8.0) — Les Statistiques sont divisées en onglets : *Totaux* (les chiffres ci-dessous), *Consommation* (les chiffres de six semaines de la voiture, le graphique selon la température extérieure, la tendance du cloud), *Énergie* (les totaux de la voiture depuis le cloud ; absent de la démo), *Mois* et *Graphiques*. *Graphiques* trace n'importe quel relevé de la voiture sur la période choisie (de *24 heures* à *90 jours*, ◀ ▶ pour se déplacer, − + pour changer la durée, ou du–au ; 90 jours au plus). Chaque grandeur a sa bande ; au-dessus, une bande dit ce que faisait la voiture (garée, endormie, en conduite, en recharge, sans relevés…) ; au-dessous, les bandes des événements choisis. Seuls les relevés frais sont tracés, chaque colonne garde le plus bas et le plus haut, rien n'est moyenné ; des relevés espacés de plus de 30 minutes laissent un vide, traversé par une ligne pointillée pâle pour les grandeurs lentes. *Replier les arrêts* réduit les longs arrêts à un trait pointillé : l'axe du temps n'est alors plus régulier. Une vue prête change ce qui est dessiné et garde la période choisie ; la vue dessinée est marquée. Sous le graphique : le temps dans chaque état et la part de la période couverte par des relevés frais.
 
@@ -2097,6 +2052,62 @@ cette donnée est **exclu**, et non compté comme zéro, et la tuile indique de 
 parle. Sur une voiture où chaque trajet porte sa consommation — presque toujours — rien de tout cela
 ne s'affiche.
 
+### Commandes
+**(menu : Commandes)** — Les **commandes à distance**. D'ici, vous pouvez :
+
+- **verrouiller/déverrouiller**, ouvrir le **coffre**, **localiser la voiture** (klaxon/phares) ;
+- ouvrir ou fermer le **pare-soleil** du toit : la tuile indique de combien il est ouvert et, s'il
+  s'est arrêté à mi-course, propose **Ouvrir** (en entier) et **Fermer**, les deux seules que la voiture
+  exécute ;
+- gérer la **climatisation** : refroidissement, chauffage, dégivrage, ventilation, **extinction** ;
+- activer le **chauffage des sièges**, du **volant** et des **rétroviseurs** (là où c'est pris en charge) ;
+- gérer la **limite de charge**.
+
+La carte climatisation comporte une rangée de **tuiles de mode** (A/C AUTO · Refroidir · Chauffer · Ventiler ·
+Dégivrage) : celle qui correspond au **mode réel de la voiture s'allume**, une seule à la fois, comme dans
+l'application officielle. En dessous, trois commandes : un **curseur de température**, un **curseur de
+ventilation** (1–7, ou plus si la voiture en a plus, p. ex. 1–9) et un **interrupteur de recyclage** (air frais / recyclage).
+
+- Dans les **trois modes manuels** (Refroidir, Chauffer, Ventiler), vous réglez à la fois la **température
+  cible** et la **vitesse de ventilation** : la voiture **reste dans ce mode et conserve la valeur** choisie.
+- En **AUTO**, c'est la voiture qui gère elle-même la ventilation et le recyclage : ces deux commandes
+  **affichent la valeur actuelle mais restent en lecture seule** (la température, elle, reste réglable).
+- La **Ventilation Rapide** enclenche de façon fiable la vraie ventilation (**air seulement, ni chaud ni
+  froid**) depuis n'importe quel état.
+
+Quand vous envoyez une commande, Mate met aussitôt à jour l'interface de façon « optimiste », puis confirme à
+la lecture suivante. Si le cloud accepte mais que la voiture ne confirme pas en quelques secondes, vous voyez
+un avis **ambre** (« envoyé, ça a peut-être marché ») — ce n'est pas une erreur : souvent la commande aboutit
+quand même (cela dépend de la couverture/de la veille de la voiture).
+
+### Véhicule
+**(menu : Véhicule)** — La fiche **état complet** de la voiture : tous les capteurs disponibles sur votre
+modèle (charge, autonomie, température intérieure, rapport, portes, vitres, pneus, verrouillages, état de
+charge…). Mate lit désormais aussi, en direct, les réglages de **climatisation** : la **vitesse de ventilation**
+(1–7, ou plus si la voiture en a plus, p. ex. 1–9), le **recyclage de l'air** (air frais / recyclage) et le **mode de climatisation actif** (AUTO /
+Refroidissement / Chauffage / Ventilation). Mate n'affiche **que ce que votre voiture rapporte réellement**
+(certains modèles n'exposent pas certaines données). La tuile du pare-soleil indique de combien il
+est ouvert — « 40% » au-dessus de « Ouvert » —, comme le font celles des vitres.
+
+### Carte
+**(menu : Carte)** — Tous les endroits où vous avez roulé, sur une seule carte. La position actuelle de la
+voiture y figure (si la dernière donnée du cloud n'a pas de GPS valide, Mate **conserve la dernière position
+valide** au lieu de faire disparaître la carte), et avec elle :
+
+- **Le trajet de chaque déplacement**, tracé comme une ligne continue plutôt qu'en points épars, et jamais
+  raccordé entre deux trajets différents.
+- **Un pont magenta en pointillés là où le signal s'est perdu.** Un tunnel, une zone sans couverture, un
+  hoquet du cloud : quand l'écart entre deux points enregistrés est bien plus grand que la cadence
+  d'échantillonnage *de ce trajet-là*, Mate trace la liaison **en pointillés** au lieu d'un trait plein. Un
+  trait plein signifie *la voiture a vraiment roulé là* ; des pointillés signifient *nous l'avons perdue
+  ici*, et la droite entre les deux extrémités n'est pas une route.
+- **Les lieux fréquents**, sous forme de bulles proportionnelles à la fréquence de vos arrêts, et les
+  **bornes** que vous avez utilisées.
+- **« Trajets affichés »**, une case sur la ligne de légende. Un long historique réduit la carte à une masse
+  de lignes superposées : vous pouvez donc la limiter aux N trajets les plus récents ; **0 signifie tous**,
+  et c'est ainsi qu'elle démarre. Limiter permet aussi à chaque trajet tracé de mieux épouser la vraie
+  route, le budget de points étant réparti sur moins de trajets.
+
 ### Événements
 **(menu : Événements)** — Ce qu'a fait la voiture, moment par moment : déverrouillée puis reverrouillée, une
 porte ou le hayon ouverts et fermés, le câble branché et débranché, la climatisation allumée et éteinte,
@@ -2156,23 +2167,19 @@ l'écran.
   dit où elle en est. Les événements sont conservés aussi longtemps que les positions (*Paramètres → Base de
   données*).
 
-### Rapports
-**(menu : Rapports)** — Une synthèse **mois par mois** : combien vous avez roulé, combien d'énergie vous
-avez consommée et rechargée, combien vous avez dépensé. Pratique pour suivre l'évolution. Il porte
-aussi les cartes **consommation officielle** (Aujourd'hui / Cette semaine / Ce mois-ci) du cloud.
+### Wallbox
+**(menu : Wallbox)** — Si vous avez connecté une wallbox (voir [Intégrations](#8-les-intégrations-en-détail)),
+vous y voyez ses données **en direct** (puissance, énergie), le **récapitulatif** et la liste des **sessions**,
+et éventuellement les **contrôles** (ex. courant maximal) si votre wallbox les expose via Home Assistant.
 
-Il s'ouvre toujours sur le **mois en cours**, même le 1er sans un seul kilomètre : un mois vide le
-dit, au lieu de vous montrer sans rien signaler celui d'avant. Et sur un mois encore vide, aucune
-comparaison avec le précédent n'apparaît — chaque case afficherait −100 %, ce qui décrit le
-calendrier et non votre conduite.
 
-**D'où vient la consommation, et quand Mate la remplace.** *Consommation moyenne* et *Conso
-totale* sont normalement le total officiel de la voiture pour ce mois. Ce total n'est complet que
-dans la mesure où la liaison de votre voiture l'a été : si la voiture n'a pas pu joindre le cloud
-pendant un trajet, ce trajet n'y figure pas. Quand le total revient très en dessous de la somme des
-trajets que Mate a enregistrés pour le même mois, Mate affiche **son propre chiffre** — celui de la
-page Trajets — et l'indique sous la case. La répartition Conduite / Clim / Autre reste celle de la
-voiture, avec une ligne précisant qu'elle ne couvre que la partie arrivée au cloud.
+Quand ta voiture **n'est pas branchée**, la carte le dit par son nom — *« C10 non connectée »* —
+car une autre voiture peut être branchée sur la wallbox, et ces valeurs en direct ne seraient pas les
+tiennes. La tuile du coût s'appelle **Dernière recharge à domicile** : une recharge n'est tarifée
+qu'une fois terminée, donc ce chiffre n'est jamais la session en cours.
+
+> Dans Mate, « domicile » veut dire **wallbox ou prise domestique** : une recharge peut porter cette
+> étiquette sans que ta wallbox y soit pour quelque chose.
 
 ### Santé de la batterie
 **(menu : Santé batterie)** — Une **estimation de l'état de santé (SoH)** de la batterie : combien de capacité
@@ -2218,66 +2225,74 @@ il y a combien de jours et où, nommée comme sur *Recharges*. Une charge arrêt
 une. Une batterie LFP est chargée à 100 % de temps en temps pour que ses cellules s'équilibrent et que
 son niveau soit bien mesuré ; la fréquence vous revient, la page ne fixe pas de seuil (D#490, @Tommy73LMB05).
 
-### Entretien
-**(menu : Entretien)** — Les **échéances d'entretien** de votre voiture, basées sur le **programme officiel de
-votre modèle** (T03, B05, B10, C10). Pour chaque intervention (ex. révision, liquide de frein, filtre
-d'habitacle, pneus…), vous voyez deux barres d'approche : une pour les **kilomètres** et une pour le **temps**,
-car c'est la première échéance atteinte qui compte.
+### Rapports
+**(menu : Rapports)** — Une synthèse **mois par mois** : combien vous avez roulé, combien d'énergie vous
+avez consommée et rechargée, combien vous avez dépensé. Pratique pour suivre l'évolution. Il porte
+aussi les cartes **consommation officielle** (Aujourd'hui / Cette semaine / Ce mois-ci) du cloud.
 
-- Vous pouvez **enregistrer une intervention** (« fait aujourd'hui à X km ») directement depuis la page :
-  l'échéance suivante se recalcule.
-- Pour une **voiture neuve** qui n'a pas encore d'historique, vous pouvez définir une **date/un kilométrage de
-  référence** afin que les échéances partent de la livraison (« première révision dans… ») au lieu d'apparaître
-  comme « jamais effectué ».
-- La **date d'immatriculation / de livraison est désormais modifiable** : cliquez sur le **✏️** à côté de la
-  date enregistrée pour corriger une erreur (la nouvelle valeur écrase l'ancienne).
-- Les distances respectent l'unité choisie (km ou miles).
-- **Carnet** (D#493, @DanielBrol) : **+ Ajouter** enregistre une entrée avec son type (pneus hiver
-  montés, pneus été montés, modification, panne, dommage, autre), sa date, le compteur, le coût et une
-  note. Un compteur laissé vide est celui que Mate a lu ce jour-là, ou le dernier jour avant avec un
-  relevé. 🗑 supprime une entrée. Un entretien du programme prend aussi un coût. Les coûts restent sur
-  cette page : ils ne s'ajoutent pas aux coûts des recharges.
-- **Révision** (D#509, @VladimirB78) : **+ Enregistrer une révision** enregistre plusieurs opérations du
-  programme faites lors d'une même visite : on les coche, puis on donne une seule fois la date, le
-  compteur, le coût total et la note. Un compteur laissé vide est celui que Mate a lu ce jour-là. La
-  révision est une entrée 🧰 du carnet avec ses opérations et le coût total ; chaque opération compte
-  comme faite ce jour-là, donc sa prochaine échéance avance. 🗑 sur la révision la supprime avec ses
-  opérations, après une confirmation.
-- **Pneus été et hiver** : la carte 🛞 apparaît avec la première entrée de pneus du carnet. Elle montre
-  le train monté, les kilomètres de cette saison et le total de chaque train. Chaque train compte depuis
-  le jour où son entrée dit qu'il a été monté ; avant la première entrée aucun train n'est connu et rien
-  n'est compté. Les jours sans relevé ne sont pas estimés : la distance va au jour du relevé suivant.
-  *Kilomètres de chaque train avant Mate* ajoute ce que chaque train avait fait avant le premier relevé
-  de Mate. Si vous utilisiez les deux jours fixes de la 5.0.0, Mate les a changés une fois en entrées,
-  avec les mêmes totaux.
+Il s'ouvre toujours sur le **mois en cours**, même le 1er sans un seul kilomètre : un mois vide le
+dit, au lieu de vous montrer sans rien signaler celui d'avant. Et sur un mois encore vide, aucune
+comparaison avec le précédent n'apparaît — chaque case afficherait −100 %, ce qui décrit le
+calendrier et non votre conduite.
 
-### Commandes
-**(menu : Commandes)** — Les **commandes à distance**. D'ici, vous pouvez :
+**D'où vient la consommation, et quand Mate la remplace.** *Consommation moyenne* et *Conso
+totale* sont normalement le total officiel de la voiture pour ce mois. Ce total n'est complet que
+dans la mesure où la liaison de votre voiture l'a été : si la voiture n'a pas pu joindre le cloud
+pendant un trajet, ce trajet n'y figure pas. Quand le total revient très en dessous de la somme des
+trajets que Mate a enregistrés pour le même mois, Mate affiche **son propre chiffre** — celui de la
+page Trajets — et l'indique sous la case. La répartition Conduite / Clim / Autre reste celle de la
+voiture, avec une ligne précisant qu'elle ne couvre que la partie arrivée au cloud.
 
-- **verrouiller/déverrouiller**, ouvrir le **coffre**, **localiser la voiture** (klaxon/phares) ;
-- ouvrir ou fermer le **pare-soleil** du toit : la tuile indique de combien il est ouvert et, s'il
-  s'est arrêté à mi-course, propose **Ouvrir** (en entier) et **Fermer**, les deux seules que la voiture
-  exécute ;
-- gérer la **climatisation** : refroidissement, chauffage, dégivrage, ventilation, **extinction** ;
-- activer le **chauffage des sièges**, du **volant** et des **rétroviseurs** (là où c'est pris en charge) ;
-- gérer la **limite de charge**.
+### Prix de recharge
+**(menu : Prix de recharge)** — Ici, vous définissez **combien vous payez l'énergie**, afin que Mate puisse
+calculer les coûts. Vous pouvez définir un prix **pour chaque type** de recharge (Domicile, AC, Rapide, HPC)
+et choisir entre :
 
-La carte climatisation comporte une rangée de **tuiles de mode** (A/C AUTO · Refroidir · Chauffer · Ventiler ·
-Dégivrage) : celle qui correspond au **mode réel de la voiture s'allume**, une seule à la fois, comme dans
-l'application officielle. En dessous, trois commandes : un **curseur de température**, un **curseur de
-ventilation** (1–7, ou plus si la voiture en a plus, p. ex. 1–9) et un **interrupteur de recyclage** (air frais / recyclage).
+- **Tarif fixe** (un seul €/kWh) ;
+- **Plages horaires (TOU)** — des prix différents selon le jour de la semaine et la plage horaire (ex. F1/F2/F3,
+  nuit moins chère).
+- **Dynamique (capteur Home Assistant) 🆕** — Mate lit le prix depuis une entité qui **change au fil
+  du temps** (Nordpool, Tibber, l'intégration de votre fournisseur) et le pondère sur la courbe de
+  puissance de la session : une recharge à cheval sur un changement de prix est facturée à ce que
+  chacune de ses parties a réellement coûté. Le **prix de secours** sert quand le capteur n'a rien à dire
+  pour une recharge : Home Assistant garde dix jours d'historique par défaut. Tant qu'il n'y en a pas, la
+  page montre le champ et prévient qu'une telle recharge resterait sans coût ; une fois enregistré, le
+  champ se masque de nouveau.
+- **kWh personnalisés (Home Assistant) 🆕** — utile quand le prix est fixe mais que **la part de la
+  recharge que vous avez payée** ne l'est pas. Avec du solaire sur le toit, une partie seulement de
+  la session vient du réseau, et ce partage n'est connu ni de la voiture ni du cloud : une aide
+  (helper) Home Assistant, elle, le connaît. Choisissez l'entité qui contient les kWh à facturer ;
+  à la fin de la recharge Mate la lit et la multiplie par votre prix fixe. **L'énergie que Mate
+  annonce pour la recharge ne change pas** — elle reste celle arrivée dans la batterie ; votre
+  chiffre ne sert qu'au coût. Si l'entité manque ou ne répond pas, la recharge revient au prix fixe
+  sur les kWh mesurés.
 
-- Dans les **trois modes manuels** (Refroidir, Chauffer, Ventiler), vous réglez à la fois la **température
-  cible** et la **vitesse de ventilation** : la voiture **reste dans ce mode et conserve la valeur** choisie.
-- En **AUTO**, c'est la voiture qui gère elle-même la ventilation et le recyclage : ces deux commandes
-  **affichent la valeur actuelle mais restent en lecture seule** (la température, elle, reste réglable).
-- La **Ventilation Rapide** enclenche de façon fiable la vraie ventilation (**air seulement, ni chaud ni
-  froid**) depuis n'importe quel état.
+- **kWh solaires (manuels) 🆕** — le même cas que ci-dessus, sans Home Assistant. Choisis-le si tu
+  as du solaire et préfères saisir toi-même, recharge par recharge, combien de kWh sont venus de ton
+  installation : Mate les soustrait de ce que la borne a mesuré et ne te facture que le reste. Un
+  champ **☀️ Solaire** apparaît dans la ligne ouverte, sous l'énergie, et à côté s'affiche le
+  calcul en toutes lettres — « 20,0 délivrés − 8,0 solaires = 12,0 payés » — pour qu'un nombre saisi
+  à l'envers se voie tout de suite. Une valeur supérieure à ce que la borne a mesuré est refusée. Le
+  champ n'apparaît que sur les recharges à domicile que la borne a réellement mesurées : sans cette
+  mesure il n'y a rien à soustraire, et une ligne te le dit. **L'énergie que Mate annonce ne change
+  pas** — elle reste celle mesurée ; ton nombre ne fait que le coût.
 
-Quand vous envoyez une commande, Mate met aussitôt à jour l'interface de façon « optimiste », puis confirme à
-la lecture suivante. Si le cloud accepte mais que la voiture ne confirme pas en quelques secondes, vous voyez
-un avis **ambre** (« envoyé, ça a peut-être marché ») — ce n'est pas une erreur : souvent la commande aboutit
-quand même (cela dépend de la couverture/de la veille de la voiture).
+> Les trois dernières ne valent que pour les recharges à **Domicile** : une session publique est
+> facturée par son opérateur, et une aide qui vous appartient n'a pas à lui donner un prix.
+
+Le prix **Domicile** est celui qui alimente les coûts des recharges à domicile et, par ricochet, le coût des
+trajets (calculé sur le prix « moyen » de l'énergie en batterie au moment du trajet).
+
+> Les modifications de prix ne valent **que pour les recharges futures** : les coûts déjà calculés ne changent
+> pas. Avec les plages horaires, vous pouvez aussi choisir *comment* répartir une session entre les plages —
+> *Répartition précise* (sur la courbe de puissance réelle) ou *Heure de début* (toute la session à la plage
+> où elle a démarré).
+
+> **Plus de plafond sur le prix 🆕** — les champs refusaient toute valeur au-dessus de `9,99`, une
+> limite qui ne convenait qu'aux tarifs en euros ou en dollars. L'Islande, le Japon, la Corée et la
+> Hongrie facturent l'électricité en dizaines ou en centaines d'unités par kWh : saisissez le
+> chiffre tel quel. La **couronne islandaise** figure dans la liste des devises, et tout montant
+> affiche désormais **au moins deux décimales**, pour que rien ne soit arrondi à l'écran.
 
 ### Programmation
 **(menu : Programmation)** — Les **programmations** de la voiture :
@@ -2334,28 +2349,38 @@ La page comporte trois parties :
   > l'enrichissent. Il faut toutefois que la voiture ait une **position GPS** connue.
 - **Position actuelle de la voiture** — l'adresse de la voiture et une carte avec son repère 🚗.
 
-### Véhicule
-**(menu : Véhicule)** — La fiche **état complet** de la voiture : tous les capteurs disponibles sur votre
-modèle (charge, autonomie, température intérieure, rapport, portes, vitres, pneus, verrouillages, état de
-charge…). Mate lit désormais aussi, en direct, les réglages de **climatisation** : la **vitesse de ventilation**
-(1–7, ou plus si la voiture en a plus, p. ex. 1–9), le **recyclage de l'air** (air frais / recyclage) et le **mode de climatisation actif** (AUTO /
-Refroidissement / Chauffage / Ventilation). Mate n'affiche **que ce que votre voiture rapporte réellement**
-(certains modèles n'exposent pas certaines données). La tuile du pare-soleil indique de combien il
-est ouvert — « 40% » au-dessus de « Ouvert » —, comme le font celles des vitres.
+### Entretien
+**(menu : Entretien)** — Les **échéances d'entretien** de votre voiture, basées sur le **programme officiel de
+votre modèle** (T03, B05, B10, C10). Pour chaque intervention (ex. révision, liquide de frein, filtre
+d'habitacle, pneus…), vous voyez deux barres d'approche : une pour les **kilomètres** et une pour le **temps**,
+car c'est la première échéance atteinte qui compte.
 
-### Wallbox
-**(menu : Wallbox)** — Si vous avez connecté une wallbox (voir [Intégrations](#8-les-intégrations-en-détail)),
-vous y voyez ses données **en direct** (puissance, énergie), le **récapitulatif** et la liste des **sessions**,
-et éventuellement les **contrôles** (ex. courant maximal) si votre wallbox les expose via Home Assistant.
-
-
-Quand ta voiture **n'est pas branchée**, la carte le dit par son nom — *« C10 non connectée »* —
-car une autre voiture peut être branchée sur la wallbox, et ces valeurs en direct ne seraient pas les
-tiennes. La tuile du coût s'appelle **Dernière recharge à domicile** : une recharge n'est tarifée
-qu'une fois terminée, donc ce chiffre n'est jamais la session en cours.
-
-> Dans Mate, « domicile » veut dire **wallbox ou prise domestique** : une recharge peut porter cette
-> étiquette sans que ta wallbox y soit pour quelque chose.
+- Vous pouvez **enregistrer une intervention** (« fait aujourd'hui à X km ») directement depuis la page :
+  l'échéance suivante se recalcule.
+- Pour une **voiture neuve** qui n'a pas encore d'historique, vous pouvez définir une **date/un kilométrage de
+  référence** afin que les échéances partent de la livraison (« première révision dans… ») au lieu d'apparaître
+  comme « jamais effectué ».
+- La **date d'immatriculation / de livraison est désormais modifiable** : cliquez sur le **✏️** à côté de la
+  date enregistrée pour corriger une erreur (la nouvelle valeur écrase l'ancienne).
+- Les distances respectent l'unité choisie (km ou miles).
+- **Carnet** (D#493, @DanielBrol) : **+ Ajouter** enregistre une entrée avec son type (pneus hiver
+  montés, pneus été montés, modification, panne, dommage, autre), sa date, le compteur, le coût et une
+  note. Un compteur laissé vide est celui que Mate a lu ce jour-là, ou le dernier jour avant avec un
+  relevé. 🗑 supprime une entrée. Un entretien du programme prend aussi un coût. Les coûts restent sur
+  cette page : ils ne s'ajoutent pas aux coûts des recharges.
+- **Révision** (D#509, @VladimirB78) : **+ Enregistrer une révision** enregistre plusieurs opérations du
+  programme faites lors d'une même visite : on les coche, puis on donne une seule fois la date, le
+  compteur, le coût total et la note. Un compteur laissé vide est celui que Mate a lu ce jour-là. La
+  révision est une entrée 🧰 du carnet avec ses opérations et le coût total ; chaque opération compte
+  comme faite ce jour-là, donc sa prochaine échéance avance. 🗑 sur la révision la supprime avec ses
+  opérations, après une confirmation.
+- **Pneus été et hiver** : la carte 🛞 apparaît avec la première entrée de pneus du carnet. Elle montre
+  le train monté, les kilomètres de cette saison et le total de chaque train. Chaque train compte depuis
+  le jour où son entrée dit qu'il a été monté ; avant la première entrée aucun train n'est connu et rien
+  n'est compté. Les jours sans relevé ne sont pas estimés : la distance va au jour du relevé suivant.
+  *Kilomètres de chaque train avant Mate* ajoute ce que chaque train avait fait avant le premier relevé
+  de Mate. Si vous utilisiez les deux jours fixes de la 5.0.0, Mate les a changés une fois en entrées,
+  avec les mêmes totaux.
 
 ---
 

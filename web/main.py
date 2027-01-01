@@ -38,7 +38,7 @@ import auth
 import security
 import update_check
 
-MATE_VERSION = "5.15.2"  # bump together with the git tag + add-on config.yaml at release
+MATE_VERSION = "5.16.1"  # bump together with the git tag + add-on config.yaml at release
 
 import diagnostics
 import demo
@@ -1495,7 +1495,7 @@ async def trips_merge(request: Request, a: int, b: int, gap: int = db_reader.TRI
             pass
         return Response(status_code=200, headers={"HX-Refresh": "true"})
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<div style="color:#f87171;font-size:13px;padding:6px 0">⚠️ {t("merge_failed")}</div>')
+    return HTMLResponse(f'<div style="color:var(--red);font-size:13px;padding:6px 0">⚠️ {t("merge_failed")}</div>')
 
 
 @app.post("/api/trips/unmerge", response_class=HTMLResponse)
@@ -1575,7 +1575,7 @@ async def set_trip_note(request: Request, trip_id: int):
     # must not quietly turn a business trip into an unclassified one.
     cls = (form.get("classification") or "").strip().lower()
     if cls and cls not in db_reader.TRIP_CLASSES:
-        return HTMLResponse(f'<span style="color:#ef4444">✗ {t("trip_class_bad")}</span>', status_code=400)
+        return HTMLResponse(f'<span style="color:var(--red)">✗ {t("trip_class_bad")}</span>', status_code=400)
     db_reader.save_trip_note(trip_id, note, drive_mode=drive_mode, one_pedal=one_pedal,
                              classification=cls or None, purpose=form.get("purpose") or "",
                              business_partner=form.get("business_partner") or "")
@@ -1639,7 +1639,7 @@ async def charges_merge(request: Request, a: int, b: int, station: str = "", cal
         resp = calendar and _retarget_charges_calendar(request, res["parent_id"], station, year, month, day, to_day)
         return resp or Response(status_code=200, headers={"HX-Refresh": "true"})
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<div style="color:#f87171;font-size:13px;padding:6px 0">⚠️ {t("charge_merge_failed")}</div>')
+    return HTMLResponse(f'<div style="color:var(--red);font-size:13px;padding:6px 0">⚠️ {t("charge_merge_failed")}</div>')
 
 
 @app.post("/api/charges/unmerge", response_class=HTMLResponse)
@@ -2123,7 +2123,7 @@ async def save_ice_compare(request: Request):
     db_reader.set_setting("ice_l_100km", f"{l100:g}")
     with ice_compare._prices_lock:
         db_reader.set_setting("ice_fuel_prices", json.dumps(rows))
-    msg = f"<span style='color:#22c55e;font-size:13px'>{t('retention_saved')}</span>"
+    msg = f"<span style='color:var(--green);font-size:13px'>{t('retention_saved')}</span>"
     if bad:
         msg += (f"<div class='text-amber-400 text-xs mt-1'>{t('ice_bad_lines')}: "
                 + _esc(" · ".join(bad[:5])) + "</div>")
@@ -3610,14 +3610,14 @@ async def nav_send(request: Request):
         lat = float(form.get("lat"))
         lon = float(form.get("lon"))
     except (TypeError, ValueError):
-        return HTMLResponse('<span style="color:#ef4444">✗</span>', status_code=400)
+        return HTMLResponse('<span style="color:var(--red)">✗</span>', status_code=400)
     address = (form.get("address") or "").strip()
     name = (form.get("name") or address or "Destinazione")[:30]
     ok, msg = await asyncio.get_event_loop().run_in_executor(
         None, command_client.send_destination, name, address, lat, lon)
     t = i18n.get_t(db_reader.get_language())
     if ok:
-        return HTMLResponse(f'<span style="color:#22c55e">✓ {t("nav_sent")}</span>')
+        return HTMLResponse(f'<span style="color:var(--green)">✓ {t("nav_sent")}</span>')
     return HTMLResponse(_cmd_error_html(msg))
 
 
@@ -3706,6 +3706,14 @@ async def tyre_history_api(request: Request, days: str = "30"):
                                       _ctx(chart=chart, period=period, shown_days=shown_days))
 
 
+def _setting_number(key: str, default: float) -> float:
+    """A stored number, or its default where what is stored is not one: Settings opens and it can be set again."""
+    try:
+        return float(db_reader.get_setting(key, ""))
+    except (TypeError, ValueError):
+        return default
+
+
 @app.get("/settings", response_class=HTMLResponse)
 async def settings_page(request: Request):
     vehicle, settings = db_reader.get_vehicle()
@@ -3738,10 +3746,12 @@ async def settings_page(request: Request):
                 "positions_retention_days": db_reader.get_setting("positions_retention_days", "0"),
                 "desktop_autostart": db_reader.get_setting("desktop_autostart", "0"),
                 "map_station_min_sessions": db_reader.get_setting("map_station_min_sessions", "1"),
-                "charge_reconstruct_min_pct": db_reader.get_setting("charge_reconstruct_min_pct", "2.0"),
-                "vampire_min_drop_pct": db_reader.get_setting("vampire_min_drop_pct", "0.2"),
-                "vampire_min_hours": db_reader.get_setting("vampire_min_hours", "1"),
-                "charge_dc_min_kw": db_reader.get_setting("charge_dc_min_kw", "11"),
+                "charge_detect_min_a": _setting_number("charge_detect_min_a", 2.0),
+                "charge_reconstruct_min_pct": _setting_number("charge_reconstruct_min_pct", 2.0),
+                "vampire_min_drop_pct": _setting_number("vampire_min_drop_pct", 0.2),
+                "vampire_min_hours": _setting_number("vampire_min_hours", 1.0),
+                "charge_dc_min_kw": _setting_number("charge_dc_min_kw", 11.0),
+                "soh_temp_min_c": _setting_number("soh_temp_min_c", 15.0),
                 "wallbox_auto_home": db_reader.get_setting("wallbox_auto_home", "0"),
                 "default_drive_mode": db_reader.get_setting("default_drive_mode", ""),
                 "default_one_pedal": db_reader.get_setting("default_one_pedal", ""),
@@ -4405,7 +4415,7 @@ def _climate_chart(d: dict, start, end, tz, view: str, outside: dict | None = No
     step = timedelta(minutes=2 if view == "day" else (30 if view == "week" else 120))
     for p in pts:
         if p["on"] > 0:
-            color = {"heat": "#f97316", "cool": "#38bdf8", "dry": "#a78bfa", "fan": "#94a3b8"}.get(p.get("mode"), "#22c55e")
+            color = {"heat": "var(--orange)", "cool": "var(--sky)", "dry": "var(--violet)", "fan": "var(--muted)"}.get(p.get("mode"), "var(--green)")
             bands.append({"x": X(p["t"]), "w": max(X(p["t"] + step) - X(p["t"]), 0.6), "o": round(0.15 + 0.35 * p["on"], 2), "c": color})
     ticks = []
     t = start
@@ -4812,21 +4822,20 @@ async def set_charge_place(request: Request, charge_id: int):
     swapped out-of-band."""
     form = await request.form()
     try:
-        charge = db_reader.assign_charging_place(charge_id, int(form.get("place_id") or 0))
+        charge = db_reader.whole_charge(db_reader.assign_charging_place(charge_id, int(form.get("place_id") or 0)))
     except ValueError as exc:
         key = str(exc) if str(exc).startswith('place_') else 'place_invalid'
         return HTMLResponse(i18n.get_t(db_reader.get_language())(key), status_code=400)
     t = i18n.get_t(db_reader.get_language())
     cost_title = t("cost_basis_ac") if (charge.get("location_type") == "HOME" and charge.get("ac_energy_kwh")) \
         else t("cost_basis_dc")
+    db_reader.charge_places([charge])
     place_html = templates.env.get_template("partials/charge_place_line.html").render(charge=charge, t=t)
     badge_html = templates.env.get_template("partials/charge_type_badge.html").render(
         charge=charge, charge_types=db_reader.charge_types_localised(),
         currency=db_reader.get_currency(), t=t, cost_oob=True, cost_title=cost_title, badge_oob=True,
-        typed_oob=True)   # a place can type the charge, and the typed-kWh field follows the type (D#505)
-    db_reader.charge_places([charge])
-    loc_html = templates.env.get_template("partials/charge_location.html").render(charge=charge, t=t, loc_oob=True)
-    return HTMLResponse(place_html + badge_html + loc_html)
+        typed_oob=True)   # a place can type the charge, and names it in the 📍 line, sent with what follows the type
+    return HTMLResponse(place_html + badge_html)
 
 
 @app.get("/wallbox", response_class=HTMLResponse)
@@ -4869,12 +4878,12 @@ def _ha_test_html() -> str:
         src = "URL + token"
     res = ha_client.test_connection()
     if res.get("ok"):
-        return (f'<span style="color:#22c55e;font-size:13px">✓ Connected via {src}'
+        return (f'<span style="color:var(--green);font-size:13px">✓ Connected via {src}'
                 f' — {_esc(str(res.get("message", "API running")))}</span>')
     err = res.get("error", "unknown")
     if err == "not_configured":
-        return '<span style="color:#64748b;font-size:13px">Enter the HA URL and token, then test</span>'
-    return f'<span style="color:#f87171;font-size:13px">✗ {_esc(str(err))}</span>'
+        return '<span style="color:var(--muted);font-size:13px">Enter the HA URL and token, then test</span>'
+    return f'<span style="color:var(--red);font-size:13px">✗ {_esc(str(err))}</span>'
 
 
 @app.post("/api/settings/ha", response_class=HTMLResponse)
@@ -4954,7 +4963,7 @@ async def save_wallbox_entities(request: Request):
     db_reader.set_setting("wb_max_power_unit", static_unit if static_unit in ("kW", "A") else "kW")
     db_reader.set_setting("wallbox_active_profile", "")  # settings edited directly → stale
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("wallbox_saved")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{t("wallbox_saved")}</span>')
 
 
 @app.post("/api/settings/wallbox-keywords", response_class=HTMLResponse)
@@ -4965,7 +4974,7 @@ async def save_wallbox_keywords(request: Request):
     db_reader.set_setting("wb_keywords", keywords)
     db_reader.set_setting("wallbox_active_profile", "")  # settings edited directly → stale
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("wallbox_saved")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{t("wallbox_saved")}</span>')
 
 
 @app.post("/api/settings/wallbox-auto-home", response_class=HTMLResponse)
@@ -4979,7 +4988,7 @@ async def save_wallbox_auto_home(request: Request):
     n = db_reader.auto_confirm_home_charges() if val == "1" else 0
     t = i18n.get_t(db_reader.get_language())
     msg = t("wallbox_saved") + (" · " + t("wallbox_auto_home_applied").format(n=n) if n else "")
-    return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{msg}</span>')
+    return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{msg}</span>')
 
 
 @app.post("/api/settings/home-charges-default", response_class=HTMLResponse)
@@ -5009,7 +5018,7 @@ async def save_trip_defaults(request: Request):
     op = (form.get("default_one_pedal") or "").strip()
     db_reader.set_setting("default_one_pedal", op if op in ("0", "1") else "")
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("trip_defaults_saved")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{t("trip_defaults_saved")}</span>')
 
 
 @app.post("/api/settings/outside-temp", response_class=HTMLResponse)
@@ -5021,7 +5030,7 @@ async def save_outside_temp(request: Request):
     val = "1" if form.get("outside_temp_enabled") in ("1", "on", "true") else "0"
     db_reader.set_setting("outside_temp_enabled", val)
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("retention_saved")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{t("retention_saved")}</span>')
 
 
 @app.post("/api/settings/elevation", response_class=HTMLResponse)
@@ -5037,7 +5046,7 @@ async def save_elevation(request: Request):
         db_reader.set_setting("trip_weather_enabled",
                               "1" if form.get("trip_weather_enabled") in ("1", "on", "true") else "0")
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("retention_saved")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{t("retention_saved")}</span>')
 
 
 # ── Wallbox saved profiles ───────────────────────────────────────────────────
@@ -5372,7 +5381,10 @@ async def set_charge_type(request: Request, charge_id: int):
     location_type = form.get("location_type", "HOME")
     # The charger's own kWh (#222) is NOT read here: it has its own endpoint below, so re-tagging a
     # charge can never touch a number the owner typed, and typing that number can never re-tag it.
-    charge = db_reader.update_charge_type(charge_id, location_type)
+    charge = db_reader.whole_charge(db_reader.update_charge_type(charge_id, location_type))
+    if not charge:
+        return HTMLResponse("", status_code=404)
+    db_reader.charge_places([charge])
     t = i18n.get_t(db_reader.get_language())
     cost_title = t("cost_basis_ac") if (location_type == "HOME" and charge.get("ac_energy_kwh")) \
         else t("cost_basis_dc")
@@ -5384,7 +5396,7 @@ async def set_charge_type(request: Request, charge_id: int):
         "cost_oob": True,         # also refresh the cost cell (it changes with the type/basis)
         "cost_title": cost_title,
         "badge_oob": False,       # this route's own div IS the primary target, not a passenger
-        "typed_oob": True,        # which typed-kWh field the card offers follows the type (D#505)
+        "typed_oob": True,        # and what else on the card follows the type (D#505)
     })
 
 
@@ -5411,6 +5423,9 @@ async def set_charge_cost(request: Request, charge_id: int):
             charge = db_reader.get_charge(charge_id)                 # reject: leave it alone
         else:
             charge = db_reader.set_charge_cost(charge_id, cost)
+    charge = db_reader.whole_charge(charge)
+    if not charge:
+        return HTMLResponse("", status_code=404)
     t = i18n.get_t(db_reader.get_language())
     # The WHOLE type selector — pencil, badge and menu — not the pencil alone: a price typed on a
     # charge with no type turns it "✎ Manual" (add-on #2), and the menu's Manual row posts here too.
@@ -5441,11 +5456,14 @@ async def set_charge_gross_kwh(request: Request, charge_id: int):
             gross_kwh = max(0.0, min(float(_g), 500.0))
         except (ValueError, TypeError):
             gross_kwh = None
-    charge = db_reader.set_charge_gross_kwh(charge_id, gross_kwh)
+    charge = db_reader.whole_charge(db_reader.set_charge_gross_kwh(charge_id, gross_kwh))
+    if not charge:
+        return HTMLResponse("", status_code=404)
     t = i18n.get_t(db_reader.get_language())
     return templates.TemplateResponse(request, "partials/charge_gross_kwh.html", {
         "charge": charge,
         "t": t,
+        "currency": db_reader.get_currency(),   # the price box is labelled in the reader's money
         "cost_oob": True,   # the cost is billed on this figure when there is no meter — refresh it
     })
 
@@ -5469,11 +5487,14 @@ async def set_charge_solar_kwh(request: Request, charge_id: int):
             solar_kwh = max(0.0, min(float(_s), 500.0))
         except (ValueError, TypeError):
             solar_kwh = None
-    charge = db_reader.set_charge_solar_kwh(charge_id, solar_kwh)
+    charge = db_reader.whole_charge(db_reader.set_charge_solar_kwh(charge_id, solar_kwh))
+    if not charge:
+        return HTMLResponse("", status_code=404)
     t = i18n.get_t(db_reader.get_language())
     return templates.TemplateResponse(request, "partials/charge_solar_kwh.html", {
         "charge": charge,
         "t": t,
+        "currency": db_reader.get_currency(),   # the price box is labelled in the reader's money
         # Not on a refusal: nothing was written, so the cost cell has nothing new to say and
         # swapping it would suggest the number went in.
         "cost_oob": charge.get("error") is None,
@@ -5487,7 +5508,9 @@ async def set_charge_free(request: Request, charge_id: int):
     cost is pinned to 0. HOME-only; the free-away case is the FREE location_type."""
     form = await request.form()
     free = str(form.get("is_free", "")).strip() in ("1", "on", "true")
-    charge = db_reader.set_charge_free(charge_id, free)
+    charge = db_reader.whole_charge(db_reader.set_charge_free(charge_id, free))
+    if not charge:
+        return HTMLResponse("", status_code=404)
     t = i18n.get_t(db_reader.get_language())
     cost_title = t("cost_basis_ac") if charge.get("ac_energy_kwh") else t("cost_basis_dc")
     return templates.TemplateResponse(request, "partials/charge_type_badge.html", {
@@ -5704,9 +5727,9 @@ async def add_manual_charge_api(request: Request):
     t = i18n.get_t(db_reader.get_language())
     payload, error = _typed_charge_payload(form)
     if error:
-        return HTMLResponse(f'<span style="color:#ef4444">✗ {t(error)}</span>', status_code=400)
+        return HTMLResponse(f'<span style="color:var(--red)">✗ {t(error)}</span>', status_code=400)
     db_reader.add_manual_charge(**payload)
-    return HTMLResponse(f'<span style="color:#22c55e">✓ {t("manual_charge_added")}</span>',
+    return HTMLResponse(f'<span style="color:var(--green)">✓ {t("manual_charge_added")}</span>',
                         headers={"HX-Trigger": "chargeAdded"})
 
 
@@ -5723,10 +5746,10 @@ async def edit_manual_charge_api(request: Request, charge_id: int):
     t = i18n.get_t(db_reader.get_language())
     payload, error = _typed_charge_payload(form)
     if error:
-        return HTMLResponse(f'<span style="color:#ef4444">✗ {t(error)}</span>', status_code=400)
+        return HTMLResponse(f'<span style="color:var(--red)">✗ {t(error)}</span>', status_code=400)
     if not db_reader.update_manual_charge(charge_id, **payload):
-        return HTMLResponse(f'<span style="color:#ef4444">✗ {t("charge_edit_not_manual")}</span>', status_code=400)
-    return HTMLResponse(f'<span style="color:#22c55e">✓ {t("charge_edit_saved")}</span>',
+        return HTMLResponse(f'<span style="color:var(--red)">✗ {t("charge_edit_not_manual")}</span>', status_code=400)
+    return HTMLResponse(f'<span style="color:var(--green)">✓ {t("charge_edit_saved")}</span>',
                         headers={"HX-Trigger": "chargeAdded"})
 
 
@@ -5744,12 +5767,12 @@ async def reconstructed_charge_times_api(request: Request, charge_id: int):
         try:
             datetime.fromisoformat(text)
         except ValueError:
-            return HTMLResponse(f'<span style="color:#ef4444">✗ {t("manual_charge_bad_date")}</span>', status_code=400)
+            return HTMLResponse(f'<span style="color:var(--red)">✗ {t("manual_charge_bad_date")}</span>', status_code=400)
         texts.append(db_reader.local_to_utc_iso(text))
     error = db_reader.set_reconstructed_charge_times(charge_id, texts[0], texts[1])
     if error:
-        return HTMLResponse(f'<span style="color:#ef4444">✗ {t(error)}</span>', status_code=400)
-    return HTMLResponse(f'<span style="color:#22c55e">✓ {t("charge_edit_saved")}</span>',
+        return HTMLResponse(f'<span style="color:var(--red)">✗ {t(error)}</span>', status_code=400)
+    return HTMLResponse(f'<span style="color:var(--green)">✓ {t("charge_edit_saved")}</span>',
                         headers={"HX-Trigger": "chargeAdded"})
 
 
@@ -5775,7 +5798,7 @@ async def charges_import_api(request: Request):
     form = await request.form()
     up = form.get("file")
     if up is None or not hasattr(up, "read"):
-        return HTMLResponse(f'<span style="color:#ef4444">✗ {t("import_no_file")}</span>', status_code=400)
+        return HTMLResponse(f'<span style="color:var(--red)">✗ {t("import_no_file")}</span>', status_code=400)
     raw = await up.read()
     if isinstance(raw, bytes):
         raw = raw.decode("utf-8-sig", "replace")        # utf-8-sig drops the BOM Excel prepends
@@ -5790,22 +5813,22 @@ async def charges_import_api(request: Request):
         filled += outcome == "filled"
     parts = []
     if added:
-        parts.append(f'<span style="color:#22c55e">✓ {_esc(t("import_done").format(n=added))}</span>')
+        parts.append(f'<span style="color:var(--green)">✓ {_esc(t("import_done").format(n=added))}</span>')
     if filled:
-        parts.append(f'<span style="color:#22c55e">{" · " if added else "✓ "}'
+        parts.append(f'<span style="color:var(--green)">{" · " if added else "✓ "}'
                      f'{_esc(t("import_filled").format(n=filled))}</span>')
     if errors:
         shown = "".join(f"<li>{_esc(e)}</li>" for e in errors[:50])
         more = f'<li>… (+{len(errors) - 50})</li>' if len(errors) > 50 else ""
-        parts.append(f'<div style="color:#f59e0b;margin-top:6px">⚠ {_esc(t("import_skipped").format(n=len(errors)))}'
+        parts.append(f'<div style="color:var(--amber);margin-top:6px">⚠ {_esc(t("import_skipped").format(n=len(errors)))}'
                      f'<ul style="margin:4px 0 0 18px;list-style:disc;font-size:12px">{shown}{more}</ul></div>')
     # Every line already present and carrying nothing new: not an error, and emphatically not
     # "imported 152". Silence would be worse — the user would re-upload, and before #237 that is
     # exactly how an archive doubled.
     if rows and not added and not filled and not errors:
-        parts.append(f'<span style="color:#94a3b8">{_esc(t("import_all_known").format(n=len(rows)))}</span>')
+        parts.append(f'<span style="color:var(--muted)">{_esc(t("import_all_known").format(n=len(rows)))}</span>')
     if not rows and not errors:
-        parts.append(f'<span style="color:#94a3b8">{_esc(t("import_none"))}</span>')
+        parts.append(f'<span style="color:var(--muted)">{_esc(t("import_none"))}</span>')
     return HTMLResponse("".join(parts),
                         headers={"HX-Trigger": "chargeAdded"} if (added or filled) else {})
 
@@ -5870,7 +5893,7 @@ async def save_prices(request: Request):
         if updated:
             _set_wallbox_profiles(profiles)
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("costs_saved")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{t("costs_saved")}</span>')
 
 
 @app.post("/api/costs/mode", response_class=HTMLResponse)
@@ -5902,7 +5925,7 @@ async def save_cost_tou(request: Request):
     db_reader.save_cost_config(cfg["mode"], form.get("tou_method", "split"), bands)
     # NOTE: recomputing existing charge costs from the bands is the next step.
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("costs_saved")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{t("costs_saved")}</span>')
 
 
 @app.get("/api/costs/dynamic-entities", response_class=HTMLResponse)
@@ -5939,7 +5962,7 @@ async def save_cost_custom_kwh(request: Request):
     db_reader.save_custom_kwh_entity_for((form.get("ctype") or "HOME").strip(),
                                          form.get("custom_kwh_entity", ""))
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("costs_saved")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{t("costs_saved")}</span>')
 
 
 @app.post("/api/costs/dynamic", response_class=HTMLResponse)
@@ -5953,7 +5976,7 @@ async def save_cost_dynamic(request: Request):
     else:
         db_reader.save_dynamic_price_entity(form.get("dynamic_price_entity", ""))
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("costs_saved")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{t("costs_saved")}</span>')
 
 
 @app.post("/api/settings/cloud-import", response_class=HTMLResponse)
@@ -5968,7 +5991,7 @@ async def save_cloud_import(request: Request):
     if chosen == "" or chosen in offered:
         db_reader.set_setting(FROM_KEY, chosen)
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<span style="color:#22c55e">{t("cloud_import_saved")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green)">{t("cloud_import_saved")}</span>')
 
 
 @app.post("/api/settings/abrp", response_class=HTMLResponse)
@@ -5988,7 +6011,7 @@ async def save_abrp(request: Request):
         else:
             db_reader.set_secret("abrp_token", tok)
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("abrp_saved")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{t("abrp_saved")}</span>')
 
 
 def _ntfy_push():
@@ -6007,7 +6030,7 @@ def _ntfy_push():
 
 def _ntfy_refusal(text: str) -> HTMLResponse:
     from html import escape as _esc
-    return HTMLResponse(f'<span style="color:#ef4444;font-size:13px">✗ {_esc(text)}</span>', status_code=400)
+    return HTMLResponse(f'<span style="color:var(--red);font-size:13px">✗ {_esc(text)}</span>', status_code=400)
 
 
 def _ntfy_form(form, t):
@@ -6040,7 +6063,7 @@ async def save_ntfy(request: Request):
     tok = (form.get("ntfy_token") or "").strip()
     if tok:  # masked field: only overwrite on a non-empty submit (keep existing otherwise)
         db_reader.set_secret("ntfy_token", tok)
-    return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("ntfy_saved")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{t("ntfy_saved")}</span>')
 
 
 @app.post("/api/settings/ntfy/test", response_class=HTMLResponse)
@@ -6059,8 +6082,8 @@ async def test_ntfy(request: Request):
     ok, reason = await run_in_threadpool(
         np.post, np.Request(server, topic, token, np.TITLE, t("ntfy_test_message")))
     if ok:
-        return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">🟢 {t("ntfy_test_sent")}</span>')
-    return HTMLResponse(f'<span style="color:#ef4444;font-size:13px">🔴 {t("ntfy_test_failed")}: {_esc(reason)}</span>')
+        return HTMLResponse(f'<span style="color:var(--green);font-size:13px">🟢 {t("ntfy_test_sent")}</span>')
+    return HTMLResponse(f'<span style="color:var(--red);font-size:13px">🔴 {t("ntfy_test_failed")}: {_esc(reason)}</span>')
 
 
 @app.post("/api/settings/geocoder", response_class=HTMLResponse)
@@ -6077,7 +6100,7 @@ async def save_geocoder(request: Request):
     if gkey:  # masked field: only overwrite on a non-empty submit
         db_reader.set_secret("geocoder_key", gkey)
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("geocoder_saved")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{t("geocoder_saved")}</span>')
 
 
 @app.post("/api/settings/charger-locator", response_class=HTMLResponse)
@@ -6098,15 +6121,15 @@ async def save_charger_locator(request: Request):
     t = i18n.get_t(db_reader.get_language())
     if on == "1" and db_reader.has_location_lookup_candidates():
         asyncio.get_event_loop().run_in_executor(None, charger_locator.sweep_now)
-        return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("charger_locator_started")}</span>')
-    return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("charger_locator_saved")}</span>')
+        return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{t("charger_locator_started")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{t("charger_locator_saved")}</span>')
 
 
 def _key_test_html(label: str, ok: bool, reason: "str | None", t) -> str:
     if ok:
-        return f'<span style="color:#22c55e;font-size:13px">🟢 {label}: {t("charger_locator_key_ok")}</span>'
+        return f'<span style="color:var(--green);font-size:13px">🟢 {label}: {t("charger_locator_key_ok")}</span>'
     msg = t("charger_locator_key_invalid") if reason == "invalid_key" else t("charger_locator_key_error")
-    return f'<span style="color:#ef4444;font-size:13px">🔴 {label}: {msg}</span>'
+    return f'<span style="color:var(--red);font-size:13px">🔴 {label}: {msg}</span>'
 
 
 @app.post("/api/settings/charger-locator/test", response_class=HTMLResponse)
@@ -6121,7 +6144,7 @@ async def test_charger_locator_keys(request: Request):
     tkey = (form.get("charger_locator_tomtom_key") or "").strip() or db_reader.get_secret("tomtom_key", "")
     t = i18n.get_t(db_reader.get_language())
     if not okey and not tkey:
-        return HTMLResponse(f'<span style="color:#94a3b8;font-size:13px">{t("charger_locator_test_none")}</span>')
+        return HTMLResponse(f'<span style="color:var(--muted);font-size:13px">{t("charger_locator_test_none")}</span>')
     loop = asyncio.get_event_loop()
     parts = []
     if okey:
@@ -6149,12 +6172,12 @@ async def backfill_charger_links(request: Request):
     t = i18n.get_t(db_reader.get_language())
     pending = len(db_reader.get_labelled_charges_missing_url(10000))
     if not pending:
-        return HTMLResponse(f'<span style="color:#94a3b8;font-size:13px">{t("charger_locator_backfill_none")}</span>')
+        return HTMLResponse(f'<span style="color:var(--muted);font-size:13px">{t("charger_locator_backfill_none")}</span>')
     asyncio.get_event_loop().run_in_executor(None, charger_locator.backfill_urls_now)
     batch = min(pending, charger_locator._BACKFILL_LIMIT)
     tail = f" — {batch}/{pending}" if pending > batch else ""
     return HTMLResponse(
-        f'<span style="color:#22c55e;font-size:13px">{t("charger_locator_backfill_started")}{tail}</span>')
+        f'<span style="color:var(--green);font-size:13px">{t("charger_locator_backfill_started")}{tail}</span>')
 
 
 @app.post("/api/settings/charger-locator/map-threshold", response_class=HTMLResponse)
@@ -6171,7 +6194,7 @@ async def save_map_station_threshold(request: Request):
         n = 1
     db_reader.set_setting("map_station_min_sessions", str(n))
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("map_station_threshold_saved")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{t("map_station_threshold_saved")}</span>')
 
 
 @app.post("/api/settings/map-station-count")
@@ -6218,7 +6241,7 @@ async def save_retention(request: Request):
         days = 0
     db_reader.set_setting("positions_retention_days", str(days))
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("retention_saved")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{t("retention_saved")}</span>')
 
 
 def _csv_response(rows: list, filename: str) -> Response:
@@ -6389,7 +6412,7 @@ async def save_auto_backup(request: Request):
     db_reader.set_setting("auto_backup_hour", str(ab._int(form.get("auto_backup_hour"), ab.DEFAULT_HOUR, 0, 23)))
     db_reader.set_setting("auto_backup_keep", str(ab._int(form.get("auto_backup_keep"), ab.DEFAULT_KEEP, 1, 365)))
     db_reader.set_setting("auto_backup_key", "1" if form.get("auto_backup_key") in ("1", "on", "true") else "0")
-    return HTMLResponse(f"<span style='color:#22c55e;font-size:13px'>{t('retention_saved')}</span>")
+    return HTMLResponse(f"<span style='color:var(--green);font-size:13px'>{t('retention_saved')}</span>")
 
 
 @app.post("/api/auto-backup/run", response_class=HTMLResponse)
@@ -6456,7 +6479,7 @@ async def save_mqtt(request: Request):
             else:
                 db_reader.set_setting(key, val)
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">{t("mqtt_saved")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green);font-size:13px">{t("mqtt_saved")}</span>')
 
 
 @app.post("/api/settings/mqtt/test", response_class=HTMLResponse)
@@ -6484,9 +6507,9 @@ async def test_mqtt(request: Request):
         ))
     t = i18n.get_t(db_reader.get_language())
     if ok:
-        return HTMLResponse(f'<span style="color:#22c55e;font-size:13px">🟢 {t("mqtt_connected")}</span>')
+        return HTMLResponse(f'<span style="color:var(--green);font-size:13px">🟢 {t("mqtt_connected")}</span>')
     from html import escape as _esc   # the reason can be the broker's or the resolver's own words
-    return HTMLResponse(f'<span style="color:#ef4444;font-size:13px">🔴 {t("mqtt_failed")}: {_esc(str(reason))}</span>')
+    return HTMLResponse(f'<span style="color:var(--red);font-size:13px">🔴 {t("mqtt_failed")}: {_esc(str(reason))}</span>')
 
 
 # Every collapsible card on the Settings accordion. Used both to build the initial
@@ -6806,7 +6829,7 @@ async def save_desktop_autostart(request: Request):
     db_reader.set_setting("desktop_autostart", "1" if on else "0")
     t = i18n.get_t(db_reader.get_language())
     msg = t("desktop_autostart_on") if on else t("desktop_autostart_off")
-    colour = "#22c55e" if on else "#94a3b8"
+    colour = "var(--green)" if on else "var(--muted)"
     return HTMLResponse(f'<span style="color:{colour};font-size:13px">{msg}</span>')
 
 
@@ -6835,7 +6858,7 @@ async def desktop_remove_everything(request: Request):
     # Delayed like the relaunch is, so this response reaches the page before the process goes.
     threading.Timer(1.2, lambda: os._exit(43)).start()
     return HTMLResponse(
-        f'<span style="color:#f87171;font-size:13px">{t("desktop_remove_doing")}</span>')
+        f'<span style="color:var(--red);font-size:13px">{t("desktop_remove_doing")}</span>')
 
 
 @app.post("/api/settings/password/clear")
@@ -7138,7 +7161,7 @@ def _missed_charges_preview_html(t, cands: list[dict]) -> str:
             f'<li class="flex items-center justify-between gap-2 py-1 border-b border-slate-800">'
             f'<span class="text-slate-300">{_html.escape(day)}</span>'
             f'<span class="text-slate-400">{c["start_soc"]:.0f}% → {c["end_soc"]:.0f}% '
-            f'· <span class="text-brand">{c["energy_kwh"]:.1f} kWh</span></span></li>')
+            f'· <span class="text-brand">{_dec(c["energy_kwh"])} kWh</span></span></li>')
     btn = (f'<button hx-post="api/diagnostics/missed-charges" hx-target="#missed-result" hx-swap="innerHTML" '
            f'hx-on::after-request="if(event.detail.successful)setTimeout(function(){{location.reload()}},800)" '
            f'class="mt-3 bg-brand text-white text-sm font-semibold rounded-lg px-4 py-2">'
@@ -7166,7 +7189,7 @@ async def missed_charges_apply(request: Request):
     t = i18n.get_t(db_reader.get_language())
     created = await asyncio.get_event_loop().run_in_executor(
         None, lambda: db_reader.scan_missed_charges(apply=True))
-    return HTMLResponse(f'<span style="color:#22c55e">✓ {t("missed_added").format(n=len(created))}</span>')
+    return HTMLResponse(f'<span style="color:var(--green)">✓ {t("missed_added").format(n=len(created))}</span>')
 
 
 # ── Command routes ────────────────────────────────────────────────────────────
@@ -7531,7 +7554,7 @@ async def save_voice(request: Request):
     db_reader.set_setting("voice_commands_enabled",
                           "1" if form.get("voice_commands_enabled") in ("1", "on", "true") else "0")
     import mcp_server
-    saved = f"<span style='color:#22c55e;font-size:13px'>{t('retention_saved')}</span>"
+    saved = f"<span style='color:var(--green);font-size:13px'>{t('retention_saved')}</span>"
     if on and not mcp_server.stored_hash(db_reader.get_setting, db_reader.set_setting, "voice"):
         return HTMLResponse(saved + _voice_card_html(t, request, _new_token("voice")))
     return HTMLResponse(saved + "<script>htmx.trigger('#voice-card','refresh')</script>")
@@ -7599,7 +7622,7 @@ async def save_mcp(request: Request):
     db_reader.set_setting("mcp_enabled", "1" if on else "0")
     db_reader.set_setting("mcp_commands_enabled", "1" if form.get("mcp_commands_enabled") in ("1", "on", "true") else "0")
     db_reader.set_setting("mcp_risky_commands", "1" if form.get("mcp_risky_commands") in ("1", "on", "true") else "0")
-    saved = f"<span style='color:#22c55e;font-size:13px'>{t('retention_saved')}</span>"
+    saved = f"<span style='color:var(--green);font-size:13px'>{t('retention_saved')}</span>"
     if on and not mcp_server.stored_hash(db_reader.get_setting, db_reader.set_setting, "mcp"):
         return HTMLResponse(saved + _mcp_card_html(t, request, _new_token("mcp")))
     return HTMLResponse(saved + "<script>htmx.trigger('#mcp-card','refresh')</script>")
@@ -7641,7 +7664,7 @@ async def set_seat(request: Request, func: str, position: str):
                             {f"seat_{func}_{side}": max(0, min(level, 3))})
         _t = i18n.get_t(db_reader.get_language())
         txt = f"{_t('lvl_abbr')} {level}" if level > 0 else _t('lvl_off')
-        return HTMLResponse(f'<span style="color:#22c55e">✓ {txt}</span>')
+        return HTMLResponse(f'<span style="color:var(--green)">✓ {txt}</span>')
     return HTMLResponse(_cmd_error_html(msg))
 
 
@@ -7666,20 +7689,20 @@ async def set_sunshade_api(request: Request):
     try:
         pct = max(0, min(100, int(round(float(form.get("pct", 0)) / 5.0)) * 5))
     except (TypeError, ValueError):
-        return HTMLResponse('<span style="color:#ef4444">✗</span>', status_code=400)
+        return HTMLResponse('<span style="color:var(--red)">✗</span>', status_code=400)
     vehicle, _ = db_reader.get_vehicle()
     ct = (vehicle or {}).get("car_type", "")
     status = db_reader.get_latest_status() or {}
     t = i18n.get_t(db_reader.get_language())
     warn = _blocked_while_driving("open_sunshade", status, t)
     if warn:
-        return HTMLResponse(f'<span data-warn="1" style="color:#fbbf24">⚠️ {warn}</span>')
+        return HTMLResponse(f'<span data-warn="1" style="color:var(--amber)">⚠️ {warn}</span>')
     if not sunshade_timing.supported(ct) or pct in (0, 100):
         ok, msg = command_client.set_sunshade(pct)
         db_reader.boost_selected_car(60)
-        return HTMLResponse(f'<span style="color:#22c55e">✓ {pct}%</span>' if ok else _cmd_error_html(msg))
+        return HTMLResponse(f'<span style="color:var(--green)">✓ {pct}%</span>' if ok else _cmd_error_html(msg))
     if not _shade_moving.acquire(blocking=False):
-        return HTMLResponse('<span data-warn="1" style="color:#fbbf24">⏳</span>')
+        return HTMLResponse('<span data-warn="1" style="color:var(--amber)">⏳</span>')
     current = status.get("sunshade_pct") or 0
 
     def run():
@@ -7692,7 +7715,7 @@ async def set_sunshade_api(request: Request):
         finally:
             _shade_moving.release()
     threading.Thread(target=run, daemon=True).start()
-    return HTMLResponse(f'<span style="color:#22c55e">⏳ → {pct}%</span>')
+    return HTMLResponse(f'<span style="color:var(--green)">⏳ → {pct}%</span>')
 
 
 @app.post("/api/windows", response_class=HTMLResponse)
@@ -7711,7 +7734,7 @@ async def set_windows_api(request: Request):
         # Remember the commanded position: the B10 can't report its real window % (dead sensor),
         # so the slider reflects what was last SET rather than guessing from open/closed (#62).
         db_reader.set_setting("windows_cmd_pct", str(pct))
-        return HTMLResponse(f'<span style="color:#22c55e">✓ {pct}%</span>')
+        return HTMLResponse(f'<span style="color:var(--green)">✓ {pct}%</span>')
     return HTMLResponse(_cmd_error_html(msg))
 
 
@@ -7722,7 +7745,7 @@ async def set_climate_temp_api(request: Request):
     try:
         temp = int(form.get("temp", 0))
     except (TypeError, ValueError):
-        return HTMLResponse('<span style="color:#ef4444">✗</span>', status_code=400)
+        return HTMLResponse('<span style="color:var(--red)">✗</span>', status_code=400)
     inside = (db_reader.get_latest_status() or {}).get("inside_temp")
     import asyncio
     ok, msg = await asyncio.get_event_loop().run_in_executor(
@@ -7730,7 +7753,7 @@ async def set_climate_temp_api(request: Request):
     if ok:
         import time
         db_reader.boost_selected_car(60)   # re-poll THIS car within seconds, not 30s
-        return HTMLResponse(f'<span style="color:#22c55e">✓ {max(18, min(temp, 32))}°C</span>')
+        return HTMLResponse(f'<span style="color:var(--green)">✓ {max(18, min(temp, 32))}°C</span>')
     return HTMLResponse(_cmd_error_html(msg))
 
 
@@ -7744,14 +7767,14 @@ async def set_fan_level_api(request: Request):
     try:
         level = max(1, min(int(form.get("level", 0)), top))
     except (TypeError, ValueError):
-        return HTMLResponse('<span style="color:#ef4444">✗</span>', status_code=400)
+        return HTMLResponse('<span style="color:var(--red)">✗</span>', status_code=400)
     import asyncio
     ok, msg = await asyncio.get_event_loop().run_in_executor(
         None, lambda: command_client.set_fan_level(level))
     if ok:
         import time
         db_reader.boost_selected_car(60)   # re-poll THIS car within seconds, not 30s
-        return HTMLResponse(f'<span style="color:#22c55e">✓ {level}/{top}</span>')
+        return HTMLResponse(f'<span style="color:var(--green)">✓ {level}/{top}</span>')
     return HTMLResponse(_cmd_error_html(msg))
 
 
@@ -7767,7 +7790,7 @@ async def set_recirc_api(request: Request):
     if ok:
         import time
         db_reader.boost_selected_car(60)   # re-poll THIS car within seconds, not 30s
-        return HTMLResponse(f'<span style="color:#22c55e">✓</span>')
+        return HTMLResponse(f'<span style="color:var(--green)">✓</span>')
     return HTMLResponse(_cmd_error_html(msg))
 
 
@@ -7782,10 +7805,10 @@ async def poll_settings(request: Request):
         lo, hi = db_reader.POLL_DRIVING_RANGE_S
         driving = max(lo, min(int(form.get("poll_driving", db_reader.POLL_DRIVING_DEFAULT_S)), hi))
     except (ValueError, TypeError):
-        return HTMLResponse('<span style="color:#ef4444">Invalid value</span>', status_code=400)
+        return HTMLResponse('<span style="color:var(--red)">Invalid value</span>', status_code=400)
     db_reader.set_setting("poll_parked", str(parked))
     db_reader.set_setting("poll_driving", str(driving))
-    return HTMLResponse(f'<span style="color:#22c55e">✓ {parked}s / {driving}s</span>')
+    return HTMLResponse(f'<span style="color:var(--green)">✓ {parked}s / {driving}s</span>')
 
 
 @app.post("/api/settings/charge-detect", response_class=HTMLResponse)
@@ -7796,9 +7819,9 @@ async def charge_detect_settings(request: Request):
     try:
         amps = max(0.5, min(float(form.get("charge_detect_min_a", 2.0)), 16.0))
     except (ValueError, TypeError):
-        return HTMLResponse('<span style="color:#ef4444">Invalid value</span>', status_code=400)
+        return HTMLResponse('<span style="color:var(--red)">Invalid value</span>', status_code=400)
     db_reader.set_setting("charge_detect_min_a", str(amps))
-    return HTMLResponse(f'<span style="color:#22c55e">✓ {amps:g} A</span>')
+    return HTMLResponse(f'<span style="color:var(--green)">✓ {amps:g} A</span>')
 
 
 # Defaults + safe ranges for the Advanced tunables. The reconstruction floor is
@@ -7824,15 +7847,15 @@ async def advanced_settings(request: Request):
     if form.get("reset"):
         for key, (default, _lo, _hi) in _ADVANCED_DEFAULTS.items():
             db_reader.set_setting(key, str(default))
-        return HTMLResponse(f'<span style="color:#22c55e">{t("adv_reset_done")}</span>')
+        return HTMLResponse(f'<span style="color:var(--green)">{t("adv_reset_done")}</span>')
     try:
         for key, (default, lo, hi) in _ADVANCED_DEFAULTS.items():
             if key in form:
                 val = max(lo, min(float(form.get(key, default)), hi))
                 db_reader.set_setting(key, str(val))
     except (ValueError, TypeError):
-        return HTMLResponse('<span style="color:#ef4444">Invalid value</span>', status_code=400)
-    return HTMLResponse(f'<span style="color:#22c55e">{t("adv_saved")}</span>')
+        return HTMLResponse('<span style="color:var(--red)">Invalid value</span>', status_code=400)
+    return HTMLResponse(f'<span style="color:var(--green)">{t("adv_saved")}</span>')
 
 
 @app.post("/api/settings/capacity", response_class=HTMLResponse)
@@ -7845,7 +7868,7 @@ async def capacity_settings(request: Request):
     try:
         kwh = max(10.0, min(float(form.get("battery_capacity_kwh", 0)), 200.0))
     except (ValueError, TypeError):
-        return HTMLResponse('<span style="color:#ef4444">Invalid value</span>', status_code=400)
+        return HTMLResponse('<span style="color:var(--red)">Invalid value</span>', status_code=400)
     # The SoH reference is now correctable. It used to be snapshotted once and then frozen for
     # good, with no way to see or change it — so a reference caught from the wrong number (the two
     # defaults this form and the code carried, #221) put battery health above 100% for ever, and
@@ -7855,7 +7878,7 @@ async def capacity_settings(request: Request):
         _typed = str(form.get("battery_nominal_kwh", "") or "").strip()
         nominal = max(10.0, min(float(_typed), 200.0)) if _typed else None
     except (ValueError, TypeError):
-        return HTMLResponse('<span style="color:#ef4444">Invalid value</span>', status_code=400)
+        return HTMLResponse('<span style="color:var(--red)">Invalid value</span>', status_code=400)
     if nominal is None:
         # Sent empty: keep the car's reference, or snapshot the capacity being replaced, its own.
         nominal = db_reader.get_soh_reference_kwh() or db_reader.get_battery_capacity_kwh()
@@ -7870,7 +7893,7 @@ async def capacity_settings(request: Request):
     # Before v3.14.1 only the wizard could answer it, so a car corrected properly from here went on
     # being accused — @cookingeek, on the first install with two real cars.
     db_reader.mark_vehicle_configured()
-    return HTMLResponse(f'<span style="color:#22c55e">✓ {kwh:g} kWh</span>')
+    return HTMLResponse(f'<span style="color:var(--green)">✓ {kwh:g} kWh</span>')
 
 
 _BOOST_DEFAULT_S = 300   # 5 min — covers the "got in the car → started driving" window
@@ -8442,9 +8465,9 @@ async def set_charge_limit(request: Request):
     try:
         percent = int(form.get("percent", 0))
     except (ValueError, TypeError):
-        return HTMLResponse('<span style="color:#ef4444">Invalid value</span>', status_code=400)
+        return HTMLResponse('<span style="color:var(--red)">Invalid value</span>', status_code=400)
     if not (50 <= percent <= 100):
-        return HTMLResponse('<span style="color:#ef4444">Must be 50–100%</span>', status_code=400)
+        return HTMLResponse('<span style="color:var(--red)">Must be 50–100%</span>', status_code=400)
     import asyncio
     simple = _simple_charge_scheduler()
     ok, msg = await asyncio.get_event_loop().run_in_executor(
@@ -8454,7 +8477,7 @@ async def set_charge_limit(request: Request):
         # Mirror the new limit into settings so the Overview hero shows the right "to X%" at once,
         # before the next poll re-reads it from the car.
         db_reader.set_setting("charge_limit_percent", str(percent))
-        return HTMLResponse(f'<span style="color:#22c55e">✓ Limit set to {percent}%</span>')
+        return HTMLResponse(f'<span style="color:var(--green)">✓ Limit set to {percent}%</span>')
     return HTMLResponse(_cmd_error_html(msg))
 
 
@@ -8486,9 +8509,9 @@ async def save_charge_schedule_api(request: Request):
     cycles = command_client.cycles_from_day_flags([str(i) in sel_days for i in range(7)])
     t = i18n.get_t(db_reader.get_language())
     if not re.match(r"^\d{2}:\d{2}$", start) or not re.match(r"^\d{2}:\d{2}$", end):
-        return HTMLResponse(f'<span style="color:#ef4444">✗ {t("sched_bad_time")}</span>', status_code=400)
+        return HTMLResponse(f'<span style="color:var(--red)">✗ {t("sched_bad_time")}</span>', status_code=400)
     if not (50 <= soc <= 100):
-        return HTMLResponse('<span style="color:#ef4444">✗ 50–100%</span>', status_code=400)
+        return HTMLResponse('<span style="color:var(--red)">✗ 50–100%</span>', status_code=400)
     simple = _simple_charge_scheduler()
     ok, msg = await asyncio.get_event_loop().run_in_executor(
         None, lambda: command_client.save_charge_schedule(
@@ -8498,7 +8521,7 @@ async def save_charge_schedule_api(request: Request):
         # car only every 30 min; without this the chip would keep showing the OLD times right after
         # you changed them here, which reads as a bug rather than as a cache.
         db_reader.set_charge_schedule_window(enabled, start, end)
-        return HTMLResponse(f'<span style="color:#22c55e">✓ {t("sched_saved")}</span>',
+        return HTMLResponse(f'<span style="color:var(--green)">✓ {t("sched_saved")}</span>',
                             headers={"HX-Trigger": "chargeScheduleSaved"})
     return HTMLResponse(_cmd_error_html(msg))
 
@@ -8530,15 +8553,15 @@ async def save_climate_schedule_api(request: Request):
         temp = 25
     t = i18n.get_t(db_reader.get_language())
     if preset not in command_client.CLIMATE_PRESETS:
-        return HTMLResponse('<span style="color:#ef4444">✗ preset</span>', status_code=400)
+        return HTMLResponse('<span style="color:var(--red)">✗ preset</span>', status_code=400)
     if enabled and not re.match(r"^\d{2}:\d{2}$", start):
-        return HTMLResponse(f'<span style="color:#ef4444">✗ {t("sched_bad_time")}</span>', status_code=400)
+        return HTMLResponse(f'<span style="color:var(--red)">✗ {t("sched_bad_time")}</span>', status_code=400)
     ok, msg = await asyncio.get_event_loop().run_in_executor(
         None, lambda: command_client.save_climate_schedule(
             enabled=enabled, preset=preset, start_hhmm=start or "07:00",
             day_positions=days, temperature=temp))
     if ok:
-        return HTMLResponse(f'<span style="color:#22c55e">✓ {t("sched_saved")}</span>',
+        return HTMLResponse(f'<span style="color:var(--green)">✓ {t("sched_saved")}</span>',
                             headers={"HX-Trigger": "climateScheduleSaved"})
     return HTMLResponse(_cmd_error_html(msg))
 
@@ -8590,12 +8613,12 @@ async def save_prepare_car_schedule_api(request: Request):
     t = i18n.get_t(db_reader.get_language())
     start = (form.get("start_time") or "").strip()
     if not re.match(r"^\d{2}:\d{2}$", start):
-        return HTMLResponse(f'<span style="color:#ef4444">✗ {t("sched_bad_time")}</span>', status_code=400)
+        return HTMLResponse(f'<span style="color:var(--red)">✗ {t("sched_bad_time")}</span>', status_code=400)
     days = sorted(int(d) for d in form.getlist("days") if str(d).isdigit() and 0 <= int(d) <= 6)
     set_id = (form.get("set_id") or "").strip() or None
     bundle = _parse_prepare_form(form)
     if not bundle:
-        return HTMLResponse(f'<span style="color:#ef4444">✗ {t("prep_pick_one")}</span>', status_code=400)
+        return HTMLResponse(f'<span style="color:var(--red)">✗ {t("prep_pick_one")}</span>', status_code=400)
 
     def _save():
         cur = command_client.get_prepare_car_schedule()
@@ -8614,7 +8637,7 @@ async def save_prepare_car_schedule_api(request: Request):
 
     ok, msg = await asyncio.get_event_loop().run_in_executor(None, _save)
     if ok:
-        return HTMLResponse(f'<span style="color:#22c55e">✓ {t("sched_saved")}</span>',
+        return HTMLResponse(f'<span style="color:var(--green)">✓ {t("sched_saved")}</span>',
                             headers={"HX-Trigger": "prepareCarSaved"})
     return HTMLResponse(_cmd_error_html(msg))
 
@@ -8642,7 +8665,7 @@ async def delete_prepare_car_schedule_api(request: Request):
 
     ok, msg = await asyncio.get_event_loop().run_in_executor(None, _del)
     if ok:
-        return HTMLResponse(f'<span style="color:#22c55e">✓ {t("sched_saved")}</span>',
+        return HTMLResponse(f'<span style="color:var(--green)">✓ {t("sched_saved")}</span>',
                             headers={"HX-Trigger": "prepareCarSaved"})
     return HTMLResponse(_cmd_error_html(msg))
 
@@ -8655,11 +8678,11 @@ async def prepare_car_now_api(request: Request):
     t = i18n.get_t(db_reader.get_language())
     bundle = _parse_prepare_form(form)
     if not bundle:
-        return HTMLResponse(f'<span style="color:#ef4444">✗ {t("prep_pick_one")}</span>', status_code=400)
+        return HTMLResponse(f'<span style="color:var(--red)">✗ {t("prep_pick_one")}</span>', status_code=400)
     ok, msg = await asyncio.get_event_loop().run_in_executor(
         None, lambda: command_client.prepare_car_now(bundle))
     if ok:
-        return HTMLResponse(f'<span style="color:#22c55e">✓ {t("prep_sent")}</span>')
+        return HTMLResponse(f'<span style="color:var(--green)">✓ {t("prep_sent")}</span>')
     return HTMLResponse(_cmd_error_html(msg))
 
 
@@ -8670,7 +8693,7 @@ async def prepare_car_off_api(request: Request):
     t = i18n.get_t(db_reader.get_language())
     ok, msg = await asyncio.get_event_loop().run_in_executor(None, command_client.prepare_car_off)
     if ok:
-        return HTMLResponse(f'<span style="color:#22c55e">✓ {t("prep_off_done")}</span>')
+        return HTMLResponse(f'<span style="color:var(--green)">✓ {t("prep_off_done")}</span>')
     return HTMLResponse(_cmd_error_html(msg))
 
 
@@ -8681,7 +8704,7 @@ async def save_ready_automation_api(request: Request):
     form = await request.form()
     db_reader.save_ready_automation_config(form)
     t = i18n.get_t(db_reader.get_language())
-    return HTMLResponse(f'<span style="color:#22c55e">✓ {t("ready_saved")}</span>')
+    return HTMLResponse(f'<span style="color:var(--green)">✓ {t("ready_saved")}</span>')
 
 
 _OPTIMISTIC = {
@@ -8771,13 +8794,13 @@ def _cmd_error_html(msg: str) -> str:
     t = i18n.get_t(db_reader.get_language())
     outcome = command_client._classify_outcome(False, msg)
     if outcome == "timeout_car":
-        return f'<span data-warn="1" style="color:#fbbf24">⏱️ {t("cmd_timeout_car")}</span>'
+        return f'<span data-warn="1" style="color:var(--amber)">⏱️ {t("cmd_timeout_car")}</span>'
     if outcome == "cloud_unreachable":
-        return f'<span data-warn="1" style="color:#fbbf24">📡 {t("cmd_cloud_unreach")}</span>'
+        return f'<span data-warn="1" style="color:var(--amber)">📡 {t("cmd_cloud_unreach")}</span>'
     # The message is the cloud's answer or an exception's text, and htmx puts this into the page:
     # escaped, it is shown as written and never run.
     from html import escape as _esc
-    return f'<span style="color:#ef4444">✗ {_esc(str(msg))}</span>'
+    return f'<span style="color:var(--red)">✗ {_esc(str(msg))}</span>'
 
 
 def _command_confirmed(expected: dict, signals: dict) -> bool:
@@ -8887,7 +8910,7 @@ async def run_command(name: str, request: Request, background_tasks: BackgroundT
     fn = _COMMANDS.get(name)
     if not fn:
         return _cmd_response(request, status=400,
-                             html='<span style="color:#ef4444">Unknown command</span>',
+                             html='<span style="color:var(--red)">Unknown command</span>',
                              payload={"ok": False, "error": "unknown_command"})
 
     # Ability gate (defence in depth, mirrors the hidden button): refuse a command the car doesn't
@@ -8904,7 +8927,7 @@ async def run_command(name: str, request: Request, background_tasks: BackgroundT
                     db_reader.get_language(), "Not supported on this model")
         return _cmd_response(request, status=400,
                              payload={"ok": False, "error": _msg, "unsupported": True},
-                             html=f'<span data-warn="1" style="color:#fbbf24">⚠️ {_msg}</span>')
+                             html=f'<span data-warn="1" style="color:var(--amber)">⚠️ {_msg}</span>')
 
     # The car locks some controls (sunshade, trunk, windows, lock) while moving —
     # intercept the press and show the same notice the official app does, instead of
@@ -8914,7 +8937,7 @@ async def run_command(name: str, request: Request, background_tasks: BackgroundT
                                   i18n.get_t(db_reader.get_language()))
     if warn:
         return _cmd_response(request, payload={"ok": False, "error": warn, "blocked": True},
-                             html=f'<span data-warn="1" style="color:#fbbf24">⚠️ {warn}</span>')
+                             html=f'<span data-warn="1" style="color:var(--amber)">⚠️ {warn}</span>')
 
     # Remote-action cooldown (like the HA integration's 10s): don't fire commands too
     # close together — the previous one may still be completing on the car.
@@ -8934,7 +8957,7 @@ async def run_command(name: str, request: Request, background_tasks: BackgroundT
         # wipe it in a flash and make the user think the command was sent).
         return _cmd_response(request,
                              payload={"ok": False, "error": msg, "cooldown": True, "retry_in": wait},
-                             html=f'<span data-warn="1" data-cooldown="1" style="color:#fbbf24">⏳ {msg}</span>')
+                             html=f'<span data-warn="1" data-cooldown="1" style="color:var(--amber)">⏳ {msg}</span>')
     _last_command_at = time.time()
     # Boost the poller so the car's REAL state is re-polled within a few seconds (not up to 30s).
     # We no longer fake an optimistic state, so the UI must catch up to reality quickly.
@@ -8986,7 +9009,7 @@ async def run_command(name: str, request: Request, background_tasks: BackgroundT
             _veh, _ = db_reader.get_vehicle()
             _optimistic_comfort(_veh.get("vin") if _veh else None, _COMFORT_CMD_OPTIMISTIC[name])
         return _cmd_response(request, payload={"ok": True, "status": "done"},
-                             html='<span data-ok="1" style="color:#22c55e">✓ Done</span>')
+                             html='<span data-ok="1" style="color:var(--green)">✓ Done</span>')
 
     import asyncio
     ok, msg = await asyncio.get_event_loop().run_in_executor(None, fn)
@@ -9012,12 +9035,12 @@ async def run_command(name: str, request: Request, background_tasks: BackgroundT
             message = i18n.get_t(db_reader.get_language())("command_accepted_unconfirmed")
             return _cmd_response(request,
                 payload={"ok": True, "status": "accepted_unconfirmed", "message": message},
-                html='<span data-warn="1" data-accepted="1" style="color:#fbbf24">' + escape(message) + '</span>')
+                html='<span data-warn="1" data-accepted="1" style="color:var(--amber)">' + escape(message) + '</span>')
         if slow:
             return _cmd_response(request, payload={"ok": True, "status": "pending"},
-                html='<span data-slow="1" style="color:#60a5fa;display:inline-flex;align-items:center;gap:4px"><svg style="animation:spin 1s linear infinite;width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg></span><style>@keyframes spin{to{transform:rotate(360deg)}}</style>')
+                html='<span data-slow="1" style="color:var(--blue);display:inline-flex;align-items:center;gap:4px"><svg style="animation:spin 1s linear infinite;width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg></span><style>@keyframes spin{to{transform:rotate(360deg)}}</style>')
         return _cmd_response(request, payload={"ok": True, "status": "done"},
-                             html='<span data-ok="1" style="color:#22c55e">✓ Done</span>')
+                             html='<span data-ok="1" style="color:var(--green)">✓ Done</span>')
     # The cloud is the authority on what a model has. A refusal with code 40 means this car
     # has not got this command, so stop offering it — the button would fail every time.
     refusal = command_client.last_cloud_refusal()
